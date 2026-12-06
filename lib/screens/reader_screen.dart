@@ -977,7 +977,30 @@ class _ReaderScreenState extends State<ReaderScreen> {
         ),
       );
     }
+    final secondary = _secondary;
     if (_primary.doc == null) {
+      // أثناء التحميل: في وضع المقارنة يظهر شريط المقارنة الموحّد
+      // فورًا (اسم السورة والروايتان معروفان قبل تحميل الـ PDF)،
+      // وتحته مؤشر التحميل بدل الصفحتين.
+      if (secondary != null) {
+        return Column(
+          children: [
+            if (!hideChrome) _buildCompareHeader(),
+            const Expanded(
+              child: Center(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    CircularProgressIndicator(color: Color(0xFF0B6B4F)),
+                    SizedBox(height: 12),
+                    Text('جاري فتح الكتاب...'),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        );
+      }
       return const Center(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -989,7 +1012,6 @@ class _ReaderScreenState extends State<ReaderScreen> {
         ),
       );
     }
-    final secondary = _secondary;
     if (secondary == null) {
       return _buildBookView(_primary);
     }

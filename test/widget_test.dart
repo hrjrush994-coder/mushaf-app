@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mushaf/main.dart';
 import 'package:mushaf/data/books.dart';
@@ -10,6 +11,19 @@ import 'package:mushaf/screens/reader_screen.dart';
 import 'package:pdfx/pdfx.dart';
 
 void main() {
+  /// نفس إعدادات التطبيق الحقيقي (عربي RTL)؛ بدونهما يعود
+  /// MaterialApp إلى الإنجليزية LTR فتتقلب مواضع الأزرار.
+  Widget readerApp(Book book, int page) => MaterialApp(
+        locale: const Locale('ar'),
+        supportedLocales: const [Locale('ar'), Locale('en')],
+        localizationsDelegates: const [
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
+        home: ReaderScreen(book: book, initialPage: page),
+      );
+
   testWidgets('يعرض عنوان التطبيق وأسماء القراء فقط (الروايات منسدلة)',
       (WidgetTester tester) async {
     await tester.pumpWidget(const MushafApp());
@@ -57,9 +71,7 @@ void main() {
       tester.view.devicePixelRatio = 1.0;
       addTearDown(() => tester.view.resetPhysicalSize());
       final book = findBook('warsh')!;
-      await tester.pumpWidget(
-        MaterialApp(home: ReaderScreen(book: book, initialPage: 17)),
-      );
+      await tester.pumpWidget(readerApp(book, 17));
       // تحميل الـ PDF يفشل في بيئة الاختبار (بلا مشغّل أصلي)؛
       // نكتفي بضخّات محدودة بدل pumpAndSettle (المؤشر يدور بلا نهاية).
       await tester.pump();
@@ -78,6 +90,86 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 200));
       expect(find.text('صفحة 17 من 604'), findsOneWidget);
+
+      // ترتيب شريط المقارنة من فوق لتحت: اسم السورة، ثم
+      // الروايتان (الأساسية يمينًا والثانية شمالًا)، ثم الأزرار.
+      // الصفحة 17 في سورة البقرة.
+      final surahY = tester.getTopLeft(find.text('سورة البقرة')).dy;
+      // 'ورش عن نافع' يظهر مرتين: اسم الرواية الأساسية في شريط
+      // المقارنة + عنوان الشريط العلوي؛ الأول في ترتيب الشجرة
+      // هو شريط المقارنة (جسم Scaffold قبل AppBar).
+      final mainName = find.text('ورش عن نافع').first;
+      final secondName = find.text('البزي عن ابن كثير');
+      final namesY = tester.getTopLeft(mainName).dy;
+      final controlsY = tester.getTopLeft(find.byIcon(Icons.swap_horiz)).dy;
+      expect(surahY, lessThan(namesY));
+      expect(namesY, lessThan(controlsY));
+      expect(
+        tester.getCenter(mainName).dx,
+        greaterThan(tester.getCenter(secondName).dx),
+        reason: 'الرواية الأساسية يمينًا والثانية شمالًا',
+      );
+      expect(find.byIcon(Icons.close), findsWidgets);
+
+      // تغيير الرواية الثانية من القائمة المنسدلة في نفس الشاشة:
+      // تبقى الصفحة 17 أيضًا (إصلاح قفز المقارنة لبداية السورة).
+      await tester.tap(secondName);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(find.text('قنبل عن ابن كثير'), findsOneWidget);
+      await tester.tap(find.text('قنبل عن ابن كثير'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(find.text('صفحة 17 من 604'), findsOneWidget);
+      expect(find.text('قنبل عن ابن كثير'), findsOneWidget);
+    }, (Object error, StackTrace stack) {
+      if (error is PlatformNotSupportedException) return;
+      Error.throwWithStackTrace(error, stack);
+    });
+  });
+
+  testWidgets('شريط الزوم أسفل الشاشة وزرار ملء الشاشة يمينًا والتنقّل الجانبي',
+      (WidgetTester tester) async {
+    await runZonedGuarded(() async {
+      tester.view.physicalSize = const Size(400, 800);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() => tester.view.resetPhysicalSize());
+      final book = findBook('warsh')!;
+      await tester.pumpWidget(readerApp(book, 17));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      const screenH = 800.0;
+      const screenW = 400.0;
+
+      // شريط الزوم موجود في الربع السفلي من الشاشة (تحت المصحف).
+      final slider = find.byType(Slider);
+      expect(slider, findsOneWidget);
+      expect(tester.getCenter(slider).dy, greaterThan(screenH * 0.8));
+
+      // زرار ملء الشاشة في أسفل اليمين (أول عنصر في صف الزوم RTL).
+      final fullScreen = find.byIcon(Icons.fullscreen);
+      expect(fullScreen, findsOneWidget);
+      expect(tester.getTopRight(fullScreen).dx, greaterThan(screenW - 60));
+      expect(tester.getCenter(fullScreen).dy, greaterThan(screenH * 0.8));
+
+      // زرار التنقّل السريع الجانبي: صغير (30×64) وملاصق لحافة
+      // الشاشة اليمنى، في منتصف الارتفاع تقريبًا.
+      final pill = find.byWidgetPredicate(
+        (w) => w is SizedBox && w.width == 30 && w.height == 64,
+      );
+      expect(pill, findsOneWidget);
+      expect(tester.getTopRight(pill).dx, greaterThan(screenW - 5));
+      // موضعه 42% من ارتفاع الشاشة + أسفل الشريط العلوي،
+      // فيكون مركزه حول منتصف الشاشة.
+      expect(tester.getCenter(pill).dy, greaterThan(screenH * 0.4));
+      expect(tester.getCenter(pill).dy, lessThan(screenH * 0.6));
+
+      // الضغطة عليه تفتح القائمة المضغوطة.
+      await tester.tap(pill);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(find.text('القائمة الرئيسية'), findsOneWidget);
+      expect(find.text('رواية تانية…'), findsOneWidget);
     }, (Object error, StackTrace stack) {
       if (error is PlatformNotSupportedException) return;
       Error.throwWithStackTrace(error, stack);
