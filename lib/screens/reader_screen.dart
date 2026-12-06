@@ -527,6 +527,10 @@ class _BookPage extends StatefulWidget {
 
 class _BookPageState extends State<_BookPage> {
   final TransformationController _zoomController = TransformationController();
+  // التحريك الحر ممنوع إلا بعد التكبير: بدون زوم الصفحة ثابتة
+  // والسحب يقلّب الصفحات فقط، أما بعد التكبير فيُسمح بالتحريك
+  // للتنقل داخل الصفحة المكبَّرة.
+  bool _zoomed = false;
 
   @override
   void initState() {
@@ -544,7 +548,11 @@ class _BookPageState extends State<_BookPage> {
 
   void _onZoomChanged() {
     final scale = _zoomController.value.getMaxScaleOnAxis();
-    widget.onZoomChanged(scale > 1.01);
+    final zoomedIn = scale > 1.01;
+    widget.onZoomChanged(zoomedIn);
+    if (_zoomed != zoomedIn) {
+      setState(() => _zoomed = zoomedIn);
+    }
   }
 
   void _toggleZoom() {
@@ -571,6 +579,10 @@ class _BookPageState extends State<_BookPage> {
           transformationController: _zoomController,
           minScale: 1.0,
           maxScale: 4.0,
+          // بدون زوم: لا تحريك حر للصفحة إطلاقًا (السحب يقلّب الصفحات).
+          // بعد التكبير: التحريك مسموح للتنقل داخل الصفحة المكبَّرة.
+          panEnabled: _zoomed,
+          scaleEnabled: true,
           boundaryMargin: const EdgeInsets.all(40),
           child: GestureDetector(
             onDoubleTap: _toggleZoom,
