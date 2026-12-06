@@ -103,7 +103,7 @@ class _HomeScreenState extends State<HomeScreen>
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('مصاحف القراءات العشر'),
+        // بلا عنوان: التبويبان (المصاحف / المتون) أول حاجة فوق في الواجهة.
         bottom: TabBar(
           controller: _tabController,
           labelColor: Colors.white,
