@@ -6,7 +6,21 @@ import 'package:pdfx/pdfx.dart';
 
 import '../data/bookmarks.dart';
 import '../data/books.dart';
+import '../data/surahs.dart';
 import '../data/widget_sync.dart';
+
+/// اسم السورة التي تقع فيها [page] (حسب بداية كل سورة في المصحف المدني).
+String surahNameForPage(int page) {
+  var name = surahs.first.name;
+  for (final surah in surahs) {
+    if (surah.startPage <= page) {
+      name = surah.name;
+    } else {
+      break;
+    }
+  }
+  return name;
+}
 
 /// قارئ الكتب باتجاه عربي صحيح.
 ///
@@ -70,6 +84,24 @@ class _ReaderScreenState extends State<ReaderScreen> {
   final TextEditingController _pageFieldController = TextEditingController();
   final ValueNotifier<bool> _isZoomed = ValueNotifier<bool>(false);
 
+  /// مستوى التكبير الحالي (1.0–4.0) — يحرّكه شريط الزوم السفلي
+  /// ويتزامن مع التكبير بالقرص/النقر المزدوج.
+  final ValueNotifier<double> _zoomScale = ValueNotifier<double>(1.0);
+
+  /// قائمة اختيار رواية في المقارنة منسدلة تحت الاسم المضغوط
+  /// (لا ورقة سفلية كبيرة ولا تنقّل).
+  bool _pickerOpen = false;
+
+  /// true = القائمة تغيّر الرواية الأساسية (يمينًا)،
+  /// false = تغيّر الرواية الثانية (شمالًا).
+  bool _pickerForMain = false;
+
+  /// آخر وضع لأشرطة النظام طُبّق فعلًا (لتجنّب استدعاء متكرر).
+  SystemUiMode? _appliedUiMode;
+
+  /// آخر اتجاه شاشة عولج (لإعادة تثبيت الصفحة عند التدوير).
+  Orientation? _lastOrientation;
+
   /// الجلسة الأساسية (الكتاب المفتوح)؛ في المقارنة تظهر يمينًا.
   late _BookSession _primary;
 
@@ -104,6 +136,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
   void dispose() {
     _pageFieldController.dispose();
     _isZoomed.dispose();
+    _zoomScale.dispose();
     _primary.dispose();
     _secondary?.dispose();
     // إعادة شريط الحالة إن كان مخفيًا بوضع ملء الشاشة.
@@ -123,6 +156,12 @@ class _ReaderScreenState extends State<ReaderScreen> {
         return;
       }
       setState(() => session.doc = doc);
+      // بعد تحميل المستند: ثبّت الجلسة على الصفحة الحالية حتى
+      // لا تقفز المقارنة لصفحة تانية عند بدئها أو تغييرها.
+      if (session.controller.hasClients &&
+          (session.controller.page?.round() ?? -1) != _currentPage - 1) {
+        session.controller.jumpToPage(_currentPage - 1);
+      }
       _precacheAround(session, _currentPage);
     } catch (e) {
       if (mounted) {
@@ -310,77 +349,178 @@ class _ReaderScreenState extends State<ReaderScreen> {
   // ---------- وضع ملء الشاشة ----------
 
   void _enterFullScreen() {
-    setState(() => _fullScreen = true);
-    SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
+    // إخفاء الأشرطة نفسه يتم في build عبر _applyUiMode.
+    setState(() {
+      _fullScreen = true;
+      _pickerOpen = false;
+    });
   }
 
   void _exitFullScreen() {
     if (!_fullScreen) return;
     setState(() => _fullScreen = false);
-    SystemChrome.setEnabledSystemUIMode(
-      SystemUiMode.manual,
-      overlays: SystemUiOverlay.values,
-    );
+  }
+
+  /// يطبّق وضع أشرطة النظام المناسب (مخفي عند ملء الشاشة أو
+  /// عند المقارنة الأفقية)، ولا يستدعي النظام إلا عند التغيّر.
+  void _applyUiMode(bool hideChrome) {
+    final mode =
+        hideChrome ? SystemUiMode.immersiveSticky : SystemUiMode.manual;
+    if (_appliedUiMode == mode) return;
+    _appliedUiMode = mode;
+    if (hideChrome) {
+      SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
+    } else {
+      SystemChrome.setEnabledSystemUIMode(
+        SystemUiMode.manual,
+        overlays: SystemUiOverlay.values,
+      );
+    }
   }
 
   // ---------- وضع المقارنة ----------
 
-  /// يفتح قائمة اختيار الرواية الثانية للمقارنة.
+  /// يفتح قائمة اختيار الرواية الثانية للمقارنة: شريط منسدل
+  /// صغير (في شريط المقارنة عند وجود مقارنة، وإلا أعلى الجسم).
   void _pickCompareBook() {
-    final candidates = mushafs
-        .where((b) => b.id != _primary.book.id)
-        .toList(growable: false);
-    showModalBottomSheet<void>(
+    setState(() {
+      _pickerForMain = false;
+      _pickerOpen = true;
+    });
+  }
+
+  /// يبدّل حالة قائمة اختيار الرواية المنسدلة (لاسم مضغوط بعينه).
+  void _togglePicker({required bool forMain}) {
+    setState(() {
+      if (_pickerOpen && _pickerForMain == forMain) {
+        _pickerOpen = false;
+      } else {
+        _pickerForMain = forMain;
+        _pickerOpen = true;
+      }
+    });
+  }
+
+  /// يفرض على جلستي المقارنة الوقوف على الصفحة الحالية نفسها
+  /// (بعد إطار الرسم التالي، حتى بعد إعادة بناء الصفحات).
+  void _syncCompareToCurrentPage() {
+    final page = _currentPage;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      if (_primary.controller.hasClients) {
+        _primary.controller.jumpToPage(page - 1);
+      }
+      final secondary = _secondary;
+      if (secondary != null && secondary.controller.hasClients) {
+        secondary.controller.jumpToPage(page - 1);
+      }
+    });
+  }
+
+  /// يبدّل إحدى روايتي المقارنة بأخرى، على نفس الصفحة الحالية.
+  void _changeCompareBook(Book book, {required bool forMain}) {
+    if (forMain) {
+      if (book.id == _primary.book.id) {
+        setState(() => _pickerOpen = false);
+        return;
+      }
+      final old = _primary;
+      final session = _BookSession(book, _currentPage);
+      old.dispose();
+      setState(() {
+        _primary = session;
+        _pickerOpen = false;
+      });
+      _saveLastPage(book.id, _currentPage);
+      _openSession(session);
+      _syncCompareToCurrentPage();
+    } else {
+      final secondary = _secondary;
+      if (secondary == null || book.id == secondary.book.id) {
+        setState(() => _pickerOpen = false);
+        return;
+      }
+      _startCompare(book);
+    }
+  }
+
+  /// يبدّل الكتاب المفتوح برواية تانية في نفس القارئ، على نفس الصفحة.
+  void _switchBook(Book book) {
+    if (book.id == _primary.book.id) return;
+    _exitCompare();
+    final old = _primary;
+    final session = _BookSession(book, _currentPage);
+    old.dispose();
+    setState(() => _primary = session);
+    _saveLastPage(book.id, _currentPage);
+    _openSession(session);
+  }
+
+  /// قائمة التنقّل السريع من داخل القارئ (من الزرار الجانبي الصغير).
+  void _showQuickNavMenu() {
+    final size = MediaQuery.of(context).size;
+    showMenu<String>(
       context: context,
-      isScrollControlled: true,
+      position: RelativeRect.fromLTRB(
+        size.width - 240,
+        size.height * 0.40,
+        8,
+        size.height * 0.40 + 140,
+      ),
+      items: const [
+        PopupMenuItem<String>(
+          value: 'home',
+          child: Text('القائمة الرئيسية'),
+        ),
+        PopupMenuItem<String>(
+          value: 'switch',
+          child: Text('رواية تانية…'),
+        ),
+      ],
+    ).then((value) {
+      if (!mounted) return;
+      if (value == 'home') {
+        Navigator.of(context).popUntil((route) => route.isFirst);
+      } else if (value == 'switch') {
+        _showSwitchBookDialog();
+      }
+    });
+  }
+
+  /// قائمة روايات مضغوطة للتبديل السريع داخل القارئ.
+  void _showSwitchBookDialog() {
+    showDialog<void>(
+      context: context,
       builder: (context) {
-        return DraggableScrollableSheet(
-          expand: false,
-          initialChildSize: 0.7,
-          maxChildSize: 0.9,
-          builder: (context, scrollController) {
-            return Column(
-              children: [
-                const Padding(
-                  padding: EdgeInsets.all(16),
-                  child: Text(
-                    'قارن مع رواية تانية',
-                    style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
-                  ),
-                ),
-                Expanded(
-                  child: ListView.separated(
-                    controller: scrollController,
-                    itemCount: candidates.length,
-                    separatorBuilder: (_, __) => const Divider(height: 1),
-                    itemBuilder: (context, index) {
-                      final book = candidates[index];
-                      return ListTile(
-                        leading: CircleAvatar(
-                          backgroundColor: const Color(0xFF0B6B4F),
-                          foregroundColor: Colors.white,
-                          child: Text('${mushafs.indexOf(book) + 1}'),
-                        ),
-                        title: Text(
-                          book.title,
-                          style: const TextStyle(fontWeight: FontWeight.bold),
-                        ),
-                        subtitle: Text(book.subtitle),
-                        trailing: const Icon(
-                          Icons.chevron_left,
-                          color: Color(0xFFC9A227),
-                        ),
-                        onTap: () {
-                          Navigator.of(context).pop();
-                          _startCompare(book);
-                        },
-                      );
-                    },
-                  ),
-                ),
-              ],
-            );
-          },
+        return AlertDialog(
+          title: const Text('اختر رواية'),
+          content: SizedBox(
+            width: double.maxFinite,
+            height: 420,
+            child: ListView.separated(
+              itemCount: mushafs.length,
+              separatorBuilder: (_, __) => const Divider(height: 1),
+              itemBuilder: (context, index) {
+                final book = mushafs[index];
+                return ListTile(
+                  dense: true,
+                  title: Text(book.title),
+                  subtitle: Text(book.subtitle),
+                  selected: book.id == _primary.book.id,
+                  onTap: () {
+                    Navigator.of(context).pop();
+                    _switchBook(book);
+                  },
+                );
+              },
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: const Text('إلغاء'),
+            ),
+          ],
         );
       },
     );
@@ -389,8 +529,13 @@ class _ReaderScreenState extends State<ReaderScreen> {
   void _startCompare(Book book) {
     _secondary?.dispose();
     final session = _BookSession(book, _currentPage);
-    setState(() => _secondary = session);
+    setState(() {
+      _secondary = session;
+      _pickerOpen = false;
+    });
     _openSession(session);
+    // المقارنة تبدأ من نفس الصفحة الواقف عليها، للطرفين.
+    _syncCompareToCurrentPage();
   }
 
   /// يبدّل الجانبين: الرواية الثانية تصبح الأساسية يمينًا والعكس.
@@ -467,18 +612,33 @@ class _ReaderScreenState extends State<ReaderScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final secondary = _secondary;
+    final orientation = MediaQuery.of(context).orientation;
+    // في المقارنة الأفقية: الصفحتان تملآن الشاشة كلها بلا أشرطة،
+    // وتكبران تلقائيًا لملء الارتفاع (بلا فراغ فوق أو تحت).
+    final hideChrome = _fullScreen || (secondary != null &&
+        orientation == Orientation.landscape);
+    _applyUiMode(hideChrome);
+    // عند التدوير أثناء المقارنة: ثبّت الصفحتين على الصفحة الحالية.
+    if (_lastOrientation != null &&
+        _lastOrientation != orientation &&
+        secondary != null) {
+      _syncCompareToCurrentPage();
+    }
+    _lastOrientation = orientation;
+    // في المقارنة يظهر اسم الكتاب الأساسي في الشريط العلوي،
+    // واسم السورة الحيّ في شريط المقارنة نفسه (لا تكرار).
+    final appBarTitle = secondary != null
+        ? _primary.book.title
+        : (widget.title ?? _primary.book.title);
+
     return Scaffold(
-      appBar: _fullScreen
+      appBar: hideChrome
           ? null
           : AppBar(
-              title: Text(widget.title ?? _primary.book.title),
+              title: Text(appBarTitle),
               actions: [
-                IconButton(
-                  icon: const Icon(Icons.fullscreen),
-                  tooltip: 'ملء الشاشة',
-                  onPressed: _enterFullScreen,
-                ),
-                if (_primary.book.isMushaf && _secondary == null)
+                if (_primary.book.isMushaf && secondary == null)
                   IconButton(
                     icon: const Icon(Icons.compare_arrows),
                     tooltip: 'قارن مع رواية تانية',
@@ -536,97 +696,10 @@ class _ReaderScreenState extends State<ReaderScreen> {
         children: [
           Column(
             children: [
-              Expanded(child: _buildReaderBody()),
-              // Bottom bar: page indicator + jump to page
-              if (!_fullScreen)
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 8,
-                  ),
-                  decoration: const BoxDecoration(
-                    color: Color(0xFF0B6B4F),
-                  ),
-                  child: SafeArea(
-                    top: false,
-                    child: Row(
-                      children: [
-                        // مثل المصحف الورقي: "السابقة" على اليمين وسهمها
-                        // لليمين، و"التالية" على الشمال وسهمها للشمال.
-                        IconButton(
-                          icon: const Icon(
-                            Icons.chevron_right,
-                            color: Colors.white,
-                          ),
-                          tooltip: 'الصفحة السابقة',
-                          onPressed: _currentPage > 1
-                              ? () => _goToPage(_currentPage - 1)
-                              : null,
-                        ),
-                        Expanded(
-                          child: Text(
-                            'صفحة $_currentPage من $_totalPages',
-                            textAlign: TextAlign.center,
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                        ),
-                        IconButton(
-                          icon: const Icon(
-                            Icons.chevron_left,
-                            color: Colors.white,
-                          ),
-                          tooltip: 'الصفحة التالية',
-                          onPressed: _currentPage < _totalPages
-                              ? () => _goToPage(_currentPage + 1)
-                              : null,
-                        ),
-                        const SizedBox(width: 4),
-                        SizedBox(
-                          width: 70,
-                          child: TextField(
-                            controller: _pageFieldController,
-                            textAlign: TextAlign.center,
-                            keyboardType: TextInputType.number,
-                            inputFormatters: [
-                              FilteringTextInputFormatter.digitsOnly,
-                            ],
-                            style: const TextStyle(color: Colors.black87),
-                            decoration: InputDecoration(
-                              filled: true,
-                              fillColor: Colors.white,
-                              contentPadding: const EdgeInsets.symmetric(
-                                vertical: 6,
-                                horizontal: 4,
-                              ),
-                              border: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(8),
-                                borderSide: BorderSide.none,
-                              ),
-                              hintText: 'صفحة',
-                            ),
-                            onSubmitted: (_) => _jumpToPage(),
-                          ),
-                        ),
-                        const SizedBox(width: 6),
-                        ElevatedButton(
-                          onPressed: _jumpToPage,
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: const Color(0xFFC9A227),
-                            foregroundColor: Colors.black87,
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 12,
-                              vertical: 10,
-                            ),
-                          ),
-                          child: const Text('اذهب'),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
+              // قائمة اختيار الرواية (قبل بدء المقارنة): منسدلة أعلى الجسم.
+              if (_pickerOpen && secondary == null) _buildComparePicker(),
+              Expanded(child: _buildReaderBody(hideChrome: hideChrome)),
+              if (!hideChrome) _buildBottomControls(),
             ],
           ),
           // زرار الخروج من ملء الشاشة (الضغطة على الصفحة تخرج أيضًا).
@@ -649,12 +722,243 @@ class _ReaderScreenState extends State<ReaderScreen> {
                 ),
               ),
             ),
+          // أزرار المقارنة الأفقية (الشاشة بلا أشرطة): قائمة مضغوطة.
+          if (secondary != null &&
+              orientation == Orientation.landscape &&
+              !_fullScreen)
+            Positioned(
+              top: 12,
+              right: 12,
+              child: SafeArea(
+                child: Material(
+                  color: Colors.black45,
+                  shape: const CircleBorder(),
+                  child: PopupMenuButton<String>(
+                    icon: const Icon(Icons.more_vert, color: Colors.white),
+                    tooltip: 'خيارات المقارنة',
+                    padding: EdgeInsets.zero,
+                    onSelected: (value) {
+                      switch (value) {
+                        case 'swap':
+                          _swapCompare();
+                        case 'change':
+                          _togglePicker(forMain: false);
+                        case 'exit':
+                          _exitCompare();
+                      }
+                    },
+                    itemBuilder: (context) => const [
+                      PopupMenuItem<String>(
+                        value: 'swap',
+                        child: Text('تبديل الجانبين'),
+                      ),
+                      PopupMenuItem<String>(
+                        value: 'change',
+                        child: Text('تغيير الرواية الثانية'),
+                      ),
+                      PopupMenuItem<String>(
+                        value: 'exit',
+                        child: Text('إنهاء المقارنة'),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          // زرار التنقّل السريع الجانبي (صغير، على الجانب فقط).
+          if (!hideChrome)
+            Positioned(
+              right: 0,
+              top: MediaQuery.of(context).size.height * 0.42,
+              child: _buildSideNavPill(),
+            ),
+          // قائمة اختيار الرواية في المقارنة الأفقية (منسدلة عائمة).
+          if (_pickerOpen &&
+              secondary != null &&
+              orientation == Orientation.landscape &&
+              !_fullScreen)
+            Positioned(
+              top: 56,
+              left: 16,
+              right: 16,
+              child: _buildComparePicker(),
+            ),
         ],
       ),
     );
   }
 
-  Widget _buildReaderBody() {
+  /// الأشرطة السفلية: شريط الزوم (تحت المصحف مباشرة) وفي آخره
+  /// يمينًا زرار ملء الشاشة، ثم الشريط الأخضر (رقم الصفحة والانتقال).
+  Widget _buildBottomControls() {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          color: const Color(0xFFF5F5F0),
+          padding: const EdgeInsets.symmetric(horizontal: 4),
+          child: Row(
+            children: [
+              IconButton(
+                icon: const Icon(Icons.fullscreen),
+                tooltip: 'ملء الشاشة',
+                color: const Color(0xFF0B6B4F),
+                onPressed: _enterFullScreen,
+              ),
+              IconButton(
+                icon: const Icon(Icons.zoom_in),
+                tooltip: 'تكبير',
+                color: const Color(0xFF0B6B4F),
+                onPressed: () {
+                  final next = (_zoomScale.value + 0.5).clamp(1.0, 4.0);
+                  _zoomScale.value = next;
+                },
+              ),
+              Expanded(
+                child: ValueListenableBuilder<double>(
+                  valueListenable: _zoomScale,
+                  builder: (context, scale, _) {
+                    return Slider(
+                      value: scale,
+                      min: 1.0,
+                      max: 4.0,
+                      divisions: 30,
+                      activeColor: const Color(0xFF0B6B4F),
+                      label: scale == 1.0
+                          ? 'بدون تكبير'
+                          : 'تكبير ${scale.toStringAsFixed(1)}×',
+                      onChanged: (v) => _zoomScale.value = v,
+                    );
+                  },
+                ),
+              ),
+              IconButton(
+                icon: const Icon(Icons.zoom_out),
+                tooltip: 'تصغير',
+                color: const Color(0xFF0B6B4F),
+                onPressed: () => _zoomScale.value = 1.0,
+              ),
+            ],
+          ),
+        ),
+        // Bottom bar: page indicator + jump to page
+        Container(
+          padding: const EdgeInsets.symmetric(
+            horizontal: 12,
+            vertical: 8,
+          ),
+          decoration: const BoxDecoration(
+            color: Color(0xFF0B6B4F),
+          ),
+          child: SafeArea(
+            top: false,
+            child: Row(
+              children: [
+                // مثل المصحف الورقي: "السابقة" على اليمين وسهمها
+                // لليمين، و"التالية" على الشمال وسهمها للشمال.
+                IconButton(
+                  icon: const Icon(
+                    Icons.chevron_right,
+                    color: Colors.white,
+                  ),
+                  tooltip: 'الصفحة السابقة',
+                  onPressed: _currentPage > 1
+                      ? () => _goToPage(_currentPage - 1)
+                      : null,
+                ),
+                Expanded(
+                  child: Text(
+                    'صفحة $_currentPage من $_totalPages',
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
+                IconButton(
+                  icon: const Icon(
+                    Icons.chevron_left,
+                    color: Colors.white,
+                  ),
+                  tooltip: 'الصفحة التالية',
+                  onPressed: _currentPage < _totalPages
+                      ? () => _goToPage(_currentPage + 1)
+                      : null,
+                ),
+                const SizedBox(width: 4),
+                SizedBox(
+                  width: 70,
+                  child: TextField(
+                    controller: _pageFieldController,
+                    textAlign: TextAlign.center,
+                    keyboardType: TextInputType.number,
+                    inputFormatters: [
+                      FilteringTextInputFormatter.digitsOnly,
+                    ],
+                    style: const TextStyle(color: Colors.black87),
+                    decoration: InputDecoration(
+                      filled: true,
+                      fillColor: Colors.white,
+                      contentPadding: const EdgeInsets.symmetric(
+                        vertical: 6,
+                        horizontal: 4,
+                      ),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(8),
+                        borderSide: BorderSide.none,
+                      ),
+                      hintText: 'صفحة',
+                    ),
+                    onSubmitted: (_) => _jumpToPage(),
+                  ),
+                ),
+                const SizedBox(width: 6),
+                ElevatedButton(
+                  onPressed: _jumpToPage,
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFFC9A227),
+                    foregroundColor: Colors.black87,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 10,
+                    ),
+                  ),
+                  child: const Text('اذهب'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// زرار التنقّل السريع: شريط صغير على جانب الشاشة (لا يأخذ
+  /// مكانًا كبيرًا)، يفتح قائمة مضغوطة للتبديل أو العودة للقائمة.
+  Widget _buildSideNavPill() {
+    return Material(
+      color: const Color(0xFF0B6B4F).withValues(alpha: 0.85),
+      borderRadius: const BorderRadius.only(
+        topLeft: Radius.circular(16),
+        bottomLeft: Radius.circular(16),
+      ),
+      child: InkWell(
+        onTap: _showQuickNavMenu,
+        borderRadius: const BorderRadius.only(
+          topLeft: Radius.circular(16),
+          bottomLeft: Radius.circular(16),
+        ),
+        child: const SizedBox(
+          width: 30,
+          height: 64,
+          child: Icon(Icons.more_vert, color: Colors.white, size: 20),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildReaderBody({required bool hideChrome}) {
     if (_primary.loadError != null) {
       return Center(
         child: Column(
@@ -689,70 +993,245 @@ class _ReaderScreenState extends State<ReaderScreen> {
     if (secondary == null) {
       return _buildBookView(_primary);
     }
-    // وضع المقارنة: الأساسي يمينًا والثاني شمالًا (ترتيب الأبناء في
-    // الـ Row مع اتجاه RTL يضع الأول على اليمين).
-    return Row(
+    // وضع المقارنة: شريط موحّد فوق (سورة ← الروايتان ← الأزرار)
+    // ملاصق للمحتوى تحته بلا رفع، ثم الصفحتان جنبًا إلى جنب.
+    // في ملء الشاشة أو الوضع الأفقي يُخفى الشريط فتملأ الصفحتان
+    // الشاشة (وتكبران تلقائيًا عند التدوير).
+    return Column(
       children: [
-        Expanded(child: _buildCompareHalf(_primary, isMain: true)),
-        Expanded(child: _buildCompareHalf(secondary, isMain: false)),
+        if (!hideChrome) _buildCompareHeader(),
+        Expanded(
+          child: Row(
+            children: [
+              Expanded(child: _buildCompareHalf(_primary, isMain: true)),
+              Expanded(child: _buildCompareHalf(secondary, isMain: false)),
+            ],
+          ),
+        ),
       ],
     );
   }
 
-  /// نصف شاشة في وضع المقارنة: عنوان الرواية فوق صفحاتها.
-  Widget _buildCompareHalf(_BookSession session, {required bool isMain}) {
-    return Column(
-      children: [
-        Container(
-          width: double.infinity,
-          color: const Color(0xFF0B6B4F),
-          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-          child: Row(
+  /// شريط المقارنة الموحّد (يجلس ملاصقًا للمحتوى تحته، بلا رفع):
+  /// اسم السورة، ثم الروايتان (الأساسية يمينًا والثانية شمالًا)،
+  /// ثم أزرار التبديل والتغيير والإنهاء.
+  Widget _buildCompareHeader() {
+    final secondary = _secondary;
+    if (secondary == null) return const SizedBox.shrink();
+    const green = Color(0xFF0B6B4F);
+    return Container(
+      width: double.infinity,
+      color: green,
+      padding: const EdgeInsets.only(top: 6, bottom: 4),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            'سورة ${surahNameForPage(_currentPage)}',
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 18,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          const SizedBox(height: 2),
+          Row(
             children: [
               Expanded(
-                child: Text(
-                  session.book.title,
-                  textAlign: TextAlign.center,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 13,
-                    fontWeight: FontWeight.bold,
+                child: InkWell(
+                  onTap: () => _togglePicker(forMain: true),
+                  child: Text(
+                    _primary.book.title,
+                    textAlign: TextAlign.center,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 14,
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
                 ),
               ),
-              if (!isMain) ...[
-                IconButton(
-                  icon: const Icon(Icons.swap_horiz, color: Colors.white),
-                  iconSize: 20,
-                  tooltip: 'تبديل الجانبين',
-                  padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints(),
-                  onPressed: _swapCompare,
+              Expanded(
+                child: InkWell(
+                  onTap: () => _togglePicker(forMain: false),
+                  child: Text(
+                    secondary.book.title,
+                    textAlign: TextAlign.center,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 14,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
                 ),
-                const SizedBox(width: 8),
-                IconButton(
-                  icon: const Icon(Icons.compare_arrows, color: Colors.white),
-                  iconSize: 20,
-                  tooltip: 'تغيير الرواية الثانية',
-                  padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints(),
-                  onPressed: _pickCompareBook,
-                ),
-                const SizedBox(width: 8),
-                IconButton(
-                  icon: const Icon(Icons.close, color: Colors.white),
-                  iconSize: 20,
-                  tooltip: 'إنهاء المقارنة',
-                  padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints(),
-                  onPressed: _exitCompare,
-                ),
-              ],
+              ),
             ],
           ),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              IconButton(
+                icon: const Icon(Icons.swap_horiz, color: Colors.white),
+                iconSize: 22,
+                tooltip: 'تبديل الجانبين',
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints(),
+                onPressed: _swapCompare,
+              ),
+              const SizedBox(width: 20),
+              IconButton(
+                icon: const Icon(Icons.compare_arrows, color: Colors.white),
+                iconSize: 22,
+                tooltip: 'تغيير الرواية الثانية',
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints(),
+                onPressed: () => _togglePicker(forMain: false),
+              ),
+              const SizedBox(width: 20),
+              IconButton(
+                icon: const Icon(Icons.close, color: Colors.white),
+                iconSize: 22,
+                tooltip: 'إنهاء المقارنة',
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints(),
+                onPressed: _exitCompare,
+              ),
+            ],
+          ),
+          if (_pickerOpen) _buildComparePicker(),
+        ],
+      ),
+    );
+  }
+
+  /// قائمة اختيار رواية منسدلة صغيرة (بدل الورقة السفلية الكبيرة):
+  /// تنزل تحت اسم الرواية المضغوط في نفس الشاشة، والاختيار
+  /// يبدّل الرواية في مكانها على نفس الصفحة.
+  Widget _buildComparePicker() {
+    final secondary = _secondary;
+    final forMain = _pickerForMain;
+    final current = forMain ? _primary.book : secondary?.book;
+    final other = forMain ? secondary?.book : _primary.book;
+    final candidates = mushafs
+        .where((b) => b.id != other?.id)
+        .toList(growable: false);
+    return Container(
+      constraints: const BoxConstraints(maxHeight: 320),
+      margin: const EdgeInsets.fromLTRB(8, 4, 8, 8),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(12),
+        boxShadow: const [
+          BoxShadow(color: Colors.black26, blurRadius: 8),
+        ],
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    forMain
+                        ? 'تغيير الرواية الأساسية'
+                        : 'تغيير الرواية الثانية',
+                    style: const TextStyle(fontWeight: FontWeight.bold),
+                  ),
+                ),
+                IconButton(
+                  icon: const Icon(Icons.close),
+                  tooltip: 'إغلاق',
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints(),
+                  onPressed: () => setState(() => _pickerOpen = false),
+                ),
+              ],
+            ),
+          ),
+          const Divider(height: 1),
+          Flexible(
+            child: ListView.separated(
+              shrinkWrap: true,
+              itemCount: candidates.length,
+              separatorBuilder: (_, __) => const Divider(height: 1),
+              itemBuilder: (context, index) {
+                final book = candidates[index];
+                final selected = book.id == current?.id;
+                return ListTile(
+                  dense: true,
+                  selected: selected,
+                  title: Text(
+                    book.title,
+                    style: TextStyle(
+                      fontWeight:
+                          selected ? FontWeight.bold : FontWeight.normal,
+                    ),
+                  ),
+                  subtitle: Text(book.subtitle),
+                  trailing: selected
+                      ? const Icon(
+                          Icons.check,
+                          color: Color(0xFF0B6B4F),
+                        )
+                      : null,
+                  onTap: () {
+                    if (secondary == null) {
+                      _startCompare(book);
+                    } else {
+                      _changeCompareBook(book, forMain: forMain);
+                    }
+                  },
+                );
+              },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// نصف شاشة في وضع المقارنة: الصفحة، وفوقها اسم الرواية
+  /// عند التكبير فقط (ليعرف القارئ أيّ مصحف يكبّر).
+  Widget _buildCompareHalf(_BookSession session, {required bool isMain}) {
+    return Stack(
+      children: [
+        _buildBookView(session),
+        ValueListenableBuilder<bool>(
+          valueListenable: _isZoomed,
+          builder: (context, zoomed, _) {
+            if (!zoomed) return const SizedBox.shrink();
+            return Positioned(
+              top: 6,
+              left: 0,
+              right: 0,
+              child: Center(
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: Colors.black54,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Text(
+                    session.book.title,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 12,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
+              ),
+            );
+          },
         ),
-        Expanded(child: _buildBookView(session)),
       ],
     );
   }
@@ -778,10 +1257,16 @@ class _ReaderScreenState extends State<ReaderScreen> {
               pageNumber: pageNumber,
               cache: session.cache,
               cacheTick: session.cacheTick,
+              zoomScale: _zoomScale,
               onRequestRender: () => _renderPage(session, pageNumber),
               onZoomChanged: (zoomedIn) {
                 if (_isZoomed.value != zoomedIn) {
                   _isZoomed.value = zoomedIn;
+                }
+              },
+              onZoomScaleChanged: (scale) {
+                if ((_zoomScale.value - scale).abs() > 0.01) {
+                  _zoomScale.value = scale;
                 }
               },
               // في ملء الشاشة: ضغطة واحدة على الصفحة تعيد الأشرطة.
@@ -794,22 +1279,31 @@ class _ReaderScreenState extends State<ReaderScreen> {
   }
 }
 
-/// صفحة واحدة من الكتاب: صورة مصيَّرة مع تكبير باللمس (قرص/نقر مزدوج).
+/// صفحة واحدة من الكتاب: صورة مصيَّرة مع تكبير باللمس (قرص/نقر مزدوج)
+/// أو بشريط الزوم السفلي (يُشارك مستوى التكبير مع كل الصفحات).
 class _BookPage extends StatefulWidget {
   const _BookPage({
     required this.pageNumber,
     required this.cache,
     required this.cacheTick,
+    required this.zoomScale,
     required this.onRequestRender,
     required this.onZoomChanged,
+    required this.onZoomScaleChanged,
     this.onSingleTap,
   });
 
   final int pageNumber;
   final Map<int, Uint8List> cache;
   final ValueNotifier<int> cacheTick;
+
+  /// مستوى التكبير المشترك (من شريط الزوم أو من القرص).
+  final ValueNotifier<double> zoomScale;
   final VoidCallback onRequestRender;
   final ValueChanged<bool> onZoomChanged;
+
+  /// يُستدعى عند تغيّر مستوى التكبير بالقرص/النقر المزدوج.
+  final ValueChanged<double> onZoomScaleChanged;
 
   /// يُستدعى عند ضغطة واحدة (يُستخدم للخروج من ملء الشاشة).
   final VoidCallback? onSingleTap;
@@ -829,20 +1323,39 @@ class _BookPageState extends State<_BookPage> {
   void initState() {
     super.initState();
     widget.onRequestRender();
+    // تبدأ الصفحة الجديدة بمستوى التكبير الحالي (يستمر عبر الصفحات).
+    final initial = widget.zoomScale.value;
+    if (initial > 1.01) {
+      _zoomController.value =
+          Matrix4.diagonal3Values(initial, initial, 1.0);
+      _zoomed = true;
+    }
     _zoomController.addListener(_onZoomChanged);
+    widget.zoomScale.addListener(_onExternalZoom);
   }
 
   @override
   void dispose() {
     _zoomController.removeListener(_onZoomChanged);
+    widget.zoomScale.removeListener(_onExternalZoom);
     _zoomController.dispose();
     super.dispose();
+  }
+
+  /// تكبير من شريط الزوم السفلي: يُطبَّق على الصفحة الحالية
+  /// (متمركزًا)، بلا حلقة تغذية راجعة مع التغييرات المحلية.
+  void _onExternalZoom() {
+    final target = widget.zoomScale.value;
+    final current = _zoomController.value.getMaxScaleOnAxis();
+    if ((target - current).abs() < 0.01) return;
+    _zoomController.value = Matrix4.diagonal3Values(target, target, 1.0);
   }
 
   void _onZoomChanged() {
     final scale = _zoomController.value.getMaxScaleOnAxis();
     final zoomedIn = scale > 1.01;
     widget.onZoomChanged(zoomedIn);
+    widget.onZoomScaleChanged(scale);
     if (_zoomed != zoomedIn) {
       setState(() => _zoomed = zoomedIn);
     }

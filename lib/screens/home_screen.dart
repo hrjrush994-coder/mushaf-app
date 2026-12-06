@@ -66,6 +66,10 @@ class _HomeScreenState extends State<HomeScreen>
   /// معرّفات الروايات المثبّتة بالترتيب الذي ثُبّتت به.
   List<String> _pins = [];
 
+  /// أسماء الأئمة الموسَّعة حاليًا في قائمة المصاحف (الروايتان
+  /// تظهران تحت اسم الإمام في نفس الواجهة، بلا تنقّل).
+  final Set<String> _expandedGroups = <String>{};
+
   /// آخر موضع قُرئ في التطبيق كله (لزرار "أكمل القراءة").
   Bookmark? _lastOpened;
 
@@ -219,10 +223,10 @@ class _HomeScreenState extends State<HomeScreen>
             ),
       body: Column(
         children: [
-          // Header banner
+          // Header banner (مصغَّر: بلا فراغ زائد فوق التبويبين).
           Container(
             width: double.infinity,
-            padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 16),
+            padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 16),
             decoration: const BoxDecoration(
               color: green,
               borderRadius: BorderRadius.only(
@@ -236,16 +240,16 @@ class _HomeScreenState extends State<HomeScreen>
                   'مصاحف القراءات العشر',
                   style: TextStyle(
                     color: Colors.white,
-                    fontSize: 26,
+                    fontSize: 20,
                     fontWeight: FontWeight.bold,
                   ),
                 ),
-                const SizedBox(height: 4),
+                const SizedBox(height: 2),
                 const Text(
                   '21 مصحفًا بروايات القراءات العشر • 3 متون',
-                  style: TextStyle(color: Color(0xFFE8D98A), fontSize: 15),
+                  style: TextStyle(color: Color(0xFFE8D98A), fontSize: 13),
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 6),
                 if (_wird != null || _ijazah != null)
                   Row(
                     children: [
@@ -370,6 +374,41 @@ class _HomeScreenState extends State<HomeScreen>
     );
   }
 
+  /// صف إمام واحد: اسمه فقط؛ الضغطة توسّع روايتيه تحته أو تطويهما.
+  Widget _imamRow(ImamGroup group) {
+    final expanded = _expandedGroups.contains(group.name);
+    return Column(
+      children: [
+        ListTile(
+          title: Text(
+            group.name,
+            style: const TextStyle(
+              fontSize: 18,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          subtitle: const Text('روايتان'),
+          trailing: Icon(
+            expanded
+                ? Icons.keyboard_arrow_up
+                : Icons.keyboard_arrow_down,
+            color: const Color(0xFFC9A227),
+          ),
+          onTap: () {
+            setState(() {
+              if (expanded) {
+                _expandedGroups.remove(group.name);
+              } else {
+                _expandedGroups.add(group.name);
+              }
+            });
+          },
+        ),
+        const Divider(height: 1),
+      ],
+    );
+  }
+
   /// صف رواية واحدة في القائمة (مع رقمها الأصلي 1–21).
   Widget _mushafTile(Book book) {
     final lastPage = _lastPages[book.id];
@@ -484,23 +523,24 @@ class _HomeScreenState extends State<HomeScreen>
       );
     }
 
-    // المصاحف مجمّعة على الأئمة العشرة.
+    // الأئمة العشرة فقط: الضغطة على اسم الإمام تُظهر روايتيه
+    // تحته في نفس الواجهة (شريط منسدل)، بلا تنقّل لصفحة تانية.
     for (final group in imamGroups) {
-      slivers.add(
-        SliverPersistentHeader(
-          pinned: true,
-          delegate: _SectionHeaderDelegate(group.name),
-        ),
-      );
-      final books = group.books;
-      slivers.add(
-        SliverList(
-          delegate: SliverChildBuilderDelegate(
-            (context, index) => _mushafTile(books[index]),
-            childCount: books.length,
+      slivers.add(SliverToBoxAdapter(child: _imamRow(group)));
+      if (_expandedGroups.contains(group.name)) {
+        final books = group.books;
+        slivers.add(
+          SliverList(
+            delegate: SliverChildBuilderDelegate(
+              (context, index) => Padding(
+                padding: const EdgeInsets.only(right: 20),
+                child: _mushafTile(books[index]),
+              ),
+              childCount: books.length,
+            ),
           ),
-        ),
-      );
+        );
+      }
     }
 
     // ورش عن نافع من طريق الأصبهاني: وحده في آخر القائمة.
