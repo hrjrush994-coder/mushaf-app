@@ -12,7 +12,7 @@ class MushafApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'المصحف الشريف',
+      title: 'مصاحف القراءات العشر',
       debugShowCheckedModeBanner: false,
       locale: const Locale('ar'),
       supportedLocales: const [Locale('ar'), Locale('en')],

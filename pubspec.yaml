@@ -1,7 +1,7 @@
 name: mushaf
-description: تطبيق المصحف الشريف — برواية ورش عن نافع، مع فهرس السور والأجزاء.
+description: مصاحف القراءات العشر — 21 مصحفًا بروايات القراءات العشر مع قسم المتون.
 publish_to: 'none'
-version: 1.0.2+3
+version: 2.0.0+1
 
 environment:
   sdk: ^3.5.0
@@ -30,4 +30,26 @@ flutter:
   uses-material-design: true
 
   assets:
-    - assets/mushaf.pdf
+    - assets/mushaf-01-qaloon.pdf
+    - assets/mushaf-02-warsh.pdf
+    - assets/mushaf-03-albuzi.pdf
+    - assets/mushaf-04-qunbol.pdf
+    - assets/mushaf-05-dori-abi-amr.pdf
+    - assets/mushaf-06-alsosi.pdf
+    - assets/mushaf-07-hesham.pdf
+    - assets/mushaf-08-thakwaan.pdf
+    - assets/mushaf-09-shuaba.pdf
+    - assets/mushaf-10-hafs.pdf
+    - assets/mushaf-11-khalaf.pdf
+    - assets/mushaf-12-khallad.pdf
+    - assets/mushaf-13-alhareth.pdf
+    - assets/mushaf-14-dori-kisai.pdf
+    - assets/mushaf-15-wardan.pdf
+    - assets/mushaf-16-jammaz.pdf
+    - assets/mushaf-17-ruwis.pdf
+    - assets/mushaf-18-rawh.pdf
+    - assets/mushaf-19-edris.pdf
+    - assets/mushaf-20-eshaq.pdf
+    - assets/mushaf-21-warsh-asbahani.pdf
+    - assets/matn-shatibiyyah.pdf
+    - assets/matn-jazariyyah-tuhfa.pdf

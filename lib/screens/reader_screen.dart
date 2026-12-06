@@ -3,16 +3,27 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:pdfx/pdfx.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
-/// قارئ المصحف باتجاه عربي صحيح.
+import '../data/bookmarks.dart';
+import '../data/books.dart';
+
+/// قارئ الكتب باتجاه عربي صحيح.
 ///
 /// الصفحات تُقلَّب مثل المصحف الورقي تمامًا: السحب باتجاه الشمال
 /// (لليسار) ينتقل للصفحة التالية، والصفحة الجديدة تدخل من جهة اليمين
 /// متحركة شمالًا. يتحقق ذلك عبر [PageView] عادي (`reverse: false`).
+///
+/// القارئ عام: يعمل للمصاحف (604 صفحات) وللمتون (صفحات أقل)، ويحفظ آخر
+/// صفحة لكل كتاب على حدة، ويوفّر إشارتي الورد والإجازة العامتين.
 class ReaderScreen extends StatefulWidget {
-  const ReaderScreen({super.key, required this.initialPage, this.title});
+  const ReaderScreen({
+    super.key,
+    required this.book,
+    required this.initialPage,
+    this.title,
+  });
 
+  final Book book;
   final int initialPage;
   final String? title;
 
@@ -21,9 +32,6 @@ class ReaderScreen extends StatefulWidget {
 }
 
 class _ReaderScreenState extends State<ReaderScreen> {
-  static const String _lastPageKey = 'last_read_page';
-  static const int _totalPages = 604;
-
   /// عرض الصفحة المُصيَّرة بالبكسل (الارتفاع يُحسب من نسبة الصفحة).
   static const double _renderWidth = 1080;
 
@@ -38,6 +46,8 @@ class _ReaderScreenState extends State<ReaderScreen> {
   PdfDocument? _doc;
   String? _loadError;
   int _currentPage = 1;
+  Bookmark? _wird;
+  Bookmark? _ijazah;
 
   /// رقم الصفحة -> صورة الصفحة (JPEG) في الذاكرة.
   final Map<int, Uint8List> _cache = <int, Uint8List>{};
@@ -45,15 +55,20 @@ class _ReaderScreenState extends State<ReaderScreen> {
   /// صفحات قيد التصيير حاليًا (حتى لا نطلب نفس الصفحة مرتين).
   final Set<int> _rendering = <int>{};
 
+  int get _totalPages => widget.book.totalPages;
+
   @override
   void initState() {
     super.initState();
     _currentPage = widget.initialPage < 1
         ? 1
-        : (widget.initialPage > _totalPages ? _totalPages : widget.initialPage);
+        : (widget.initialPage > _totalPages
+            ? _totalPages
+            : widget.initialPage);
     _pageFieldController.text = '$_currentPage';
     _pageController = PageController(initialPage: _currentPage - 1);
     _saveLastPage(_currentPage);
+    _loadBookmarks();
     _openDocument();
   }
 
@@ -69,7 +84,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
 
   Future<void> _openDocument() async {
     try {
-      final doc = await PdfDocument.openAsset('assets/mushaf.pdf');
+      final doc = await PdfDocument.openAsset(widget.book.asset);
       if (!mounted) {
         await doc.close();
         return;
@@ -78,14 +93,24 @@ class _ReaderScreenState extends State<ReaderScreen> {
       _precacheAround(_currentPage);
     } catch (e) {
       if (mounted) {
-        setState(() => _loadError = 'تعذّر فتح المصحف، حاول مرة أخرى.');
+        setState(() => _loadError = 'تعذّر فتح الكتاب، حاول مرة أخرى.');
       }
     }
   }
 
+  Future<void> _loadBookmarks() async {
+    final wird = await BookmarkStore.wird();
+    final ijazah = await BookmarkStore.ijazah();
+    if (mounted) {
+      setState(() {
+        _wird = wird;
+        _ijazah = ijazah;
+      });
+    }
+  }
+
   Future<void> _saveLastPage(int page) async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setInt(_lastPageKey, page);
+    await BookmarkStore.saveLastPage(widget.book.id, page);
   }
 
   /// يصيّر صفحة إلى صورة ويحفظها في الذاكرة، ثم يُشعِر واجهة الصفحة.
@@ -123,6 +148,12 @@ class _ReaderScreenState extends State<ReaderScreen> {
   }
 
   /// يصيّر الصفحة الحالية وجيرانها مسبقًا ليكون التقليب سلسًا.
+  ///
+  /// التقليب السلس على شاشات 120Hz (ProMotion): الصفحة التالية تكون
+  /// مصيَّرة وجاهزة قبل وصول السحبة إليها، فلا ينتظر التمرير أي تصيير.
+  /// لا يوجد أي تحديد لمعدل الإطارات في التطبيق؛ Flutter على iOS يعرض
+  /// بمعدل تحديث الشاشة نفسه (حتى 120 إطارًا في الثانية على أجهزة
+  /// ProMotion).
   void _precacheAround(int page) {
     for (final p in <int>[page, page + 1, page - 1, page + 2, page - 2]) {
       if (p >= 1 && p <= _totalPages) {
@@ -171,28 +202,153 @@ class _ReaderScreenState extends State<ReaderScreen> {
     }
     if (value < 1 || value > _totalPages) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('رقم الصفحة لازم يكون بين 1 و $_totalPages')),
+        SnackBar(content: Text('رقم الصفحة لازم يكون بين 1 و $_totalPages')),
       );
       return;
     }
     _goToPage(value);
   }
 
+  Future<void> _setBookmark({required bool isWird}) async {
+    if (isWird) {
+      await BookmarkStore.setWird(widget.book.id, _currentPage);
+    } else {
+      await BookmarkStore.setIjazah(widget.book.id, _currentPage);
+    }
+    await _loadBookmarks();
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            isWird
+                ? 'تم حفظ الورد: ${widget.book.title} — صفحة $_currentPage'
+                : 'تم حفظ الإجازة: ${widget.book.title} — صفحة $_currentPage',
+          ),
+        ),
+      );
+    }
+  }
+
+  void _jumpToBookmark(Bookmark bookmark) {
+    final book = findBook(bookmark.bookId);
+    if (book == null) return;
+    if (book.id == widget.book.id) {
+      _goToPage(bookmark.page);
+      return;
+    }
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => ReaderScreen(book: book, initialPage: bookmark.page),
+      ),
+    );
+  }
+
+  String _bookmarkLabel(Bookmark bookmark) {
+    final book = findBook(bookmark.bookId);
+    final name = book?.title ?? '';
+    return '$name — صفحة ${bookmark.page}';
+  }
+
+  void _showChapters() {
+    final chapters = widget.book.chapters;
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (context) {
+        return DraggableScrollableSheet(
+          expand: false,
+          initialChildSize: 0.7,
+          maxChildSize: 0.9,
+          builder: (context, scrollController) {
+            return Column(
+              children: [
+                const Padding(
+                  padding: EdgeInsets.all(16),
+                  child: Text(
+                    'فهرس الأبواب',
+                    style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+                  ),
+                ),
+                Expanded(
+                  child: ListView.separated(
+                    controller: scrollController,
+                    itemCount: chapters.length,
+                    separatorBuilder: (_, __) => const Divider(height: 1),
+                    itemBuilder: (context, index) {
+                      final chapter = chapters[index];
+                      return ListTile(
+                        title: Text(
+                          chapter.title,
+                          style: const TextStyle(fontWeight: FontWeight.bold),
+                        ),
+                        subtitle: Text('صفحة ${chapter.page}'),
+                        trailing: const Icon(
+                          Icons.chevron_left,
+                          color: Color(0xFFC9A227),
+                        ),
+                        onTap: () {
+                          Navigator.of(context).pop();
+                          _goToPage(chapter.page);
+                        },
+                      );
+                    },
+                  ),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: Text(widget.title ?? 'المصحف الشريف'),
+        title: Text(widget.title ?? widget.book.title),
         actions: [
-          IconButton(
-            icon: const Icon(Icons.bookmark_add_outlined),
-            tooltip: 'حفظ موضع القراءة',
-            onPressed: () {
-              _saveLastPage(_currentPage);
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(content: Text('تم حفظ صفحة $_currentPage')),
-              );
+          if (widget.book.chapters.isNotEmpty)
+            IconButton(
+              icon: const Icon(Icons.list),
+              tooltip: 'فهرس الأبواب',
+              onPressed: _showChapters,
+            ),
+          PopupMenuButton<String>(
+            icon: const Icon(Icons.bookmark),
+            tooltip: 'الورد والإجازة',
+            onSelected: (value) async {
+              switch (value) {
+                case 'wird_set':
+                  await _setBookmark(isWird: true);
+                case 'ijazah_set':
+                  await _setBookmark(isWird: false);
+                case 'wird_go':
+                  if (_wird != null) _jumpToBookmark(_wird!);
+                case 'ijazah_go':
+                  if (_ijazah != null) _jumpToBookmark(_ijazah!);
+              }
             },
+            itemBuilder: (context) => <PopupMenuEntry<String>>[
+              PopupMenuItem<String>(
+                value: 'wird_set',
+                child: Text('حفظ الورد هنا — صفحة $_currentPage'),
+              ),
+              PopupMenuItem<String>(
+                value: 'ijazah_set',
+                child: Text('حفظ الإجازة هنا — صفحة $_currentPage'),
+              ),
+              if (_wird != null)
+                PopupMenuItem<String>(
+                  value: 'wird_go',
+                  child: Text('الذهاب إلى الورد: ${_bookmarkLabel(_wird!)}'),
+                ),
+              if (_ijazah != null)
+                PopupMenuItem<String>(
+                  value: 'ijazah_go',
+                  child: Text('الذهاب إلى الإجازة: ${_bookmarkLabel(_ijazah!)}'),
+                ),
+            ],
           ),
         ],
       ),
@@ -310,7 +466,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
           children: [
             CircularProgressIndicator(color: Color(0xFF0B6B4F)),
             SizedBox(height: 12),
-            Text('جاري فتح المصحف...'),
+            Text('جاري فتح الكتاب...'),
           ],
         ),
       );
@@ -331,7 +487,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
           onPageChanged: _onPageChanged,
           itemBuilder: (context, index) {
             final pageNumber = index + 1;
-            return _MushafPage(
+            return _BookPage(
               pageNumber: pageNumber,
               cache: _cache,
               cacheTick: _cacheTick,
@@ -349,9 +505,9 @@ class _ReaderScreenState extends State<ReaderScreen> {
   }
 }
 
-/// صفحة واحدة من المصحف: صورة مصيَّرة مع تكبير باللمس (قرص/نقر مزدوج).
-class _MushafPage extends StatefulWidget {
-  const _MushafPage({
+/// صفحة واحدة من الكتاب: صورة مصيَّرة مع تكبير باللمس (قرص/نقر مزدوج).
+class _BookPage extends StatefulWidget {
+  const _BookPage({
     required this.pageNumber,
     required this.cache,
     required this.cacheTick,
@@ -366,10 +522,10 @@ class _MushafPage extends StatefulWidget {
   final ValueChanged<bool> onZoomChanged;
 
   @override
-  State<_MushafPage> createState() => _MushafPageState();
+  State<_BookPage> createState() => _BookPageState();
 }
 
-class _MushafPageState extends State<_MushafPage> {
+class _BookPageState extends State<_BookPage> {
   final TransformationController _zoomController = TransformationController();
 
   @override

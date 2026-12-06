@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
-import 'package:shared_preferences/shared_preferences.dart';
-import '../data/surahs.dart';
+
+import '../data/bookmarks.dart';
+import '../data/books.dart';
+import 'matn_screen.dart';
+import 'mushaf_detail_screen.dart';
 import 'reader_screen.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -12,23 +15,38 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen>
     with SingleTickerProviderStateMixin {
-  static const String _lastPageKey = 'last_read_page';
   late final TabController _tabController;
   final TextEditingController _searchController = TextEditingController();
   String _query = '';
-  int _lastPage = 1;
+
+  /// آخر صفحة لكل كتاب (بحسب معرّفه).
+  Map<String, int> _lastPages = {};
+  Bookmark? _wird;
+  Bookmark? _ijazah;
 
   @override
   void initState() {
     super.initState();
     _tabController = TabController(length: 2, vsync: this);
-    _loadLastPage();
+    _reload();
   }
 
-  Future<void> _loadLastPage() async {
-    final prefs = await SharedPreferences.getInstance();
+  Future<void> _reload() async {
+    final lastPages = <String, int>{};
+    for (final book in allBooks) {
+      final page = await BookmarkStore.lastPage(book.id);
+      if (page != null && page > book.startPage) {
+        lastPages[book.id] = page;
+      }
+    }
+    final wird = await BookmarkStore.wird();
+    final ijazah = await BookmarkStore.ijazah();
     if (mounted) {
-      setState(() => _lastPage = prefs.getInt(_lastPageKey) ?? 1);
+      setState(() {
+        _lastPages = lastPages;
+        _wird = wird;
+        _ijazah = ijazah;
+      });
     }
   }
 
@@ -39,22 +57,43 @@ class _HomeScreenState extends State<HomeScreen>
     super.dispose();
   }
 
-  List<Surah> get _filteredSurahs {
+  List<Book> get _filteredMushafs {
     final q = _query.trim();
-    if (q.isEmpty) return surahs;
-    return surahs.where((s) {
-      return s.name.contains(q) ||
-          s.number.toString() == q ||
-          s.startPage.toString() == q;
+    if (q.isEmpty) return mushafs;
+    return mushafs.where((b) {
+      return b.title.contains(q) || b.subtitle.contains(q);
     }).toList();
   }
 
-  void _openPage(int page, {String? title}) {
-    Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) => ReaderScreen(initialPage: page, title: title),
-      ),
-    ).then((_) => _loadLastPage());
+  void _openBook(Book book, int page, {String? title}) {
+    Navigator.of(context)
+        .push(
+          MaterialPageRoute(
+            builder: (_) =>
+                ReaderScreen(book: book, initialPage: page, title: title),
+          ),
+        )
+        .then((_) => _reload());
+  }
+
+  void _openBookmark(Bookmark bookmark) {
+    final book = findBook(bookmark.bookId);
+    if (book == null) return;
+    _openBook(book, bookmark.page);
+  }
+
+  void _openMushafDetail(Book book) {
+    Navigator.of(context)
+        .push(
+          MaterialPageRoute(builder: (_) => MushafDetailScreen(book: book)),
+        )
+        .then((_) => _reload());
+  }
+
+  void _openMatn(Book book) {
+    Navigator.of(context)
+        .push(MaterialPageRoute(builder: (_) => MatnScreen(book: book)))
+        .then((_) => _reload());
   }
 
   @override
@@ -64,15 +103,15 @@ class _HomeScreenState extends State<HomeScreen>
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('المصحف الشريف'),
+        title: const Text('مصاحف القراءات العشر'),
         bottom: TabBar(
           controller: _tabController,
           labelColor: Colors.white,
           unselectedLabelColor: Colors.white70,
           indicatorColor: gold,
           tabs: const [
-            Tab(icon: Icon(Icons.menu_book), text: 'فهرس السور'),
-            Tab(icon: Icon(Icons.grid_view), text: 'الأجزاء'),
+            Tab(icon: Icon(Icons.menu_book), text: 'المصاحف'),
+            Tab(icon: Icon(Icons.library_books), text: 'المتون'),
           ],
         ),
       ),
@@ -81,7 +120,7 @@ class _HomeScreenState extends State<HomeScreen>
           // Header banner
           Container(
             width: double.infinity,
-            padding: const EdgeInsets.symmetric(vertical: 18, horizontal: 16),
+            padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 16),
             decoration: const BoxDecoration(
               color: green,
               borderRadius: BorderRadius.only(
@@ -92,31 +131,43 @@ class _HomeScreenState extends State<HomeScreen>
             child: Column(
               children: [
                 const Text(
-                  'المصحف الشريف',
+                  'مصاحف القراءات العشر',
                   style: TextStyle(
                     color: Colors.white,
-                    fontSize: 28,
+                    fontSize: 26,
                     fontWeight: FontWeight.bold,
                   ),
                 ),
                 const SizedBox(height: 4),
                 const Text(
-                  'برواية ورش عن نافع',
-                  style: TextStyle(color: Color(0xFFE8D98A), fontSize: 16),
+                  '21 مصحفًا بروايات القراءات العشر • 3 متون',
+                  style: TextStyle(color: Color(0xFFE8D98A), fontSize: 15),
                 ),
                 const SizedBox(height: 12),
-                if (_lastPage > 1)
-                  ElevatedButton.icon(
-                    onPressed: () => _openPage(
-                      _lastPage,
-                      title: 'متابعة القراءة — صفحة $_lastPage',
-                    ),
-                    icon: const Icon(Icons.bookmark),
-                    label: Text('متابعة القراءة من صفحة $_lastPage'),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: gold,
-                      foregroundColor: Colors.black87,
-                    ),
+                if (_wird != null || _ijazah != null)
+                  Row(
+                    children: [
+                      if (_wird != null)
+                        Expanded(
+                          child: _bookmarkChip(
+                            icon: Icons.bookmark,
+                            label: 'الورد',
+                            detail: _bookmarkDetail(_wird!),
+                            onTap: () => _openBookmark(_wird!),
+                          ),
+                        ),
+                      if (_wird != null && _ijazah != null)
+                        const SizedBox(width: 8),
+                      if (_ijazah != null)
+                        Expanded(
+                          child: _bookmarkChip(
+                            icon: Icons.school,
+                            label: 'الإجازة',
+                            detail: _bookmarkDetail(_ijazah!),
+                            onTap: () => _openBookmark(_ijazah!),
+                          ),
+                        ),
+                    ],
                   ),
               ],
             ),
@@ -125,8 +176,8 @@ class _HomeScreenState extends State<HomeScreen>
             child: TabBarView(
               controller: _tabController,
               children: [
-                _buildSurahIndex(),
-                _buildJuzGrid(),
+                _buildMushafList(),
+                _buildMatnList(),
               ],
             ),
           ),
@@ -135,7 +186,60 @@ class _HomeScreenState extends State<HomeScreen>
     );
   }
 
-  Widget _buildSurahIndex() {
+  String _bookmarkDetail(Bookmark bookmark) {
+    final book = findBook(bookmark.bookId);
+    final name = book?.title ?? '';
+    return '$name • صفحة ${bookmark.page}';
+  }
+
+  Widget _bookmarkChip({
+    required IconData icon,
+    required String label,
+    required String detail,
+    required VoidCallback onTap,
+  }) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(12),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+        decoration: BoxDecoration(
+          color: const Color(0xFFC9A227),
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Row(
+          children: [
+            Icon(icon, color: Colors.black87, size: 20),
+            const SizedBox(width: 6),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    label,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.bold,
+                      color: Colors.black87,
+                    ),
+                  ),
+                  Text(
+                    detail,
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: Colors.black87,
+                    ),
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildMushafList() {
     return Column(
       children: [
         Padding(
@@ -144,7 +248,7 @@ class _HomeScreenState extends State<HomeScreen>
             controller: _searchController,
             textAlign: TextAlign.right,
             decoration: InputDecoration(
-              hintText: 'ابحث عن سورة...',
+              hintText: 'ابحث عن رواية...',
               prefixIcon: const Icon(Icons.search),
               suffixIcon: _query.isEmpty
                   ? null
@@ -166,34 +270,34 @@ class _HomeScreenState extends State<HomeScreen>
         ),
         Expanded(
           child: ListView.separated(
-            itemCount: _filteredSurahs.length,
+            itemCount: _filteredMushafs.length,
             separatorBuilder: (_, __) => const Divider(height: 1),
             itemBuilder: (context, index) {
-              final s = _filteredSurahs[index];
+              final book = _filteredMushafs[index];
+              final lastPage = _lastPages[book.id];
               return ListTile(
                 leading: CircleAvatar(
                   backgroundColor: const Color(0xFF0B6B4F),
                   foregroundColor: Colors.white,
-                  child: Text('${s.number}'),
+                  child: Text('${mushafs.indexOf(book) + 1}'),
                 ),
                 title: Text(
-                  s.name,
+                  book.title,
                   style: const TextStyle(
-                    fontSize: 18,
+                    fontSize: 17,
                     fontWeight: FontWeight.bold,
                   ),
                 ),
                 subtitle: Text(
-                  '${s.type} • ${s.ayahs} آية • صفحة ${s.startPage}',
+                  lastPage != null
+                      ? '${book.subtitle} • متابعة من صفحة $lastPage'
+                      : book.subtitle,
                 ),
                 trailing: const Icon(
                   Icons.chevron_left,
                   color: Color(0xFFC9A227),
                 ),
-                onTap: () => _openPage(
-                  s.startPage,
-                  title: 'سورة ${s.name}',
-                ),
+                onTap: () => _openMushafDetail(book),
               );
             },
           ),
@@ -202,51 +306,78 @@ class _HomeScreenState extends State<HomeScreen>
     );
   }
 
-  Widget _buildJuzGrid() {
-    return GridView.builder(
+  Widget _buildMatnList() {
+    return ListView.separated(
       padding: const EdgeInsets.all(12),
-      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: 3,
-        mainAxisSpacing: 12,
-        crossAxisSpacing: 12,
-        childAspectRatio: 1.15,
-      ),
-      itemCount: ajza.length,
+      itemCount: mutun.length,
+      separatorBuilder: (_, __) => const SizedBox(height: 12),
       itemBuilder: (context, index) {
-        final j = ajza[index];
+        final book = mutun[index];
+        final lastPage = _lastPages[book.id];
         return InkWell(
-          onTap: () => _openPage(
-            j.startPage,
-            title: 'الجزء ${j.number}',
-          ),
+          onTap: () => _openMatn(book),
           borderRadius: BorderRadius.circular(16),
           child: Container(
+            padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
               color: Colors.white,
               borderRadius: BorderRadius.circular(16),
               border: Border.all(color: const Color(0xFFC9A227), width: 1.5),
             ),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
+            child: Row(
               children: [
                 const Icon(
                   Icons.auto_stories,
                   color: Color(0xFF0B6B4F),
-                  size: 28,
+                  size: 32,
                 ),
-                const SizedBox(height: 6),
-                Text(
-                  'الجزء ${j.number}',
-                  style: const TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold,
-                    color: Color(0xFF0B6B4F),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        book.title,
+                        style: const TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.bold,
+                          color: Color(0xFF0B6B4F),
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        book.subtitle,
+                        style: const TextStyle(
+                          fontSize: 13,
+                          color: Colors.black54,
+                        ),
+                      ),
+                      if (lastPage != null)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 4),
+                          child: Text(
+                            'متابعة من صفحة $lastPage',
+                            style: const TextStyle(
+                              fontSize: 13,
+                              color: Color(0xFF0B6B4F),
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ),
+                      Padding(
+                        padding: const EdgeInsets.only(top: 4),
+                        child: Text(
+                          'فهرس الأبواب: ${book.chapters.length} بابًا',
+                          style: const TextStyle(
+                            fontSize: 13,
+                            color: Colors.black54,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-                Text(
-                  'صفحة ${j.startPage}',
-                  style: const TextStyle(fontSize: 13, color: Colors.black54),
-                ),
+                const Icon(Icons.chevron_left, color: Color(0xFFC9A227)),
               ],
             ),
           ),

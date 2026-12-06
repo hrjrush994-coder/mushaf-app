@@ -1,0 +1,356 @@
+// بيانات كتب التطبيق: مصاحف القراءات العشر (21 مصحفًا) والمتون (3 متون).
+//
+// المصاحف كلها على ترقيم المصحف المدني (604 صفحات) ففهرس السور والأجزاء
+// في [surahs.dart] ينطبق عليها جميعًا.
+// فهارس أبواب المتون مأخوذة من الملفات نفسها: فهرس الشاطبية المطبوع
+// (صفحته المطبوعة + 8 = صفحة الـ PDF، وتحقّقنا منه في موضعين)، وعناوين
+// الأبواب الظاهرة على صفحات الجزرية والتحفة نفسها.
+
+class Chapter {
+  const Chapter({required this.title, required this.page});
+
+  final String title;
+
+  /// رقم الصفحة في ملف الـ PDF (يبدأ من 1).
+  final int page;
+}
+
+class Book {
+  const Book({
+    required this.id,
+    required this.title,
+    required this.subtitle,
+    required this.asset,
+    required this.totalPages,
+    this.startPage = 1,
+    this.isMushaf = true,
+    this.chapters = const <Chapter>[],
+  });
+
+  /// معرّف ثابت يُستخدم في مفاتيح الحفظ (الاستئناف والإشارات).
+  final String id;
+
+  /// الاسم الظاهر، مثل: قالون عن نافع.
+  final String title;
+
+  /// سطر تعريفي، مثل: القارئ: نافع المدني.
+  final String subtitle;
+
+  /// مسار الملف داخل assets.
+  final String asset;
+
+  final int totalPages;
+
+  /// الصفحة التي يُفتح عليها الكتاب أول مرة (قبل أي استئناف).
+  final int startPage;
+
+  final bool isMushaf;
+
+  /// فهرس الأبواب (للمتون فقط).
+  final List<Chapter> chapters;
+}
+
+const List<Book> mushafs = <Book>[
+  Book(
+    id: 'qaloon',
+    title: 'قالون عن نافع',
+    subtitle: 'القارئ: نافع المدني',
+    asset: 'assets/mushaf-01-qaloon.pdf',
+    totalPages: 604,
+  ),
+  Book(
+    id: 'warsh',
+    title: 'ورش عن نافع',
+    subtitle: 'القارئ: نافع المدني',
+    asset: 'assets/mushaf-02-warsh.pdf',
+    totalPages: 604,
+  ),
+  Book(
+    id: 'albuzi',
+    title: 'البزي عن ابن كثير',
+    subtitle: 'القارئ: ابن كثير المكي',
+    asset: 'assets/mushaf-03-albuzi.pdf',
+    totalPages: 604,
+  ),
+  Book(
+    id: 'qunbol',
+    title: 'قنبل عن ابن كثير',
+    subtitle: 'القارئ: ابن كثير المكي',
+    asset: 'assets/mushaf-04-qunbol.pdf',
+    totalPages: 604,
+  ),
+  Book(
+    id: 'dori-abi-amr',
+    title: 'الدوري عن أبي عمرو',
+    subtitle: 'القارئ: أبو عمرو البصري',
+    asset: 'assets/mushaf-05-dori-abi-amr.pdf',
+    totalPages: 604,
+  ),
+  Book(
+    id: 'alsosi',
+    title: 'السوسي عن أبي عمرو',
+    subtitle: 'القارئ: أبو عمرو البصري',
+    asset: 'assets/mushaf-06-alsosi.pdf',
+    totalPages: 604,
+  ),
+  Book(
+    id: 'hesham',
+    title: 'هشام عن ابن عامر',
+    subtitle: 'القارئ: ابن عامر الشامي',
+    asset: 'assets/mushaf-07-hesham.pdf',
+    totalPages: 604,
+  ),
+  Book(
+    id: 'thakwaan',
+    title: 'ابن ذكوان عن ابن عامر',
+    subtitle: 'القارئ: ابن عامر الشامي',
+    asset: 'assets/mushaf-08-thakwaan.pdf',
+    totalPages: 604,
+  ),
+  Book(
+    id: 'shuaba',
+    title: 'شعبة عن عاصم',
+    subtitle: 'القارئ: عاصم الكوفي',
+    asset: 'assets/mushaf-09-shuaba.pdf',
+    totalPages: 604,
+  ),
+  Book(
+    id: 'hafs',
+    title: 'حفص عن عاصم',
+    subtitle: 'القارئ: عاصم الكوفي',
+    asset: 'assets/mushaf-10-hafs.pdf',
+    totalPages: 604,
+  ),
+  Book(
+    id: 'khalaf',
+    title: 'خلف عن حمزة',
+    subtitle: 'القارئ: حمزة الكوفي',
+    asset: 'assets/mushaf-11-khalaf.pdf',
+    totalPages: 604,
+  ),
+  Book(
+    id: 'khallad',
+    title: 'خلاد عن حمزة',
+    subtitle: 'القارئ: حمزة الكوفي',
+    asset: 'assets/mushaf-12-khallad.pdf',
+    totalPages: 604,
+  ),
+  Book(
+    id: 'alhareth',
+    title: 'أبي الحارث عن الكسائي',
+    subtitle: 'القارئ: الكسائي الكوفي',
+    asset: 'assets/mushaf-13-alhareth.pdf',
+    totalPages: 604,
+  ),
+  Book(
+    id: 'dori-kisai',
+    title: 'الدوري عن الكسائي',
+    subtitle: 'القارئ: الكسائي الكوفي',
+    asset: 'assets/mushaf-14-dori-kisai.pdf',
+    totalPages: 604,
+  ),
+  Book(
+    id: 'wardan',
+    title: 'ابن وردان عن أبي جعفر',
+    subtitle: 'القارئ: أبو جعفر المدني',
+    asset: 'assets/mushaf-15-wardan.pdf',
+    totalPages: 604,
+  ),
+  Book(
+    id: 'jammaz',
+    title: 'ابن جماز عن أبي جعفر',
+    subtitle: 'القارئ: أبو جعفر المدني',
+    asset: 'assets/mushaf-16-jammaz.pdf',
+    totalPages: 604,
+  ),
+  Book(
+    id: 'ruwis',
+    title: 'رويس عن يعقوب الحضرمي',
+    subtitle: 'القارئ: يعقوب الحضرمي',
+    asset: 'assets/mushaf-17-ruwis.pdf',
+    totalPages: 604,
+  ),
+  Book(
+    id: 'rawh',
+    title: 'روح عن يعقوب الحضرمي',
+    subtitle: 'القارئ: يعقوب الحضرمي',
+    asset: 'assets/mushaf-18-rawh.pdf',
+    totalPages: 604,
+  ),
+  Book(
+    id: 'edris',
+    title: 'إدريس الحداد عن خلف البزار',
+    subtitle: 'القارئ: خلف البزار',
+    asset: 'assets/mushaf-19-edris.pdf',
+    totalPages: 604,
+  ),
+  Book(
+    id: 'eshaq',
+    title: 'إسحاق الوراق عن خلف البزار',
+    subtitle: 'القارئ: خلف البزار',
+    asset: 'assets/mushaf-20-eshaq.pdf',
+    totalPages: 604,
+  ),
+  Book(
+    id: 'warsh-asbahani',
+    title: 'ورش عن نافع من طريق الأصبهاني',
+    subtitle: 'القارئ: نافع المدني — بقصر المنفصل',
+    asset: 'assets/mushaf-21-warsh-asbahani.pdf',
+    totalPages: 604,
+  ),
+];
+
+const List<Book> mutun = <Book>[
+  Book(
+    id: 'shatibiyyah',
+    title: 'متن الشاطبية',
+    subtitle: 'حرز الأماني ووجه التهاني في القراءات السبع — 111 صفحة',
+    asset: 'assets/matn-shatibiyyah.pdf',
+    totalPages: 111,
+    startPage: 3,
+    isMushaf: false,
+    chapters: <Chapter>[
+      Chapter(title: 'مقدمة التحقيق', page: 3),
+      Chapter(title: 'خطة الكتاب', page: 9),
+      Chapter(title: 'مطلب أسماء القراء ورواتهم', page: 10),
+      Chapter(title: 'الرموز الدالة على القراء ورواتهم منفردين', page: 12),
+      Chapter(title: 'الرموز الدالة على القراء ورواتهم مجتمعين', page: 13),
+      Chapter(title: 'اصطلاح النظم', page: 15),
+      Chapter(title: 'باب الاستعاذة', page: 16),
+      Chapter(title: 'باب البسملة', page: 17),
+      Chapter(title: 'باب سورة أم القرآن', page: 17),
+      Chapter(title: 'باب الإدغام الكبير', page: 18),
+      Chapter(title: 'إدغام الحرفين المتقاربين في كلمة وفي كلمتين', page: 19),
+      Chapter(title: 'هاء الكناية', page: 20),
+      Chapter(title: 'المد والقصر', page: 22),
+      Chapter(title: 'الهمزتين من كلمة', page: 23),
+      Chapter(title: 'الهمزتين من كلمتين', page: 25),
+      Chapter(title: 'الهمز المفرد', page: 26),
+      Chapter(title: 'نقل حركة الهمزة إلى الساكن قبلها', page: 27),
+      Chapter(title: 'وقف حمزة وهشام على الهمز', page: 28),
+      Chapter(title: 'الإظهار والإدغام', page: 29),
+      Chapter(title: 'ذكر دال إذ', page: 29),
+      Chapter(title: 'ذكر دال قد', page: 29),
+      Chapter(title: 'تاء التأنيث', page: 30),
+      Chapter(title: 'ذكر لام هل وبل', page: 30),
+      Chapter(title: 'باب اتفاقهم في إدغام ذال إذ', page: 31),
+      Chapter(title: 'حروف قربت مخارجها', page: 31),
+      Chapter(title: 'أحكام النون الساكنة والتنوين', page: 32),
+      Chapter(title: 'الفتح والإمالة وبين اللفظين', page: 32),
+      Chapter(title: 'مذهب الكسائي في إمالة هاء التأنيث في الوقف', page: 36),
+      Chapter(title: 'مذاهبهم في الراءات', page: 36),
+      Chapter(title: 'اللامات', page: 37),
+      Chapter(title: 'الوقف على أواخر الكلم', page: 38),
+      Chapter(title: 'الوقف على مرسوم الخط', page: 39),
+      Chapter(title: 'مذاهبهم في ياءات الإضافة', page: 40),
+      Chapter(title: 'ياءات الزوائد', page: 42),
+      Chapter(title: 'فرش الحروف', page: 44),
+      Chapter(title: 'سورة البقرة', page: 44),
+      Chapter(title: 'آل عمران', page: 52),
+      Chapter(title: 'النساء', page: 55),
+      Chapter(title: 'المائدة', page: 57),
+      Chapter(title: 'الأنعام', page: 58),
+      Chapter(title: 'الأعراف', page: 62),
+      Chapter(title: 'الأنفال', page: 64),
+      Chapter(title: 'التوبة', page: 65),
+      Chapter(title: 'يونس', page: 66),
+      Chapter(title: 'هود', page: 68),
+      Chapter(title: 'سورة يوسف', page: 69),
+      Chapter(title: 'الرعد', page: 70),
+      Chapter(title: 'إبراهيم', page: 71),
+      Chapter(title: 'الحجر', page: 71),
+      Chapter(title: 'النحل', page: 72),
+      Chapter(title: 'الإسراء', page: 73),
+      Chapter(title: 'الكهف', page: 74),
+      Chapter(title: 'مريم', page: 76),
+      Chapter(title: 'طه', page: 77),
+      Chapter(title: 'الأنبياء', page: 78),
+      Chapter(title: 'الحج', page: 79),
+      Chapter(title: 'المؤمنون', page: 80),
+      Chapter(title: 'النور', page: 80),
+      Chapter(title: 'الفرقان', page: 81),
+      Chapter(title: 'الشعراء', page: 82),
+      Chapter(title: 'النمل', page: 82),
+      Chapter(title: 'القصص', page: 83),
+      Chapter(title: 'العنكبوت', page: 84),
+      Chapter(title: 'ومن سورة الروم إلى سورة سبأ', page: 85),
+      Chapter(title: 'سورة سبأ وفاطر', page: 86),
+      Chapter(title: 'يس', page: 87),
+      Chapter(title: 'الصافات', page: 87),
+      Chapter(title: 'سورة ص', page: 88),
+      Chapter(title: 'الزمر', page: 88),
+      Chapter(title: 'المؤمن', page: 89),
+      Chapter(title: 'فصلت', page: 89),
+      Chapter(title: 'الشورى والزخرف والدخان', page: 90),
+      Chapter(title: 'الجاثية والأحقاف', page: 90),
+      Chapter(title: 'ومن سورة محمد إلى آخر سورة الفتح', page: 91),
+      Chapter(title: 'سورة الزلزلة والعاديات', page: 92),
+      Chapter(title: 'سورة الواقعة والحديد', page: 93),
+      Chapter(title: 'ومن سورة المجادلة إلى سورة ق', page: 94),
+      Chapter(title: 'سورة القيامة', page: 95),
+      Chapter(title: 'سورة النبأ', page: 96),
+      Chapter(title: 'سورة الطلاق', page: 96),
+      Chapter(title: 'من سورة الملك إلى آخر القرآن', page: 97),
+      Chapter(title: 'باب التكبير', page: 98),
+      Chapter(title: 'باب مخارج الحروف وصفاتها التي يحتاج القارئ إليها', page: 99),
+    ],
+  ),
+  Book(
+    id: 'jazariyyah',
+    title: 'متن المقدمة الجزرية',
+    subtitle: 'المقدمة فيما على قارئ القرآن أن يعلمه — 12 صفحة',
+    asset: 'assets/matn-jazariyyah-tuhfa.pdf',
+    totalPages: 16,
+    startPage: 1,
+    isMushaf: false,
+    chapters: <Chapter>[
+      Chapter(title: 'المقدمة', page: 1),
+      Chapter(title: 'باب مخارج الحروف', page: 1),
+      Chapter(title: 'باب صفات الحروف', page: 2),
+      Chapter(title: 'باب التجويد', page: 3),
+      Chapter(title: 'باب في ذكر بعض التنبيهات', page: 4),
+      Chapter(title: 'باب الراءات', page: 5),
+      Chapter(title: 'باب اللامات وأحكامها', page: 5),
+      Chapter(title: 'باب الضاد والظاء', page: 6),
+      Chapter(title: 'باب النون والميم المشددتين والميم الساكنة', page: 7),
+      Chapter(title: 'باب أحكام النون الساكنة والتنوين', page: 7),
+      Chapter(title: 'باب المد', page: 7),
+      Chapter(title: 'باب معرفة الوقف والابتداء', page: 8),
+      Chapter(title: 'باب المقطوع والموصول', page: 8),
+      Chapter(title: 'باب التاءات', page: 10),
+      Chapter(title: 'باب همزة الوصل', page: 11),
+      Chapter(title: 'باب الوقف على أواخر الكلم', page: 11),
+    ],
+  ),
+  Book(
+    id: 'tuhfa',
+    title: 'تحفة الأطفال',
+    subtitle: 'تحفة الأطفال والغلمان في تجويد القرآن — 4 صفحات',
+    asset: 'assets/matn-jazariyyah-tuhfa.pdf',
+    totalPages: 16,
+    startPage: 13,
+    isMushaf: false,
+    chapters: <Chapter>[
+      Chapter(title: 'المقدمة', page: 13),
+      Chapter(title: 'أحكام النون الساكنة والتنوين', page: 13),
+      Chapter(title: 'حكم النون والميم المشددتين', page: 13),
+      Chapter(title: 'أحكام الميم الساكنة', page: 14),
+      Chapter(title: 'أحكام لام (آل)، ولام (الفعل)', page: 14),
+      Chapter(title: 'في المثلين، والمتقاربين، والمتجانسين', page: 14),
+      Chapter(title: 'أقسام المد', page: 15),
+      Chapter(title: 'أحكام المد', page: 15),
+      Chapter(title: 'أقسام المد اللازم', page: 15),
+      Chapter(title: 'الخاتمة', page: 16),
+    ],
+  ),
+];
+
+/// كل الكتب (مصاحف + متون) في قائمة واحدة للبحث بالمعرّف.
+const List<Book> allBooks = <Book>[...mushafs, ...mutun];
+
+Book? findBook(String id) {
+  for (final book in allBooks) {
+    if (book.id == id) return book;
+  }
+  return null;
+}
