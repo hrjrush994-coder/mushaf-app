@@ -1,7 +1,7 @@
 name: mushaf
 description: مصاحف القراءات العشر — 21 مصحفًا بروايات القراءات العشر مع قسم المتون.
 publish_to: 'none'
-version: 2.1.0+3
+version: 2.1.1+4
 
 environment:
   sdk: ^3.5.0
