@@ -1,7 +1,7 @@
 name: mushaf
 description: تطبيق المصحف الشريف — برواية ورش عن نافع، مع فهرس السور والأجزاء.
 publish_to: 'none'
-version: 1.0.0+1
+version: 1.0.1+2
 
 environment:
   sdk: ^3.5.0
@@ -12,13 +12,19 @@ dependencies:
     sdk: flutter
   flutter_localizations:
     sdk: flutter
-  syncfusion_flutter_pdfviewer: ^33.2.13
+  pdfx: ^2.11.1
   shared_preferences: ^2.2.3
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^4.0.0
+  flutter_launcher_icons: ^0.14.3
+
+flutter_launcher_icons:
+  android: false
+  ios: true
+  image_path: "assets/icon/icon.png"
 
 flutter:
   uses-material-design: true
