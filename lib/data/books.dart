@@ -348,6 +348,44 @@ const List<Book> mutun = <Book>[
 /// كل الكتب (مصاحف + متون) في قائمة واحدة للبحث بالمعرّف.
 const List<Book> allBooks = <Book>[...mushafs, ...mutun];
 
+/// مجموعة روايات لإمام واحد من أئمة القراءات العشر.
+class ImamGroup {
+  const ImamGroup({required this.name, required this.bookIds});
+
+  /// اسم الإمام، مثل: نافع المدني.
+  final String name;
+
+  /// معرّفات الروايات التابعة له (بالترتيب المعتمد).
+  final List<String> bookIds;
+
+  List<Book> get books =>
+      bookIds.map((id) => findBook(id)!).toList(growable: false);
+}
+
+/// تجميع المصاحف الـ 21 على الأئمة العشرة. الاستثناء الوحيد: ورش عن
+/// نافع من طريق الأصبهاني ليس في أي مجموعة؛ يبقى وحده في آخر القائمة.
+const List<ImamGroup> imamGroups = <ImamGroup>[
+  ImamGroup(name: 'نافع المدني', bookIds: <String>['qaloon', 'warsh']),
+  ImamGroup(name: 'ابن كثير المكي', bookIds: <String>['albuzi', 'qunbol']),
+  ImamGroup(
+    name: 'أبو عمرو البصري',
+    bookIds: <String>['dori-abi-amr', 'alsosi'],
+  ),
+  ImamGroup(name: 'ابن عامر الشامي', bookIds: <String>['hesham', 'thakwaan']),
+  ImamGroup(name: 'عاصم الكوفي', bookIds: <String>['shuaba', 'hafs']),
+  ImamGroup(name: 'حمزة الكوفي', bookIds: <String>['khalaf', 'khallad']),
+  ImamGroup(
+    name: 'الكسائي الكوفي',
+    bookIds: <String>['alhareth', 'dori-kisai'],
+  ),
+  ImamGroup(name: 'أبو جعفر المدني', bookIds: <String>['wardan', 'jammaz']),
+  ImamGroup(name: 'يعقوب البصري', bookIds: <String>['ruwis', 'rawh']),
+  ImamGroup(name: 'خلف العاشر', bookIds: <String>['edris', 'eshaq']),
+];
+
+/// ورش عن نافع من طريق الأصبهاني: رواية منفردة في آخر القائمة.
+const String asbahaniId = 'warsh-asbahani';
+
 Book? findBook(String id) {
   for (final book in allBooks) {
     if (book.id == id) return book;

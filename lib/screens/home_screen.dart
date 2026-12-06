@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../data/bookmarks.dart';
 import '../data/books.dart';
+import '../data/cert_expiry.dart';
+import '../data/widget_sync.dart';
 import 'matn_screen.dart';
 import 'mushaf_detail_screen.dart';
 import 'reader_screen.dart';
@@ -11,6 +13,43 @@ class HomeScreen extends StatefulWidget {
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
+}
+
+/// عنوان قسم ثابت (Sticky) فوق مجموعته أثناء التمرير.
+class _SectionHeaderDelegate extends SliverPersistentHeaderDelegate {
+  _SectionHeaderDelegate(this.title);
+
+  final String title;
+
+  @override
+  double get minExtent => 38;
+
+  @override
+  double get maxExtent => 38;
+
+  @override
+  Widget build(
+    BuildContext context,
+    double shrinkOffset,
+    bool overlapsContent,
+  ) {
+    return Container(
+      color: const Color(0xFF0B6B4F),
+      alignment: Alignment.centerRight,
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      child: Text(
+        title,
+        style: const TextStyle(
+          color: Colors.white,
+          fontSize: 16,
+          fontWeight: FontWeight.bold,
+        ),
+      ),
+    );
+  }
+
+  @override
+  bool shouldRebuild(_SectionHeaderDelegate old) => title != old.title;
 }
 
 class _HomeScreenState extends State<HomeScreen>
@@ -24,11 +63,22 @@ class _HomeScreenState extends State<HomeScreen>
   Bookmark? _wird;
   Bookmark? _ijazah;
 
+  /// معرّفات الروايات المثبّتة بالترتيب الذي ثُبّتت به.
+  List<String> _pins = [];
+
+  /// آخر موضع قُرئ في التطبيق كله (لزرار "أكمل القراءة").
+  Bookmark? _lastOpened;
+
+  /// نص تحذير انتهاء الشهادة (null = لا تحذير).
+  String? _certWarning;
+  bool _certDismissed = false;
+
   @override
   void initState() {
     super.initState();
     _tabController = TabController(length: 2, vsync: this);
     _reload();
+    _checkCert();
   }
 
   Future<void> _reload() async {
@@ -41,12 +91,35 @@ class _HomeScreenState extends State<HomeScreen>
     }
     final wird = await BookmarkStore.wird();
     final ijazah = await BookmarkStore.ijazah();
+    final pins = await BookmarkStore.pinnedBookIds();
+    final lastOpened = await BookmarkStore.lastOpened();
     if (mounted) {
       setState(() {
         _lastPages = lastPages;
         _wird = wird;
         _ijazah = ijazah;
+        _pins = pins;
+        _lastOpened = lastOpened;
       });
+      // حدّث بيانات الودجت بعد كل تحميل للحالة.
+      WidgetSync.sync();
+    }
+  }
+
+  /// يفحص تاريخ انتهاء شهادة التوقيع مرة عند فتح التطبيق، ويُظهر
+  /// تحذيرًا إن بقي يومان أو أقل. يفشل بصمت إن غاب الملف (محاكي).
+  Future<void> _checkCert() async {
+    final expiry = await CertExpiry.fetchExpiry();
+    if (expiry == null || !mounted) return;
+    if (!CertExpiry.shouldWarn(expiry, DateTime.now())) return;
+    final days = CertExpiry.daysLeft(expiry, DateTime.now());
+    final text = days <= 0
+        ? 'شهادة التطبيق منتهية أو تنتهي اليوم — افتح AltStore وحدّثها فورًا حتى لا يتوقف التطبيق.'
+        : days == 1
+            ? 'شهادة التطبيق تنتهي غدًا — افتح AltStore وحدّثها قبل أن يتوقف التطبيق.'
+            : 'شهادة التطبيق تنتهي خلال يومين — افتح AltStore وحدّثها قبل أن يتوقف التطبيق.';
+    if (mounted) {
+      setState(() => _certWarning = text);
     }
   }
 
@@ -96,6 +169,23 @@ class _HomeScreenState extends State<HomeScreen>
         .then((_) => _reload());
   }
 
+  /// ضغطة مطوّلة على رواية: تثبيتها في الأعلى أو إلغاء تثبيتها.
+  Future<void> _togglePin(Book book) async {
+    final pinned = await BookmarkStore.togglePin(book.id);
+    await _reload();
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            pinned
+                ? 'تم تثبيت ${book.title} في أعلى القائمة'
+                : 'تم إلغاء تثبيت ${book.title}',
+          ),
+        ),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     const green = Color(0xFF0B6B4F);
@@ -115,6 +205,18 @@ class _HomeScreenState extends State<HomeScreen>
           ],
         ),
       ),
+      floatingActionButton: _lastOpened == null
+          ? null
+          : FloatingActionButton.extended(
+              onPressed: () => _openBookmark(_lastOpened!),
+              backgroundColor: gold,
+              foregroundColor: Colors.black87,
+              icon: const Icon(Icons.play_arrow),
+              label: const Text(
+                'أكمل القراءة',
+                style: TextStyle(fontWeight: FontWeight.bold),
+              ),
+            ),
       body: Column(
         children: [
           // Header banner
@@ -172,6 +274,35 @@ class _HomeScreenState extends State<HomeScreen>
               ],
             ),
           ),
+          // تحذير انتهاء شهادة AltStore (يظهر قبل الانتهاء بيومين).
+          if (_certWarning != null && !_certDismissed)
+            Container(
+              width: double.infinity,
+              color: const Color(0xFFB3261E),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              child: Row(
+                children: [
+                  const Icon(Icons.warning_amber, color: Colors.white),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      _certWarning!,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.bold,
+                        fontSize: 13,
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.close, color: Colors.white),
+                    tooltip: 'إخفاء التحذير',
+                    onPressed: () =>
+                        setState(() => _certDismissed = true),
+                  ),
+                ],
+              ),
+            ),
           Expanded(
             child: TabBarView(
               controller: _tabController,
@@ -239,10 +370,56 @@ class _HomeScreenState extends State<HomeScreen>
     );
   }
 
-  Widget _buildMushafList() {
+  /// صف رواية واحدة في القائمة (مع رقمها الأصلي 1–21).
+  Widget _mushafTile(Book book) {
+    final lastPage = _lastPages[book.id];
+    final pinned = _pins.contains(book.id);
     return Column(
       children: [
-        Padding(
+        ListTile(
+          leading: CircleAvatar(
+            backgroundColor: const Color(0xFF0B6B4F),
+            foregroundColor: Colors.white,
+            child: Text('${mushafs.indexOf(book) + 1}'),
+          ),
+          title: Text(
+            book.title,
+            style: const TextStyle(
+              fontSize: 17,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          subtitle: Text(
+            lastPage != null
+                ? '${book.subtitle} • متابعة من صفحة $lastPage'
+                : book.subtitle,
+          ),
+          trailing: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (pinned)
+                const Icon(Icons.push_pin, color: Color(0xFFC9A227)),
+              const Icon(
+                Icons.chevron_left,
+                color: Color(0xFFC9A227),
+              ),
+            ],
+          ),
+          onTap: () => _openMushafDetail(book),
+          onLongPress: () => _togglePin(book),
+        ),
+        const Divider(height: 1),
+      ],
+    );
+  }
+
+  Widget _buildMushafList() {
+    final searching = _query.trim().isNotEmpty;
+    final filtered = _filteredMushafs;
+
+    final List<Widget> slivers = <Widget>[
+      SliverToBoxAdapter(
+        child: Padding(
           padding: const EdgeInsets.all(12),
           child: TextField(
             controller: _searchController,
@@ -268,42 +445,78 @@ class _HomeScreenState extends State<HomeScreen>
             onChanged: (v) => setState(() => _query = v),
           ),
         ),
-        Expanded(
-          child: ListView.separated(
-            itemCount: _filteredMushafs.length,
-            separatorBuilder: (_, __) => const Divider(height: 1),
-            itemBuilder: (context, index) {
-              final book = _filteredMushafs[index];
-              final lastPage = _lastPages[book.id];
-              return ListTile(
-                leading: CircleAvatar(
-                  backgroundColor: const Color(0xFF0B6B4F),
-                  foregroundColor: Colors.white,
-                  child: Text('${mushafs.indexOf(book) + 1}'),
-                ),
-                title: Text(
-                  book.title,
-                  style: const TextStyle(
-                    fontSize: 17,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                subtitle: Text(
-                  lastPage != null
-                      ? '${book.subtitle} • متابعة من صفحة $lastPage'
-                      : book.subtitle,
-                ),
-                trailing: const Icon(
-                  Icons.chevron_left,
-                  color: Color(0xFFC9A227),
-                ),
-                onTap: () => _openMushafDetail(book),
-              );
-            },
+      ),
+    ];
+
+    if (searching) {
+      // أثناء البحث: قائمة مسطّحة بالنتائج المطابقة فقط.
+      slivers.add(
+        SliverList(
+          delegate: SliverChildBuilderDelegate(
+            (context, index) => _mushafTile(filtered[index]),
+            childCount: filtered.length,
           ),
         ),
-      ],
-    );
+      );
+      return CustomScrollView(slivers: slivers);
+    }
+
+    // الروايات المثبّتة أولًا.
+    final pinnedBooks = _pins
+        .map((id) => findBook(id))
+        .whereType<Book>()
+        .where((b) => b.isMushaf)
+        .toList();
+    if (pinnedBooks.isNotEmpty) {
+      slivers.add(
+        SliverPersistentHeader(
+          pinned: true,
+          delegate: _SectionHeaderDelegate('المثبّتة'),
+        ),
+      );
+      slivers.add(
+        SliverList(
+          delegate: SliverChildBuilderDelegate(
+            (context, index) => _mushafTile(pinnedBooks[index]),
+            childCount: pinnedBooks.length,
+          ),
+        ),
+      );
+    }
+
+    // المصاحف مجمّعة على الأئمة العشرة.
+    for (final group in imamGroups) {
+      slivers.add(
+        SliverPersistentHeader(
+          pinned: true,
+          delegate: _SectionHeaderDelegate(group.name),
+        ),
+      );
+      final books = group.books;
+      slivers.add(
+        SliverList(
+          delegate: SliverChildBuilderDelegate(
+            (context, index) => _mushafTile(books[index]),
+            childCount: books.length,
+          ),
+        ),
+      );
+    }
+
+    // ورش عن نافع من طريق الأصبهاني: وحده في آخر القائمة.
+    final asbahani = findBook(asbahaniId);
+    if (asbahani != null) {
+      slivers.add(
+        SliverList(
+          delegate: SliverChildBuilderDelegate(
+            (context, index) => _mushafTile(asbahani),
+            childCount: 1,
+          ),
+        ),
+      );
+    }
+
+    return CustomScrollView(slivers: slivers);
   }
 
   Widget _buildMatnList() {

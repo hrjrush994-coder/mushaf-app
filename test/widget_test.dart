@@ -43,6 +43,31 @@ void main() {
     }
   });
 
+  test('تجميع المصاحف على الأئمة العشرة + الأصبهاني منفردًا', () {
+    expect(imamGroups.length, 10);
+    // المجموعات تغطي 20 مصحفًا، والأصبهاني وحده في الآخر = 21.
+    final groupedIds = imamGroups
+        .expand((g) => g.bookIds)
+        .toList(growable: false);
+    expect(groupedIds.length, 20);
+    expect(groupedIds.toSet().length, 20);
+    expect(groupedIds.contains(asbahaniId), isFalse);
+    expect(
+      <String>{...groupedIds, asbahaniId},
+      mushafs.map((b) => b.id).toSet(),
+    );
+    // كل مجموعة إمام لها راويان، ما عدا نافع (قالون وورش فقط).
+    for (final group in imamGroups) {
+      expect(group.bookIds.length, 2);
+      expect(group.books.length, 2);
+    }
+    expect(imamGroups.first.name, 'نافع المدني');
+    expect(imamGroups.first.bookIds, <String>['qaloon', 'warsh']);
+    expect(findBook(asbahaniId)?.title, contains('الأصبهاني'));
+    // التثبيت: تبديل الحالة ذهابًا وإيابًا عبر التخزين.
+    // (يُختبر هنا منطق القائمة فقط؛ التخزين نفسه في BookmarkStore.)
+  });
+
   test('بيانات المصاحف والمتون مكتملة', () {
     expect(mushafs.length, 21);
     for (final book in mushafs) {
