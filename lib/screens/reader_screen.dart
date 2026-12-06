@@ -5,11 +5,11 @@ import 'package:flutter/services.dart';
 import 'package:pdfx/pdfx.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// قارئ المصحف باتجاه عربي صحيح (RTL).
+/// قارئ المصحف باتجاه عربي صحيح.
 ///
-/// الصفحات تُقلَّب من اليمين: السحب باتجاه اليمين ينتقل للصفحة التالية،
-/// والصفحة الجديدة تدخل من جهة اليسار متحركة يمينًا، مثل الكتاب العربي
-/// الورقي تمامًا. يتحقق ذلك عبر [PageView] مع `reverse: true`.
+/// الصفحات تُقلَّب مثل المصحف الورقي تمامًا: السحب باتجاه الشمال
+/// (لليسار) ينتقل للصفحة التالية، والصفحة الجديدة تدخل من جهة اليمين
+/// متحركة شمالًا. يتحقق ذلك عبر [PageView] عادي (`reverse: false`).
 class ReaderScreen extends StatefulWidget {
   const ReaderScreen({super.key, required this.initialPage, this.title});
 
@@ -209,12 +209,13 @@ class _ReaderScreenState extends State<ReaderScreen> {
               top: false,
               child: Row(
                 children: [
-                  // في الاتجاه العربي: "التالية" على اليمين وسهمها لليمين.
+                  // مثل المصحف الورقي: "السابقة" على اليمين وسهمها
+                  // لليمين، و"التالية" على الشمال وسهمها للشمال.
                   IconButton(
                     icon: const Icon(Icons.chevron_right, color: Colors.white),
-                    tooltip: 'الصفحة التالية',
-                    onPressed: _currentPage < _totalPages
-                        ? () => _goToPage(_currentPage + 1)
+                    tooltip: 'الصفحة السابقة',
+                    onPressed: _currentPage > 1
+                        ? () => _goToPage(_currentPage - 1)
                         : null,
                   ),
                   Expanded(
@@ -229,9 +230,9 @@ class _ReaderScreenState extends State<ReaderScreen> {
                   ),
                   IconButton(
                     icon: const Icon(Icons.chevron_left, color: Colors.white),
-                    tooltip: 'الصفحة السابقة',
-                    onPressed: _currentPage > 1
-                        ? () => _goToPage(_currentPage - 1)
+                    tooltip: 'الصفحة التالية',
+                    onPressed: _currentPage < _totalPages
+                        ? () => _goToPage(_currentPage + 1)
                         : null,
                   ),
                   const SizedBox(width: 4),
@@ -320,8 +321,9 @@ class _ReaderScreenState extends State<ReaderScreen> {
       builder: (context, zoomed, _) {
         return PageView.builder(
           controller: _pageController,
-          // الاتجاه العربي: السحب لليمين = الصفحة التالية.
-          reverse: true,
+          // مثل المصحف الورقي: السحب للشمال = الصفحة التالية،
+          // والصفحة الجديدة تدخل من جهة اليمين.
+          reverse: false,
           physics: zoomed
               ? const NeverScrollableScrollPhysics()
               : const PageScrollPhysics(),
