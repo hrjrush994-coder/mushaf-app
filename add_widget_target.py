@@ -354,12 +354,11 @@ def main():
     phases.insert(insert_at, embed_phase.get_id())
     runner.buildPhases = phases
 
-    # ---------- project targets + attributes ----------
+    # ---------- project targets ----------
     project_obj.targets.append(widget_target.get_id())
-    attributes = project_obj.attributes
-    target_attrs = attributes.get("TargetAttributes", {})
-    target_attrs[widget_target.get_id()] = {"CreatedOnToolsVersion": "16.0"}
-    attributes["TargetAttributes"] = target_attrs
+    # NOTE: do NOT write a TargetAttributes entry for the widget here — the
+    # pbxproj library serialises a plain dict as a Python repr string, which
+    # corrupts the file for Xcode. Xcode adds the attribute itself on open.
 
     # ---------- entitlements on the Runner target configs ----------
     runner_cfg_list = project.objects[runner.buildConfigurationList]

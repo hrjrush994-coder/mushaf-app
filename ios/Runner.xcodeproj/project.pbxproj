@@ -249,7 +249,6 @@
 						CreatedOnToolsVersion = 7.3.1;
 						LastSwiftMigration = 1100;
 					};
-					C38642D98F3366B9F460F073 = "{'CreatedOnToolsVersion': '16.0'}";
 				};
 			};
 			buildConfigurationList = 97C146E91CF9000F007C117D /* Build configuration list for PBXProject "Runner" */;
