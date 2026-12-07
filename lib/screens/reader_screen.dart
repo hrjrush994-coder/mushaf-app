@@ -8,6 +8,8 @@ import '../data/bookmarks.dart';
 import '../data/books.dart';
 import '../data/surahs.dart';
 import '../data/widget_sync.dart';
+import 'mutun_search_screen.dart';
+import 'sharh_sheet.dart';
 
 /// اسم السورة التي تقع فيها [page] (حسب بداية كل سورة في المصحف المدني).
 String surahNameForPage(int page) {
@@ -328,8 +330,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
   void _jumpToBookmark(Bookmark bookmark) {
     final book = findBook(bookmark.bookId);
     if (book == null) return;
-    if (book.id == _primary.book.id ||
-        book.id == _secondary?.book.id) {
+    if (book.id == _primary.book.id || book.id == _secondary?.book.id) {
       _goToPage(bookmark.page);
       return;
     }
@@ -616,8 +617,8 @@ class _ReaderScreenState extends State<ReaderScreen> {
     final orientation = MediaQuery.of(context).orientation;
     // في المقارنة الأفقية: الصفحتان تملآن الشاشة كلها بلا أشرطة،
     // وتكبران تلقائيًا لملء الارتفاع (بلا فراغ فوق أو تحت).
-    final hideChrome = _fullScreen || (secondary != null &&
-        orientation == Orientation.landscape);
+    final hideChrome = _fullScreen ||
+        (secondary != null && orientation == Orientation.landscape);
     _applyUiMode(hideChrome);
     // عند التدوير أثناء المقارنة: ثبّت الصفحتين على الصفحة الحالية.
     if (_lastOrientation != null &&
@@ -638,6 +639,28 @@ class _ReaderScreenState extends State<ReaderScreen> {
           : AppBar(
               title: Text(appBarTitle),
               actions: [
+                if (!_primary.book.isMushaf) ...[
+                  IconButton(
+                    icon: const Icon(Icons.menu_book),
+                    tooltip: 'شرح الصفحة',
+                    onPressed: () => showSharhSheet(
+                      context,
+                      book: _primary.book,
+                      page: _currentPage,
+                    ),
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.search),
+                    tooltip: 'ابحث في المتون',
+                    onPressed: () {
+                      Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => const MutunSearchScreen(),
+                        ),
+                      );
+                    },
+                  ),
+                ],
                 if (_primary.book.isMushaf && secondary == null)
                   IconButton(
                     icon: const Icon(Icons.compare_arrows),
@@ -1137,9 +1160,8 @@ class _ReaderScreenState extends State<ReaderScreen> {
     final forMain = _pickerForMain;
     final current = forMain ? _primary.book : secondary?.book;
     final other = forMain ? secondary?.book : _primary.book;
-    final candidates = mushafs
-        .where((b) => b.id != other?.id)
-        .toList(growable: false);
+    final candidates =
+        mushafs.where((b) => b.id != other?.id).toList(growable: false);
     return Container(
       constraints: const BoxConstraints(maxHeight: 320),
       margin: const EdgeInsets.fromLTRB(8, 4, 8, 8),
@@ -1348,8 +1370,7 @@ class _BookPageState extends State<_BookPage> {
     // تبدأ الصفحة الجديدة بمستوى التكبير الحالي (يستمر عبر الصفحات).
     final initial = widget.zoomScale.value;
     if (initial > 1.01) {
-      _zoomController.value =
-          Matrix4.diagonal3Values(initial, initial, 1.0);
+      _zoomController.value = Matrix4.diagonal3Values(initial, initial, 1.0);
       _zoomed = true;
     }
     _zoomController.addListener(_onZoomChanged);

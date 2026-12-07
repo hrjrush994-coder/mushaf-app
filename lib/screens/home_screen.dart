@@ -6,7 +6,9 @@ import '../data/cert_expiry.dart';
 import '../data/widget_sync.dart';
 import 'matn_screen.dart';
 import 'mushaf_detail_screen.dart';
+import 'mutun_search_screen.dart';
 import 'reader_screen.dart';
+import 'settings_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -197,6 +199,21 @@ class _HomeScreenState extends State<HomeScreen>
 
     return Scaffold(
       appBar: AppBar(
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.settings),
+            tooltip: 'الإعدادات',
+            onPressed: () {
+              Navigator.of(context)
+                  .push(
+                    MaterialPageRoute(
+                      builder: (_) => const SettingsScreen(),
+                    ),
+                  )
+                  .then((_) => _reload());
+            },
+          ),
+        ],
         // بلا عنوان: التبويبان (المصاحف / المتون) أول حاجة فوق في الواجهة.
         bottom: TabBar(
           controller: _tabController,
@@ -301,8 +318,7 @@ class _HomeScreenState extends State<HomeScreen>
                   IconButton(
                     icon: const Icon(Icons.close, color: Colors.white),
                     tooltip: 'إخفاء التحذير',
-                    onPressed: () =>
-                        setState(() => _certDismissed = true),
+                    onPressed: () => setState(() => _certDismissed = true),
                   ),
                 ],
               ),
@@ -389,9 +405,7 @@ class _HomeScreenState extends State<HomeScreen>
           ),
           subtitle: const Text('روايتان'),
           trailing: Icon(
-            expanded
-                ? Icons.keyboard_arrow_up
-                : Icons.keyboard_arrow_down,
+            expanded ? Icons.keyboard_arrow_up : Icons.keyboard_arrow_down,
             color: const Color(0xFFC9A227),
           ),
           onTap: () {
@@ -436,8 +450,7 @@ class _HomeScreenState extends State<HomeScreen>
           trailing: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              if (pinned)
-                const Icon(Icons.push_pin, color: Color(0xFFC9A227)),
+              if (pinned) const Icon(Icons.push_pin, color: Color(0xFFC9A227)),
               const Icon(
                 Icons.chevron_left,
                 color: Color(0xFFC9A227),
@@ -559,83 +572,124 @@ class _HomeScreenState extends State<HomeScreen>
     return CustomScrollView(slivers: slivers);
   }
 
+  void _openMutunSearch() {
+    Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => const MutunSearchScreen()),
+    );
+  }
+
   Widget _buildMatnList() {
-    return ListView.separated(
-      padding: const EdgeInsets.all(12),
-      itemCount: mutun.length,
-      separatorBuilder: (_, __) => const SizedBox(height: 12),
-      itemBuilder: (context, index) {
-        final book = mutun[index];
-        final lastPage = _lastPages[book.id];
-        return InkWell(
-          onTap: () => _openMatn(book),
-          borderRadius: BorderRadius.circular(16),
-          child: Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: const Color(0xFFC9A227), width: 1.5),
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
+          child: InkWell(
+            onTap: _openMutunSearch,
+            borderRadius: BorderRadius.circular(12),
+            child: Container(
+              padding: const EdgeInsets.symmetric(
+                horizontal: 12,
+                vertical: 12,
+              ),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: Colors.black12),
+              ),
+              child: const Row(
+                children: [
+                  Icon(Icons.search, color: Colors.black54),
+                  SizedBox(width: 8),
+                  Text(
+                    'ابحث في المتون...',
+                    style: TextStyle(fontSize: 16, color: Colors.black54),
+                  ),
+                ],
+              ),
             ),
-            child: Row(
-              children: [
-                const Icon(
-                  Icons.auto_stories,
-                  color: Color(0xFF0B6B4F),
-                  size: 32,
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+          ),
+        ),
+        Expanded(
+          child: ListView.separated(
+            padding: const EdgeInsets.all(12),
+            itemCount: mutun.length,
+            separatorBuilder: (_, __) => const SizedBox(height: 12),
+            itemBuilder: (context, index) {
+              final book = mutun[index];
+              final lastPage = _lastPages[book.id];
+              return InkWell(
+                onTap: () => _openMatn(book),
+                borderRadius: BorderRadius.circular(16),
+                child: Container(
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(16),
+                    border:
+                        Border.all(color: const Color(0xFFC9A227), width: 1.5),
+                  ),
+                  child: Row(
                     children: [
-                      Text(
-                        book.title,
-                        style: const TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.bold,
-                          color: Color(0xFF0B6B4F),
-                        ),
+                      const Icon(
+                        Icons.auto_stories,
+                        color: Color(0xFF0B6B4F),
+                        size: 32,
                       ),
-                      const SizedBox(height: 4),
-                      Text(
-                        book.subtitle,
-                        style: const TextStyle(
-                          fontSize: 13,
-                          color: Colors.black54,
-                        ),
-                      ),
-                      if (lastPage != null)
-                        Padding(
-                          padding: const EdgeInsets.only(top: 4),
-                          child: Text(
-                            'متابعة من صفحة $lastPage',
-                            style: const TextStyle(
-                              fontSize: 13,
-                              color: Color(0xFF0B6B4F),
-                              fontWeight: FontWeight.bold,
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              book.title,
+                              style: const TextStyle(
+                                fontSize: 18,
+                                fontWeight: FontWeight.bold,
+                                color: Color(0xFF0B6B4F),
+                              ),
                             ),
-                          ),
-                        ),
-                      Padding(
-                        padding: const EdgeInsets.only(top: 4),
-                        child: Text(
-                          'فهرس الأبواب: ${book.chapters.length} بابًا',
-                          style: const TextStyle(
-                            fontSize: 13,
-                            color: Colors.black54,
-                          ),
+                            const SizedBox(height: 4),
+                            Text(
+                              book.subtitle,
+                              style: const TextStyle(
+                                fontSize: 13,
+                                color: Colors.black54,
+                              ),
+                            ),
+                            if (lastPage != null)
+                              Padding(
+                                padding: const EdgeInsets.only(top: 4),
+                                child: Text(
+                                  'متابعة من صفحة $lastPage',
+                                  style: const TextStyle(
+                                    fontSize: 13,
+                                    color: Color(0xFF0B6B4F),
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                              ),
+                            Padding(
+                              padding: const EdgeInsets.only(top: 4),
+                              child: Text(
+                                'فهرس الأبواب: ${book.chapters.length} بابًا',
+                                style: const TextStyle(
+                                  fontSize: 13,
+                                  color: Colors.black54,
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
+                      const Icon(Icons.chevron_left, color: Color(0xFFC9A227)),
                     ],
                   ),
                 ),
-                const Icon(Icons.chevron_left, color: Color(0xFFC9A227)),
-              ],
-            ),
+              );
+            },
           ),
-        );
-      },
+        ),
+      ],
     );
   }
 }

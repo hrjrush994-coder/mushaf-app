@@ -1,7 +1,7 @@
 name: mushaf
 description: مصاحف القراءات العشر — 21 مصحفًا بروايات القراءات العشر مع قسم المتون.
 publish_to: 'none'
-version: 2.2.0+5
+version: 2.3.0+6
 
 environment:
   sdk: ^3.5.0
@@ -54,3 +54,6 @@ flutter:
     - assets/mushaf-21-warsh-asbahani.pdf
     - assets/matn-shatibiyyah.pdf
     - assets/matn-jazariyyah-tuhfa.pdf
+    - assets/sharh/shatibiyyah.json
+    - assets/sharh/jazariyyah.json
+    - assets/sharh/tuhfa.json
