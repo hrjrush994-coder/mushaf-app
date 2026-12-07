@@ -8,7 +8,10 @@ on:
 jobs:
   build-ios:
     name: Build unsigned IPA
-    runs-on: macos-latest
+    # macos-15-intel: the arm64 macOS runner pool was not acquirable on
+    # 2026-12-07 (3 consecutive runs cancelled after 15 min with zero
+    # steps: "job was not acquired by Runner"). Intel pool is separate.
+    runs-on: macos-15-intel
     steps:
       - name: Checkout
         uses: actions/checkout@v4
