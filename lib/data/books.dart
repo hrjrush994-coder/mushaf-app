@@ -23,9 +23,11 @@ class Book {
     required this.asset,
     required this.totalPages,
     this.startPage = 1,
+    this.firstPage = 1,
+    int? lastPage,
     this.isMushaf = true,
     this.chapters = const <Chapter>[],
-  });
+  }) : lastPage = lastPage ?? totalPages;
 
   /// معرّف ثابت يُستخدم في مفاتيح الحفظ (الاستئناف والإشارات).
   final String id;
@@ -43,6 +45,19 @@ class Book {
 
   /// الصفحة التي يُفتح عليها الكتاب أول مرة (قبل أي استئناف).
   final int startPage;
+
+  /// أول صفحة قابلة للقراءة في هذا الكتاب وآخرها (أرقام مطلقة
+  /// في ملف الـ PDF). الافتراضي: الكتاب كله 1..totalPages.
+  /// الجزرية والتحفة تشتركان في ملف واحد، فنطاق كلٍّ منهما
+  /// يقصّ الصفحات التي لا تخصّه (صفحة 12 جدول ملحق ليست متنًا).
+  final int firstPage;
+  final int lastPage;
+
+  /// عدد الصفحات القابلة للقراءة (lastPage - firstPage + 1).
+  int get pageCount => lastPage - firstPage + 1;
+
+  /// يقصّ [page] إلى نطاق الكتاب القابل للقراءة.
+  int clampPage(int page) => page.clamp(firstPage, lastPage);
 
   final bool isMushaf;
 
@@ -302,6 +317,8 @@ const List<Book> mutun = <Book>[
     asset: 'assets/matn-jazariyyah-tuhfa.pdf',
     totalPages: 16,
     startPage: 1,
+    firstPage: 1,
+    lastPage: 11,
     isMushaf: false,
     chapters: <Chapter>[
       Chapter(title: 'المقدمة', page: 1),
@@ -329,6 +346,8 @@ const List<Book> mutun = <Book>[
     asset: 'assets/matn-jazariyyah-tuhfa.pdf',
     totalPages: 16,
     startPage: 13,
+    firstPage: 13,
+    lastPage: 16,
     isMushaf: false,
     chapters: <Chapter>[
       Chapter(title: 'المقدمة', page: 13),

@@ -77,7 +77,7 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
 
-      expect(find.text('صفحة 17 من 604'), findsOneWidget);
+      expect(find.text('ورش عن نافع'), findsOneWidget);
 
       // زر المقارنة في الشريط العلوي يفتح قائمة منسدلة صغيرة.
       await tester.tap(find.byIcon(Icons.compare_arrows));
@@ -85,11 +85,12 @@ void main() {
       await tester.pump(const Duration(milliseconds: 200));
       expect(find.text('البزي عن ابن كثير'), findsWidgets);
 
-      // اختيار رواية للمقارنة: تبقى الصفحة 17 للطرفين.
+      // اختيار رواية للمقارنة: يظهر شريط المقارنة (الصفحة 17
+      // في سورة البقرة) للطرفين.
       await tester.tap(find.text('البزي عن ابن كثير').first);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 200));
-      expect(find.text('صفحة 17 من 604'), findsOneWidget);
+      expect(find.text('سورة البقرة'), findsOneWidget);
 
       // ترتيب شريط المقارنة من فوق لتحت: اسم السورة، ثم
       // الروايتان (الأساسية يمينًا والثانية شمالًا)، ثم الأزرار.
@@ -112,7 +113,8 @@ void main() {
       expect(find.byIcon(Icons.close), findsWidgets);
 
       // تغيير الرواية الثانية من القائمة المنسدلة في نفس الشاشة:
-      // تبقى الصفحة 17 أيضًا (إصلاح قفز المقارنة لبداية السورة).
+      // يبقى شريط المقارنة على سورة البقرة (إصلاح قفز المقارنة
+      // لبداية السورة).
       await tester.tap(secondName);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 200));
@@ -120,7 +122,7 @@ void main() {
       await tester.tap(find.text('قنبل عن ابن كثير'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 200));
-      expect(find.text('صفحة 17 من 604'), findsOneWidget);
+      expect(find.text('سورة البقرة'), findsOneWidget);
       expect(find.text('قنبل عن ابن كثير'), findsOneWidget);
     }, (Object error, StackTrace stack) {
       if (error is PlatformNotSupportedException) return;
@@ -164,12 +166,20 @@ void main() {
       expect(tester.getCenter(pill).dy, greaterThan(screenH * 0.4));
       expect(tester.getCenter(pill).dy, lessThan(screenH * 0.6));
 
-      // الضغطة عليه تفتح القائمة المضغوطة.
+      // الضغطة عليه تفتح القائمة الجانبية: أربعة عناصر بالضبط
+      // في قارئ المصحف (بلا الشريط الأخضر القديم).
       await tester.tap(pill);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 200));
       expect(find.text('القائمة الرئيسية'), findsOneWidget);
-      expect(find.text('رواية تانية…'), findsOneWidget);
+      expect(find.text('رواية أخرى'), findsOneWidget);
+      expect(find.text('سورة أخرى'), findsOneWidget);
+      expect(find.text('الانتقال إلى صفحة'), findsOneWidget);
+      expect(find.text('متن آخر'), findsNothing);
+      expect(find.text('تصفح الأبواب'), findsNothing);
+      // الشريط الأخضر أُزيل: لا مؤشر "صفحة X من Y" ولا زرار "اذهب".
+      expect(find.textContaining('من 604'), findsNothing);
+      expect(find.text('اذهب'), findsNothing);
     }, (Object error, StackTrace stack) {
       if (error is PlatformNotSupportedException) return;
       Error.throwWithStackTrace(error, stack);

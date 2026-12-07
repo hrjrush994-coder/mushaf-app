@@ -91,8 +91,10 @@ class _HomeScreenState extends State<HomeScreen>
     final lastPages = <String, int>{};
     for (final book in allBooks) {
       final page = await BookmarkStore.lastPage(book.id);
-      if (page != null && page > book.startPage) {
-        lastPages[book.id] = page;
+      // صفحة محفوظة من إصدار سابق قد تقع خارج نطاق الكتاب
+      // الحالي (مثلًا صفحة الملحق 12 للجزرية) فتُقصّ إلى النطاق.
+      if (page != null && book.clampPage(page) > book.startPage) {
+        lastPages[book.id] = book.clampPage(page);
       }
     }
     final wird = await BookmarkStore.wird();
@@ -192,29 +194,28 @@ class _HomeScreenState extends State<HomeScreen>
     }
   }
 
+  void _openSettings() {
+    Navigator.of(context)
+        .push(
+          MaterialPageRoute(
+            builder: (_) => const SettingsScreen(),
+          ),
+        )
+        .then((_) => _reload());
+  }
+
   @override
   Widget build(BuildContext context) {
     const green = Color(0xFF0B6B4F);
     const gold = Color(0xFFC9A227);
 
     return Scaffold(
+      // بلا صف أدوات: التبويبان (المصاحف / المتون) ملاصقان لأعلى
+      // الشاشة تحت شريط الحالة مباشرة، بلا فراغ أخضر فوقهما.
+      // زرار الإعدادات كان في صف الأدوات، فانتقل إلى صف عنوان
+      // البانر (أيقونة على الطرف الأيسر والعنوان متمركز).
       appBar: AppBar(
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.settings),
-            tooltip: 'الإعدادات',
-            onPressed: () {
-              Navigator.of(context)
-                  .push(
-                    MaterialPageRoute(
-                      builder: (_) => const SettingsScreen(),
-                    ),
-                  )
-                  .then((_) => _reload());
-            },
-          ),
-        ],
-        // بلا عنوان: التبويبان (المصاحف / المتون) أول حاجة فوق في الواجهة.
+        toolbarHeight: 0,
         bottom: TabBar(
           controller: _tabController,
           labelColor: Colors.white,
@@ -253,13 +254,29 @@ class _HomeScreenState extends State<HomeScreen>
             ),
             child: Column(
               children: [
-                const Text(
-                  'مصاحف القراءات العشر',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 20,
-                    fontWeight: FontWeight.bold,
-                  ),
+                Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    const Text(
+                      'مصاحف القراءات العشر',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 20,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: IconButton(
+                        icon: const Icon(Icons.settings),
+                        tooltip: 'الإعدادات',
+                        color: Colors.white,
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints(),
+                        onPressed: _openSettings,
+                      ),
+                    ),
+                  ],
                 ),
                 const SizedBox(height: 2),
                 const Text(
