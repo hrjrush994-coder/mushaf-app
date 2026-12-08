@@ -60,4 +60,6 @@ flutter:
     - assets/sharh/tuhfa.json
     - assets/bios.json
     - assets/audio/matn-audio.json
-    - assets/audio/
+    - assets/audio/shatibiyyah/
+    - assets/audio/jazariyyah/
+    - assets/audio/tuhfa/
