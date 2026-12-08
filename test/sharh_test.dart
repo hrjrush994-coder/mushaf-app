@@ -173,18 +173,32 @@ void main() {
     expect(find.text('فتح آخر موضع'), findsOneWidget);
     expect(find.text('فتح الشاشة الرئيسية'), findsOneWidget);
     // الأقسام اللاحقة تُبنى عند التمرير إليها (ListView كسول).
+    // pump بعد كل تمرير حتى تُبنى العناصر عند موضع التمرير الجديد
+    // قبل تقييم البحث التالي (وإلا قفزت خطوة التمرير فوق عنوان قصير
+    // وتخلّصت منه القائمة الكسولة قبل بنائه).
     await tester.scrollUntilVisible(find.text('لمحة عن التطبيق'), 300);
+    await tester.pump();
     expect(find.text('لمحة عن التطبيق'), findsOneWidget);
     await tester.scrollUntilVisible(find.text('مصادر المصاحف'), 300);
+    await tester.pump();
     expect(find.text('مصادر المصاحف'), findsOneWidget);
+    // نص إسلام ويب في بطاقة هذا القسم؛ يُفحص هنا قبل التمرير للأسفل،
+    // لأن القائمة الكسولة تتخلص من الأقسام العلوية بعد تجاوزها.
+    expect(find.textContaining('islamweb.net'), findsOneWidget);
     await tester.scrollUntilVisible(find.text('مصادر المتون'), 300);
+    await tester.pump();
     expect(find.text('مصادر المتون'), findsOneWidget);
     await tester.scrollUntilVisible(find.text('مصادر شروح المتون'), 300);
+    await tester.pump();
     expect(find.text('مصادر شروح المتون'), findsOneWidget);
     expect(find.textContaining('shamela.ws/book/38075'), findsOneWidget);
     expect(find.textContaining('thahabi.org/book/21890'), findsOneWidget);
     expect(find.textContaining('alukah.net/literature_language/0/36192'),
         findsOneWidget);
-    expect(find.textContaining('islamweb.net'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('مصادر السير الذاتية'), 300);
+    await tester.pump();
+    expect(find.text('مصادر السير الذاتية'), findsOneWidget);
+    expect(find.textContaining('shamela.ws/book/8349'), findsOneWidget);
+    expect(find.textContaining('shamela.ws/book/30040'), findsOneWidget);
   });
 }

@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 
+import '../data/bios.dart';
 import '../data/bookmarks.dart';
 import '../data/books.dart';
 import '../data/cert_expiry.dart';
 import '../data/widget_sync.dart';
+import 'biography_screen.dart';
 import 'matn_screen.dart';
 import 'mushaf_detail_screen.dart';
 import 'mutun_search_screen.dart';
@@ -202,6 +204,89 @@ class _HomeScreenState extends State<HomeScreen>
           ),
         )
         .then((_) => _reload());
+  }
+
+  /// ضغطة مطوّلة على إمام أو رواية: قائمة بخيارين فقط — التثبيت
+  /// والسيرة الذاتية. تثبيت الإمام يثبّت روايتيه معًا (أو يلغي
+  /// تثبيتهما إن كانتا مثبّتتين).
+  void _showLongPressMenu({
+    required String bioId,
+    Book? book,
+    ImamGroup? group,
+  }) {
+    final isPinned = book != null
+        ? _pins.contains(book.id)
+        : group != null &&
+              group.books.every((b) => _pins.contains(b.id));
+    showModalBottomSheet<void>(
+      context: context,
+      builder: (sheetContext) {
+        return SafeArea(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ListTile(
+                leading: const Icon(
+                  Icons.push_pin,
+                  color: Color(0xFFC9A227),
+                ),
+                title: Text(isPinned ? 'إلغاء التثبيت' : 'التثبيت'),
+                onTap: () {
+                  Navigator.of(sheetContext).pop();
+                  if (book != null) {
+                    _togglePin(book);
+                  } else if (group != null) {
+                    _togglePinGroup(group);
+                  }
+                },
+              ),
+              ListTile(
+                leading: const Icon(
+                  Icons.person,
+                  color: Color(0xFF0B6B4F),
+                ),
+                title: const Text('السيرة الذاتية'),
+                onTap: () {
+                  Navigator.of(sheetContext).pop();
+                  _openBiography(bioId);
+                },
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  /// تثبيت روايتي إمام معًا أو إلغاء تثبيتهما.
+  Future<void> _togglePinGroup(ImamGroup group) async {
+    final allPinned = group.books.every((b) => _pins.contains(b.id));
+    for (final book in group.books) {
+      if (_pins.contains(book.id) == allPinned) {
+        await BookmarkStore.togglePin(book.id);
+      }
+    }
+    await _reload();
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            allPinned
+                ? 'تم إلغاء تثبيت روايتي ${group.name}'
+                : 'تم تثبيت روايتي ${group.name} في أعلى القائمة',
+          ),
+        ),
+      );
+    }
+  }
+
+  /// يفتح شاشة السيرة الذاتية لشخص بمعرّفه (اسم إمام أو راوٍ).
+  Future<void> _openBiography(String bioId) async {
+    final bio = await loadBio(bioId);
+    if (bio == null || !mounted) return;
+    Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => BiographyScreen(bio: bio)),
+    );
   }
 
   @override
@@ -434,6 +519,8 @@ class _HomeScreenState extends State<HomeScreen>
               }
             });
           },
+          onLongPress: () =>
+              _showLongPressMenu(bioId: group.name, group: group),
         ),
         const Divider(height: 1),
       ],
@@ -475,7 +562,10 @@ class _HomeScreenState extends State<HomeScreen>
             ],
           ),
           onTap: () => _openMushafDetail(book),
-          onLongPress: () => _togglePin(book),
+          onLongPress: () => _showLongPressMenu(
+            bioId: rawiBioIdForBook[book.id]!,
+            book: book,
+          ),
         ),
         const Divider(height: 1),
       ],

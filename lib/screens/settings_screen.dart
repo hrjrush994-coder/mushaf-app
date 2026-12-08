@@ -131,6 +131,27 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
             ),
           ),
+          const SizedBox(height: 24),
+          const _SectionTitle('مصادر السير الذاتية'),
+          const Card(
+            child: Padding(
+              padding: EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'معرفة القراء الكبار على الطبقات والأعصار — شمس الدين الذهبي — المكتبة الشاملة:\nshamela.ws/book/8349',
+                    style: TextStyle(fontSize: 15, height: 1.8),
+                  ),
+                  SizedBox(height: 12),
+                  Text(
+                    'غاية النهاية في طبقات القراء — ابن الجزري — المكتبة الشاملة:\nshamela.ws/book/30040',
+                    style: TextStyle(fontSize: 15, height: 1.8),
+                  ),
+                ],
+              ),
+            ),
+          ),
         ],
       ),
     );
