@@ -8,6 +8,7 @@ import '../data/bookmarks.dart';
 import '../data/books.dart';
 import '../data/surahs.dart';
 import '../data/widget_sync.dart';
+import 'listen_button.dart';
 import 'mutun_search_screen.dart';
 import 'sharh_sheet.dart';
 
@@ -802,6 +803,10 @@ class _ReaderScreenState extends State<ReaderScreen> {
                       book: _primary.book,
                       page: _currentPage,
                     ),
+                  ),
+                  MatnListenButton(
+                    matnId: _primary.book.id,
+                    page: _currentPage,
                   ),
                   IconButton(
                     icon: const Icon(Icons.search),

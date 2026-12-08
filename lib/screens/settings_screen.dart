@@ -152,6 +152,32 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
             ),
           ),
+          const SizedBox(height: 24),
+          const _SectionTitle('مصادر صوت المتون'),
+          const Card(
+            child: Padding(
+              padding: EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'متن الشاطبية: قراءة الشيخ عبد الرشيد صوفي — سلسلة «قراءة متن الشاطبية» — موقع إسلام هاوس (IslamHouse).',
+                    style: TextStyle(fontSize: 15, height: 1.8),
+                  ),
+                  SizedBox(height: 12),
+                  Text(
+                    'المقدمة الجزرية: قراءة الشيخ سعد بن سعيد الغامدي — «متن المقدمة الجزرية» — أرشيف الإنترنت (archive.org).',
+                    style: TextStyle(fontSize: 15, height: 1.8),
+                  ),
+                  SizedBox(height: 12),
+                  Text(
+                    'تحفة الأطفال: قراءة الشيخ سعد بن سعيد الغامدي — «متن تحفة الأطفال» — أرشيف الإنترنت (archive.org).',
+                    style: TextStyle(fontSize: 15, height: 1.8),
+                  ),
+                ],
+              ),
+            ),
+          ),
         ],
       ),
     );
