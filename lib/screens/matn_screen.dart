@@ -26,7 +26,11 @@ class _MatnScreenState extends State<MatnScreen> {
   Future<void> _loadLastPage() async {
     final page = await BookmarkStore.lastPage(widget.book.id);
     if (mounted) {
-      setState(() => _lastPage = page);
+      // صفحة محفوظة من إصدار سابق قد تقع خارج نطاق المتن
+      // الحالي (صفحة الملحق 12) فتُقصّ إلى النطاق.
+      setState(() => _lastPage = page == null
+          ? null
+          : widget.book.clampPage(page));
     }
   }
 
