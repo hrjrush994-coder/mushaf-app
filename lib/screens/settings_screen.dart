@@ -3,6 +3,7 @@
 
 import 'package:flutter/material.dart';
 
+import '../data/enlarged_text.dart';
 import '../data/launch_mode.dart';
 
 class SettingsScreen extends StatefulWidget {
@@ -16,6 +17,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
   LaunchMode _mode = LaunchMode.home;
   bool _loaded = false;
 
+  // تكبير نص مصحف ورش — الجزء 18 (تجريبي، الافتراضي مفعّل).
+  bool _enlarged = true;
+
   @override
   void initState() {
     super.initState();
@@ -26,6 +30,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
           _loaded = true;
         });
       }
+    });
+    EnlargedTextStore.get().then((value) {
+      if (mounted) setState(() => _enlarged = value);
     });
   }
 
@@ -70,6 +77,22 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ),
                 ],
               ),
+            ),
+          ),
+          const SizedBox(height: 24),
+          const _SectionTitle('تكبير نص المصحف (تجريبي)'),
+          Card(
+            child: SwitchListTile(
+              title: const Text('تكبير نص مصحف ورش — الجزء 18'),
+              subtitle: const Text(
+                'يكبّر نص صفحات الجزء الثامن عشر من مصحف ورش مع بقاء الإطار الأخضر، لتسهيل القراءة. أوقفها للعودة للعرض العادي.',
+              ),
+              value: _enlarged,
+              activeThumbColor: green,
+              onChanged: (value) async {
+                setState(() => _enlarged = value);
+                await EnlargedTextStore.set(value);
+              },
             ),
           ),
           const SizedBox(height: 24),

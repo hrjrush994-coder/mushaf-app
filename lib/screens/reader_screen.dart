@@ -6,6 +6,8 @@ import 'package:pdfx/pdfx.dart';
 
 import '../data/bookmarks.dart';
 import '../data/books.dart';
+import '../data/enlarged_page.dart';
+import '../data/enlarged_text.dart';
 import '../data/surahs.dart';
 import '../data/widget_sync.dart';
 import 'listen_button.dart';
@@ -138,6 +140,11 @@ class _ReaderScreenState extends State<ReaderScreen> {
   int get _firstPage => _primary.book.firstPage;
   int get _lastPage => _primary.book.lastPage;
 
+  // تكبير نص صفحات مصحف ورش — الجزء 18 (تجريبي). يُحمَّل من
+  // الإعدادات قبل فتح الجلسة الأولى حتى تُصيَّر الصفحات الأولى
+  // بالوضع الصحيح من البداية.
+  bool _enlargedText = true;
+
   @override
   void initState() {
     super.initState();
@@ -147,7 +154,11 @@ class _ReaderScreenState extends State<ReaderScreen> {
     _primary = _BookSession(widget.book, _currentPage);
     _saveLastPage(_primary.book.id, _currentPage);
     _loadBookmarks();
-    _openSession(_primary);
+    EnlargedTextStore.get().then((value) {
+      if (!mounted) return;
+      _enlargedText = value;
+      _openSession(_primary);
+    });
   }
 
   @override
@@ -216,9 +227,17 @@ class _ReaderScreenState extends State<ReaderScreen> {
     session.rendering.add(pageNumber);
     try {
       final page = await doc.getPage(pageNumber);
-      final height = _renderWidth * page.height / page.width;
+      // صفحات الجزء 18 من ورش تُصيَّر بدقة أعلى ثم تُعاد صياغتها
+      // بخط أكبر (مع الإطار الأخضر) إن كان التكبير مفعّلًا؛
+      // باقي الصفحات والمصاحف تُصيَّر كالمعتاد.
+      final enlarge =
+          _enlargedText && isEnlargedPage(session.book.id, pageNumber);
+      final renderWidth = enlarge
+          ? WarshPageGeometry.enlargedRenderWidth
+          : _renderWidth;
+      final height = renderWidth * page.height / page.width;
       final image = await page.render(
-        width: _renderWidth,
+        width: renderWidth,
         height: height,
         format: PdfPageImageFormat.jpeg,
         backgroundColor: '#FFFFFF',
@@ -226,7 +245,18 @@ class _ReaderScreenState extends State<ReaderScreen> {
       );
       await page.close();
       if (image != null && mounted) {
-        session.cache[pageNumber] = image.bytes;
+        var bytes = image.bytes;
+        if (enlarge) {
+          // عند أي فشل في إعادة الصياغة تبقى الصورة الأصلية.
+          try {
+            final ring = await loadWarshRingImage();
+            final enlarged = await enlargeWarshPage(bytes, ring);
+            if (enlarged != null) bytes = enlarged;
+          } catch (_) {
+            // تبقى الصورة الأصلية دون تكبير.
+          }
+        }
+        session.cache[pageNumber] = bytes;
         _pruneCache(session);
         session.cacheTick.value++;
       }

@@ -1,7 +1,7 @@
 name: mushaf
 description: مصاحف القراءات العشر — 21 مصحفًا بروايات القراءات العشر مع قسم المتون.
 publish_to: 'none'
-version: 2.4.0+7
+version: 2.5.0+8
 
 environment:
   sdk: ^3.5.0
@@ -59,6 +59,8 @@ flutter:
     - assets/sharh/jazariyyah.json
     - assets/sharh/tuhfa.json
     - assets/bios.json
+    # الإطار الأخضر لمصحف ورش، لإعادة تركيبه حول النص المكبَّر (تجربة الجزء 18).
+    - assets/warsh-frame-ring.png
     - assets/audio/matn-audio.json
     - assets/audio/shatibiyyah/
     - assets/audio/jazariyyah/
