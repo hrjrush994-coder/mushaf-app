@@ -1,13 +1,80 @@
 // الحفظ في التطبيق:
 // - استئناف القراءة: صفحة أخيرة لكل كتاب على حدة.
-// - إشارتان عامتان على مستوى التطبيق كله: الورد والإجازة. كل إشارة تحفظ
-//   الكتاب والصفحة معًا، وتعيين إشارة جديدة يستبدل القديمة من نوعها.
+// - أربع إشارات عامة على مستوى التطبيق كله: علامة 1، علامة 2،
+//   الورد، الإجازة. كل إشارة تحفظ الكتاب والصفحة معًا، وتعيين
+//   إشارة جديدة يستبدل القديمة من نوعها.
 // - تثبيت الروايات بالضغطة المطوّلة.
 // - آخر موضع قُرئ في التطبيق كله (لزرار "أكمل القراءة" وللودجت).
+
+import 'dart:ui';
 
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'books.dart';
+
+/// أنواع الإشارات العامة الأربع.
+enum BookmarkKind { mark1, mark2, wird, ijazah }
+
+extension BookmarkKindInfo on BookmarkKind {
+  /// الاسم الظاهر في القوائم.
+  String get label {
+    switch (this) {
+      case BookmarkKind.mark1:
+        return 'علامة 1';
+      case BookmarkKind.mark2:
+        return 'علامة 2';
+      case BookmarkKind.wird:
+        return 'الورد';
+      case BookmarkKind.ijazah:
+        return 'الإجازة';
+    }
+  }
+
+  /// اللون المميّز البارز للإشارة، كما أقرّه يوسف 2026-12-10:
+  /// علامة 1 أصفر، علامة 2 أزرق، الورد أخضر، الإجازة أحمر.
+  int get colorValue {
+    switch (this) {
+      case BookmarkKind.mark1:
+        return 0xFFFFC107;
+      case BookmarkKind.mark2:
+        return 0xFF1E88E5;
+      case BookmarkKind.wird:
+        return 0xFF0B6B4F;
+      case BookmarkKind.ijazah:
+        return 0xFFD32F2F;
+    }
+  }
+}
+
+/// موضع الدايرة العائمة لقائمة القارئ (كسور من أبعاد الشاشة
+/// 0.0–1.0، حتى يبقى الموضع صحيحًا عند تدوير الشاشة أو تغيير
+/// حجمها)؛ يُحفظ عند انتهاء السحب.
+class FloatingMenuStore {
+  static const String _xKey = 'floating_menu_x';
+  static const String _yKey = 'floating_menu_y';
+
+  static Future<Offset?> position() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final x = prefs.getDouble(_xKey);
+      final y = prefs.getDouble(_yKey);
+      if (x == null || y == null) return null;
+      return Offset(x.clamp(0.0, 1.0), y.clamp(0.0, 1.0));
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static Future<void> savePosition(Offset pos) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setDouble(_xKey, pos.dx.clamp(0.0, 1.0));
+      await prefs.setDouble(_yKey, pos.dy.clamp(0.0, 1.0));
+    } catch (_) {
+      // فشل الحفظ لا يوقف السحب.
+    }
+  }
+}
 
 class Bookmark {
   const Bookmark({required this.bookId, required this.page});
@@ -17,6 +84,10 @@ class Bookmark {
 }
 
 class BookmarkStore {
+  static const String _mark1BookKey = 'bookmark_mark1_book';
+  static const String _mark1PageKey = 'bookmark_mark1_page';
+  static const String _mark2BookKey = 'bookmark_mark2_book';
+  static const String _mark2PageKey = 'bookmark_mark2_page';
   static const String _wirdBookKey = 'bookmark_wird_book';
   static const String _wirdPageKey = 'bookmark_wird_page';
   static const String _ijazahBookKey = 'bookmark_ijazah_book';
@@ -96,31 +167,67 @@ class BookmarkStore {
     return pinned;
   }
 
-  static Future<Bookmark?> wird() async {
+  static Future<Bookmark?> _get(String bookKey, String pageKey) async {
     final prefs = await SharedPreferences.getInstance();
-    final bookId = prefs.getString(_wirdBookKey);
-    final page = prefs.getInt(_wirdPageKey);
+    final bookId = prefs.getString(bookKey);
+    final page = prefs.getInt(pageKey);
     if (bookId == null || page == null) return null;
     return Bookmark(bookId: bookId, page: page);
+  }
+
+  static Future<void> _set(
+    String bookKey,
+    String pageKey,
+    String bookId,
+    int page,
+  ) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(bookKey, bookId);
+    await prefs.setInt(pageKey, page);
+  }
+
+  /// إشارة من نوع [kind] (أو null إن لم تُحفظ بعد).
+  static Future<Bookmark?> get(BookmarkKind kind) async {
+    switch (kind) {
+      case BookmarkKind.mark1:
+        return _get(_mark1BookKey, _mark1PageKey);
+      case BookmarkKind.mark2:
+        return _get(_mark2BookKey, _mark2PageKey);
+      case BookmarkKind.wird:
+        return wird();
+      case BookmarkKind.ijazah:
+        return ijazah();
+    }
+  }
+
+  /// يحفظ إشارة من نوع [kind]؛ التعيين الجديد يستبدل القديمة
+  /// من النوع نفسه.
+  static Future<void> set(BookmarkKind kind, String bookId, int page) async {
+    switch (kind) {
+      case BookmarkKind.mark1:
+        return _set(_mark1BookKey, _mark1PageKey, bookId, page);
+      case BookmarkKind.mark2:
+        return _set(_mark2BookKey, _mark2PageKey, bookId, page);
+      case BookmarkKind.wird:
+        return setWird(bookId, page);
+      case BookmarkKind.ijazah:
+        return setIjazah(bookId, page);
+    }
+  }
+
+  static Future<Bookmark?> wird() async {
+    return _get(_wirdBookKey, _wirdPageKey);
   }
 
   static Future<Bookmark?> ijazah() async {
-    final prefs = await SharedPreferences.getInstance();
-    final bookId = prefs.getString(_ijazahBookKey);
-    final page = prefs.getInt(_ijazahPageKey);
-    if (bookId == null || page == null) return null;
-    return Bookmark(bookId: bookId, page: page);
+    return _get(_ijazahBookKey, _ijazahPageKey);
   }
 
   static Future<void> setWird(String bookId, int page) async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_wirdBookKey, bookId);
-    await prefs.setInt(_wirdPageKey, page);
+    await _set(_wirdBookKey, _wirdPageKey, bookId, page);
   }
 
   static Future<void> setIjazah(String bookId, int page) async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_ijazahBookKey, bookId);
-    await prefs.setInt(_ijazahPageKey, page);
+    await _set(_ijazahBookKey, _ijazahPageKey, bookId, page);
   }
 }

@@ -7,6 +7,7 @@ import 'package:mushaf/data/books.dart';
 import 'package:mushaf/main.dart';
 import 'package:mushaf/screens/reader_screen.dart';
 import 'package:pdfx/pdfx.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   /// نفس إعدادات التطبيق الحقيقي (عربي RTL).
@@ -21,16 +22,14 @@ void main() {
         home: ReaderScreen(book: book, initialPage: page),
       );
 
-  /// يفتح القائمة الجانبية (⋮) من الزرار الجانبي الصغير.
+  /// يفتح القائمة الجانبية (⋮) من الدايرة العائمة للقارئ.
   /// ضخّتان: الأولى تعالج الضغطة وتفتح القائمة، والثانية
   /// تُكمل حركة دخولها؛ إحداثيات العناصر قبل اكتمال الحركة
   /// قد تكون قديمة (الحركة تكبّر حول المركز) فتخطئ الضغطة.
   Future<void> openSideMenu(WidgetTester tester) async {
-    final pill = find.byWidgetPredicate(
-      (w) => w is SizedBox && w.width == 30 && w.height == 64,
-    );
-    expect(pill, findsOneWidget);
-    await tester.tap(pill);
+    final button = find.byIcon(Icons.more_vert);
+    expect(button, findsOneWidget);
+    await tester.tap(button);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
   }
@@ -309,22 +308,90 @@ void main() {
     });
   });
 
-  testWidgets('التبويبان ملاصقان لأعلى الشاشة وزرار الإعدادات في البانر',
+  testWidgets('العنوان أعلى الشاشة والتبويبان في شريط سفلي وزرار الإعدادات في الشريط العلوي',
       (WidgetTester tester) async {
     await tester.pumpWidget(const MushafApp());
     await tester.pumpAndSettle();
 
-    // التبويبان أول حاجة فوق: قمتهما عند قمة الشاشة
-    // (في بيئة الاختبار بلا حشوة شريط حالة).
-    final tabBarTop = tester.getTopLeft(find.byType(TabBar)).dy;
-    expect(tabBarTop, lessThan(1.0));
+    // العنوان في الشريط العلوي.
+    expect(find.text('مصاحف القراءات العشر'), findsOneWidget);
+    // التبويبان في شريط سفلي أسفل الصفحة تمامًا (تحت العنوان
+    // والمحتوى، وملاصق لأسفل الشاشة).
+    expect(find.byType(BottomNavigationBar), findsOneWidget);
+    final titleTop =
+        tester.getTopLeft(find.text('مصاحف القراءات العشر')).dy;
+    final navTop =
+        tester.getTopLeft(find.byType(BottomNavigationBar)).dy;
+    expect(navTop, greaterThan(titleTop + 100));
+    expect(
+      tester.getBottomLeft(find.byType(BottomNavigationBar)).dy,
+      greaterThan(550),
+    );
     expect(find.text('المصاحف'), findsOneWidget);
     expect(find.text('المتون'), findsOneWidget);
 
-    // زرار الإعدادات ما زال موجودًا (في البانر) ويفتح الإعدادات.
+    // زرار الإعدادات في الشريط العلوي ويفتح الإعدادات.
     expect(find.byIcon(Icons.settings), findsOneWidget);
     await tester.tap(find.byIcon(Icons.settings));
     await tester.pumpAndSettle();
     expect(find.text('الإعدادات'), findsOneWidget);
+  });
+
+  testWidgets('قائمة العلامات: 4 أنواع للحفظ وصيغة "متابعة" للقفز',
+      (WidgetTester tester) async {
+    // بلا هذا يرمي SharedPreferences خطأ MissingPlugin في الاختبار.
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    await readerTest(tester, () async {
+      await tester.pumpWidget(readerApp(findBook('hafs')!, 17));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+
+      await tester.tap(find.byIcon(Icons.bookmark));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.text('حفظ علامة 1 هنا — صفحة 17'), findsOneWidget);
+      expect(find.text('حفظ علامة 2 هنا — صفحة 17'), findsOneWidget);
+      expect(find.text('حفظ الورد هنا — صفحة 17'), findsOneWidget);
+      expect(find.text('حفظ الإجازة هنا — صفحة 17'), findsOneWidget);
+      // بلا إشارات محفوظة بعد: لا عناصر "متابعة".
+      expect(find.textContaining('متابعة'), findsNothing);
+
+      // حفظ الورد ثم إعادة فتح القائمة: يظهر "متابعة الورد".
+      await tester.tap(find.text('حفظ الورد هنا — صفحة 17'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.pump(const Duration(milliseconds: 500));
+      // رسالة التأكيد تثبت اكتمال الحفظ وإعادة التحميل.
+      expect(find.textContaining('تم حفظ الورد:'), findsOneWidget);
+      await tester.tap(find.byIcon(Icons.bookmark));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.textContaining('متابعة الورد:'), findsOneWidget);
+      expect(find.textContaining('متابعة علامة 1:'), findsNothing);
+    });
+  });
+
+  testWidgets('أزرار التقليب جنب شريط الزوم: سهمان بلا رقم صفحة',
+      (WidgetTester tester) async {
+    await readerTest(tester, () async {
+      await tester.pumpWidget(readerApp(findBook('hafs')!, 17));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+
+      expect(find.byIcon(Icons.chevron_left), findsOneWidget);
+      expect(find.byIcon(Icons.chevron_right), findsOneWidget);
+      expect(tester.getCenter(find.byIcon(Icons.chevron_left)).dy,
+          greaterThan(800 * 0.8));
+      expect(tester.getCenter(find.byIcon(Icons.chevron_right)).dy,
+          greaterThan(800 * 0.8));
+      // بلا رقم صفحة بجانب الأسهم.
+      expect(find.textContaining('صفحة'), findsNothing);
+
+      // الضغطة على سهم التالي تقلّب الصفحة بلا خطأ.
+      await tester.tap(find.byIcon(Icons.chevron_left));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.byIcon(Icons.chevron_left), findsOneWidget);
+    });
   });
 }

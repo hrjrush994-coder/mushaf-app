@@ -9,6 +9,7 @@ import 'package:mushaf/data/books.dart';
 import 'package:mushaf/data/surahs.dart';
 import 'package:mushaf/screens/reader_screen.dart';
 import 'package:pdfx/pdfx.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   /// نفس إعدادات التطبيق الحقيقي (عربي RTL)؛ بدونهما يعود
@@ -154,21 +155,22 @@ void main() {
       expect(tester.getTopRight(fullScreen).dx, greaterThan(screenW - 60));
       expect(tester.getCenter(fullScreen).dy, greaterThan(screenH * 0.8));
 
-      // زرار التنقّل السريع الجانبي: صغير (30×64) وملاصق لحافة
-      // الشاشة اليمنى، في منتصف الارتفاع تقريبًا.
-      final pill = find.byWidgetPredicate(
-        (w) => w is SizedBox && w.width == 30 && w.height == 64,
+      // دايرة التنقّل السريع العائمة: (56×56) وملاصقة لحافة
+      // الشاشة اليمنى، في منتصف الارتفاع تقريبًا (موضعها
+      // الافتراضي 42% من الارتفاع).
+      final circle = find.byWidgetPredicate(
+        (w) => w is SizedBox && w.width == 56 && w.height == 56,
       );
-      expect(pill, findsOneWidget);
-      expect(tester.getTopRight(pill).dx, greaterThan(screenW - 5));
+      expect(circle, findsOneWidget);
+      expect(tester.getTopRight(circle).dx, greaterThan(screenW - 5));
       // موضعه 42% من ارتفاع الشاشة + أسفل الشريط العلوي،
       // فيكون مركزه حول منتصف الشاشة.
-      expect(tester.getCenter(pill).dy, greaterThan(screenH * 0.4));
-      expect(tester.getCenter(pill).dy, lessThan(screenH * 0.6));
+      expect(tester.getCenter(circle).dy, greaterThan(screenH * 0.4));
+      expect(tester.getCenter(circle).dy, lessThan(screenH * 0.6));
 
-      // الضغطة عليه تفتح القائمة الجانبية: أربعة عناصر بالضبط
+      // الضغطة عليها تفتح القائمة الجانبية: أربعة عناصر بالضبط
       // في قارئ المصحف (بلا الشريط الأخضر القديم).
-      await tester.tap(pill);
+      await tester.tap(circle);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 200));
       expect(find.text('القائمة الرئيسية'), findsOneWidget);
@@ -299,5 +301,29 @@ void main() {
     }
     // الجزرية والتحفة في ملف واحد
     expect(jazariyyah.asset, tuhfa.asset);
+  });
+
+  testWidgets('البانر يعرض إشارات الحفظ الأربع بألوانها',
+      (WidgetTester tester) async {
+    SharedPreferences.setMockInitialValues(<String, Object>{
+      'bookmark_mark1_book': 'hafs',
+      'bookmark_mark1_page': 10,
+      'bookmark_mark2_book': 'warsh',
+      'bookmark_mark2_page': 20,
+      'bookmark_wird_book': 'hafs',
+      'bookmark_wird_page': 30,
+      'bookmark_ijazah_book': 'warsh',
+      'bookmark_ijazah_page': 40,
+    });
+    addTearDown(
+      () => SharedPreferences.setMockInitialValues(<String, Object>{}),
+    );
+    await tester.pumpWidget(const MushafApp());
+    await tester.pumpAndSettle();
+
+    expect(find.text('علامة 1'), findsOneWidget);
+    expect(find.text('علامة 2'), findsOneWidget);
+    expect(find.text('الورد'), findsOneWidget);
+    expect(find.text('الإجازة'), findsOneWidget);
   });
 }

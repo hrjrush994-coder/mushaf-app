@@ -131,8 +131,15 @@ class _ReaderScreenState extends State<ReaderScreen> {
   _BookSession? _secondary;
 
   int _currentPage = 1;
+  Bookmark? _mark1;
+  Bookmark? _mark2;
   Bookmark? _wird;
   Bookmark? _ijazah;
+
+  /// موضع الدايرة العائمة لقائمة القارئ (كسور من أبعاد الشاشة)؛
+  /// الافتراضي: يمين الشاشة عند 42% من الارتفاع (مكان الزرار
+  /// الجانبي القديم).
+  Offset _menuButtonPos = const Offset(0.92, 0.42);
 
   /// ملء الشاشة: إخفاء الشريط العلوي والسفلي.
   bool _fullScreen = false;
@@ -154,6 +161,11 @@ class _ReaderScreenState extends State<ReaderScreen> {
     _primary = _BookSession(widget.book, _currentPage);
     _saveLastPage(_primary.book.id, _currentPage);
     _loadBookmarks();
+    FloatingMenuStore.position().then((pos) {
+      if (pos != null && mounted) {
+        setState(() => _menuButtonPos = pos);
+      }
+    });
     EnlargedTextStore.get().then((value) {
       if (!mounted) return;
       _enlargedText = value;
@@ -200,10 +212,14 @@ class _ReaderScreenState extends State<ReaderScreen> {
   }
 
   Future<void> _loadBookmarks() async {
+    final mark1 = await BookmarkStore.get(BookmarkKind.mark1);
+    final mark2 = await BookmarkStore.get(BookmarkKind.mark2);
     final wird = await BookmarkStore.wird();
     final ijazah = await BookmarkStore.ijazah();
     if (mounted) {
       setState(() {
+        _mark1 = mark1;
+        _mark2 = mark2;
         _wird = wird;
         _ijazah = ijazah;
       });
@@ -357,7 +373,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
     }
   }
 
-  /// حوار "الانتقال إلى صفحة" من القائمة الجانبية (⋮): حقل رقم
+  /// حوار "الانتقال إلى صفحة" من الدايرة العائمة: حقل رقم
   /// + زرار "اذهب"، مع التحقق داخل نطاق الكتاب ورسالة خطأ
   /// واضحة داخل الحوار نفسه إن كان الرقم خارج النطاق.
   void _showGoToPageDialog() {
@@ -373,24 +389,32 @@ class _ReaderScreenState extends State<ReaderScreen> {
     });
   }
 
-  Future<void> _setBookmark({required bool isWird}) async {
-    if (isWird) {
-      await BookmarkStore.setWird(_primary.book.id, _currentPage);
-    } else {
-      await BookmarkStore.setIjazah(_primary.book.id, _currentPage);
-    }
+  Future<void> _setBookmark(BookmarkKind kind) async {
+    await BookmarkStore.set(kind, _primary.book.id, _currentPage);
     await _loadBookmarks();
     WidgetSync.sync();
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            isWird
-                ? 'تم حفظ الورد: ${_primary.book.title} — صفحة $_currentPage'
-                : 'تم حفظ الإجازة: ${_primary.book.title} — صفحة $_currentPage',
+            'تم حفظ ${kind.label}: ${_primary.book.title} — صفحة $_currentPage',
           ),
         ),
       );
+    }
+  }
+
+  /// الإشارة المحفوظة من نوع [kind] (أو null).
+  Bookmark? _bookmarkOf(BookmarkKind kind) {
+    switch (kind) {
+      case BookmarkKind.mark1:
+        return _mark1;
+      case BookmarkKind.mark2:
+        return _mark2;
+      case BookmarkKind.wird:
+        return _wird;
+      case BookmarkKind.ijazah:
+        return _ijazah;
     }
   }
 
@@ -412,6 +436,24 @@ class _ReaderScreenState extends State<ReaderScreen> {
     final book = findBook(bookmark.bookId);
     final name = book?.title ?? '';
     return '$name — صفحة ${bookmark.page}';
+  }
+
+  /// عنصر في قائمة العلامات: أيقونة إشارة بلون نوعها المميّز + نص.
+  PopupMenuItem<String> _bookmarkMenuItem({
+    required String value,
+    required BookmarkKind kind,
+    required String text,
+  }) {
+    return PopupMenuItem<String>(
+      value: value,
+      child: Row(
+        children: [
+          Icon(Icons.bookmark, color: Color(kind.colorValue), size: 20),
+          const SizedBox(width: 8),
+          Expanded(child: Text(text)),
+        ],
+      ),
+    );
   }
 
   // ---------- وضع ملء الشاشة ----------
@@ -530,7 +572,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
     _openSession(session);
   }
 
-  /// قائمة التنقّل السريع من داخل القارئ (من الزرار الجانبي الصغير):
+  /// قائمة التنقّل السريع من داخل القارئ (من الدايرة العائمة):
   /// أربعة عناصر بالضبط، حسب نوع الكتاب:
   /// - المصحف: القائمة الرئيسية / رواية أخرى / سورة أخرى /
   ///   الانتقال إلى صفحة.
@@ -539,13 +581,25 @@ class _ReaderScreenState extends State<ReaderScreen> {
   void _showQuickNavMenu() {
     final size = MediaQuery.of(context).size;
     final isMushaf = _primary.book.isMushaf;
+    // القائمة تفتح قرب الدايرة العائمة (لا في مكان ثابت):
+    // على يمين الدايرة إن كانت على النصف الأيسر، وعلى شمالها
+    // إن كانت على النصف الأيمن، ورأسيًا قربها مع التقصيص
+    // داخل الشاشة.
+    const menuWidth = 240.0;
+    const menuHeight = 220.0;
+    final bx = _menuButtonPos.dx * size.width;
+    final by = _menuButtonPos.dy * size.height;
+    final top =
+        (by - 40).clamp(60.0, size.height - menuHeight - 60.0);
+    final left = (bx < size.width / 2 ? bx + 64 : bx - menuWidth - 8)
+        .clamp(8.0, size.width - menuWidth - 8.0);
     showMenu<String>(
       context: context,
       position: RelativeRect.fromLTRB(
-        size.width - 240,
-        size.height * 0.40,
-        8,
-        size.height * 0.40 + 220,
+        left,
+        top,
+        size.width - left - menuWidth,
+        top + menuHeight,
       ),
       items: [
         const PopupMenuItem<String>(
@@ -876,42 +930,42 @@ class _ReaderScreenState extends State<ReaderScreen> {
                   ),
                 PopupMenuButton<String>(
                   icon: const Icon(Icons.bookmark),
-                  tooltip: 'الورد والإجازة',
+                  tooltip: 'العلامات',
                   onSelected: (value) async {
                     switch (value) {
-                      case 'wird_set':
-                        await _setBookmark(isWird: true);
-                      case 'ijazah_set':
-                        await _setBookmark(isWird: false);
-                      case 'wird_go':
+                      case 'set_mark1':
+                        await _setBookmark(BookmarkKind.mark1);
+                      case 'set_mark2':
+                        await _setBookmark(BookmarkKind.mark2);
+                      case 'set_wird':
+                        await _setBookmark(BookmarkKind.wird);
+                      case 'set_ijazah':
+                        await _setBookmark(BookmarkKind.ijazah);
+                      case 'go_mark1':
+                        if (_mark1 != null) _jumpToBookmark(_mark1!);
+                      case 'go_mark2':
+                        if (_mark2 != null) _jumpToBookmark(_mark2!);
+                      case 'go_wird':
                         if (_wird != null) _jumpToBookmark(_wird!);
-                      case 'ijazah_go':
+                      case 'go_ijazah':
                         if (_ijazah != null) _jumpToBookmark(_ijazah!);
                     }
                   },
                   itemBuilder: (context) => <PopupMenuEntry<String>>[
-                    PopupMenuItem<String>(
-                      value: 'wird_set',
-                      child: Text('حفظ الورد هنا — صفحة $_currentPage'),
-                    ),
-                    PopupMenuItem<String>(
-                      value: 'ijazah_set',
-                      child: Text('حفظ الإجازة هنا — صفحة $_currentPage'),
-                    ),
-                    if (_wird != null)
-                      PopupMenuItem<String>(
-                        value: 'wird_go',
-                        child: Text(
-                          'الذهاب إلى الورد: ${_bookmarkLabel(_wird!)}',
-                        ),
+                    for (final kind in BookmarkKind.values)
+                      _bookmarkMenuItem(
+                        value: 'set_${kind.name}',
+                        kind: kind,
+                        text: 'حفظ ${kind.label} هنا — صفحة $_currentPage',
                       ),
-                    if (_ijazah != null)
-                      PopupMenuItem<String>(
-                        value: 'ijazah_go',
-                        child: Text(
-                          'الذهاب إلى الإجازة: ${_bookmarkLabel(_ijazah!)}',
+                    for (final kind in BookmarkKind.values)
+                      if (_bookmarkOf(kind) != null)
+                        _bookmarkMenuItem(
+                          value: 'go_${kind.name}',
+                          kind: kind,
+                          text:
+                              'متابعة ${kind.label}: ${_bookmarkLabel(_bookmarkOf(kind)!)}',
                         ),
-                      ),
                   ],
                 ),
               ],
@@ -989,13 +1043,9 @@ class _ReaderScreenState extends State<ReaderScreen> {
                 ),
               ),
             ),
-          // زرار التنقّل السريع الجانبي (صغير، على الجانب فقط).
-          if (!hideChrome)
-            Positioned(
-              right: 0,
-              top: MediaQuery.of(context).size.height * 0.42,
-              child: _buildSideNavPill(),
-            ),
+          // دايرة التنقّل السريع العائمة: يوسف يسحبها لأي مكان
+          // يعوزه؛ الضغطة تفتح نفس القائمة الجانبية.
+          if (!hideChrome) _buildFloatingMenuButton(),
           // قائمة اختيار الرواية في المقارنة الأفقية (منسدلة عائمة).
           if (_pickerOpen &&
               secondary != null &&
@@ -1013,10 +1063,12 @@ class _ReaderScreenState extends State<ReaderScreen> {
   }
 
   /// شريط الزوم السفلي فقط، ملاصق لأسفل الشاشة حيث كان الشريط
-  /// الأخضر: زرار ملء الشاشة يمينًا، ثم التكبير/التصغير والشريط.
+  /// الأخضر: تلت تربع المسافة للزوم (ملء الشاشة + التكبير +
+  /// الشريط + التصغير)، وربع المسافة لزراري التقليب (سهم يمين
+  /// وسهم شمال جنب بعض، بلا رقم صفحة) في ركن لوحدهما.
   /// الشريط الأخضر (التنقّل بين الصفحات وحقل رقم الصفحة وزرار
-  /// "اذهب") أُزيل نهائيًا؛ الانتقال لصفحة صار من القائمة
-  /// الجانبية (⋮)، والمساحة المحرَّرة تكبّر الصفحة المعروضة
+  /// "اذهب") أُزيل نهائيًا؛ الانتقال لصفحة صار من الدايرة
+  /// العائمة، والمساحة المحرَّرة تكبّر الصفحة المعروضة
   /// (الجسم Expanded فيمتد تلقائيًا).
   ///
   /// سلاسة الشريط: الشريط مستمر بلا تقسيمات (divisions)؛
@@ -1026,6 +1078,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
   /// الآن السحب مستمر، وتغيير التكبير يُكبّر حول مركز الشاشة
   /// مع الحفاظ على موضع التحريك (انظر _onExternalZoom).
   Widget _buildBottomControls() {
+    const green = Color(0xFF0B6B4F);
     return Container(
       color: const Color(0xFFF5F5F0),
       padding: const EdgeInsets.symmetric(horizontal: 4),
@@ -1033,43 +1086,81 @@ class _ReaderScreenState extends State<ReaderScreen> {
         top: false,
         child: Row(
           children: [
-            IconButton(
-              icon: const Icon(Icons.fullscreen),
-              tooltip: 'ملء الشاشة',
-              color: const Color(0xFF0B6B4F),
-              onPressed: _enterFullScreen,
-            ),
-            IconButton(
-              icon: const Icon(Icons.zoom_in),
-              tooltip: 'تكبير',
-              color: const Color(0xFF0B6B4F),
-              onPressed: () {
-                final next = (_zoomScale.value + 0.5).clamp(1.0, 4.0);
-                _zoomScale.value = next;
-              },
-            ),
             Expanded(
-              child: ValueListenableBuilder<double>(
-                valueListenable: _zoomScale,
-                builder: (context, scale, _) {
-                  return Slider(
-                    value: scale,
-                    min: 1.0,
-                    max: 4.0,
-                    activeColor: const Color(0xFF0B6B4F),
-                    label: scale == 1.0
-                        ? 'بدون تكبير'
-                        : 'تكبير ${scale.toStringAsFixed(1)}×',
-                    onChanged: (v) => _zoomScale.value = v,
-                  );
-                },
+              flex: 3,
+              child: Row(
+                children: [
+                  IconButton(
+                    icon: const Icon(Icons.fullscreen),
+                    tooltip: 'ملء الشاشة',
+                    color: green,
+                    onPressed: _enterFullScreen,
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.zoom_in),
+                    tooltip: 'تكبير',
+                    color: green,
+                    onPressed: () {
+                      final next =
+                          (_zoomScale.value + 0.5).clamp(1.0, 4.0);
+                      _zoomScale.value = next;
+                    },
+                  ),
+                  Expanded(
+                    child: ValueListenableBuilder<double>(
+                      valueListenable: _zoomScale,
+                      builder: (context, scale, _) {
+                        return Slider(
+                          value: scale,
+                          min: 1.0,
+                          max: 4.0,
+                          activeColor: green,
+                          label: scale == 1.0
+                              ? 'بدون تكبير'
+                              : 'تكبير ${scale.toStringAsFixed(1)}×',
+                          onChanged: (v) => _zoomScale.value = v,
+                        );
+                      },
+                    ),
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.zoom_out),
+                    tooltip: 'تصغير',
+                    color: green,
+                    onPressed: () => _zoomScale.value = 1.0,
+                  ),
+                ],
               ),
             ),
-            IconButton(
-              icon: const Icon(Icons.zoom_out),
-              tooltip: 'تصغير',
-              color: const Color(0xFF0B6B4F),
-              onPressed: () => _zoomScale.value = 1.0,
+            Expanded(
+              flex: 1,
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  IconButton(
+                    icon: const Icon(Icons.chevron_right),
+                    tooltip: 'الصفحة السابقة',
+                    color: green,
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints(
+                      minWidth: 40,
+                      minHeight: 40,
+                    ),
+                    onPressed: () => _goToPage(_currentPage - 1),
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.chevron_left),
+                    tooltip: 'الصفحة التالية',
+                    color: green,
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints(
+                      minWidth: 40,
+                      minHeight: 40,
+                    ),
+                    onPressed: () => _goToPage(_currentPage + 1),
+                  ),
+                ],
+              ),
             ),
           ],
         ),
@@ -1077,25 +1168,47 @@ class _ReaderScreenState extends State<ReaderScreen> {
     );
   }
 
-  /// زرار التنقّل السريع: شريط صغير على جانب الشاشة (لا يأخذ
-  /// مكانًا كبيرًا)، يفتح قائمة مضغوطة للتبديل أو العودة للقائمة.
-  Widget _buildSideNavPill() {
-    return Material(
-      color: const Color(0xFF0B6B4F).withValues(alpha: 0.85),
-      borderRadius: const BorderRadius.only(
-        topLeft: Radius.circular(16),
-        bottomLeft: Radius.circular(16),
-      ),
-      child: InkWell(
+  /// دايرة التنقّل السريع العائمة: يوسف يسحبها لأي مكان في
+  /// الشاشة (يمين/شمال/فوق/تحت) بحركة سلسة، ويُحفظ موضعها
+  /// عند انتهاء السحب؛ الضغطة عليها تفتح قائمة التنقّل السريع
+  /// نفسها (القائمة الرئيسية / رواية أخرى / سورة أخرى /
+  /// الانتقال إلى صفحة).
+  Widget _buildFloatingMenuButton() {
+    const buttonSize = 56.0;
+    final size = MediaQuery.of(context).size;
+    final x = (_menuButtonPos.dx * size.width)
+        .clamp(0.0, size.width - buttonSize);
+    final y = (_menuButtonPos.dy * size.height)
+        .clamp(0.0, size.height - buttonSize);
+    return Positioned(
+      left: x,
+      top: y,
+      child: GestureDetector(
         onTap: _showQuickNavMenu,
-        borderRadius: const BorderRadius.only(
-          topLeft: Radius.circular(16),
-          bottomLeft: Radius.circular(16),
-        ),
-        child: const SizedBox(
-          width: 30,
-          height: 64,
-          child: Icon(Icons.more_vert, color: Colors.white, size: 20),
+        onPanUpdate: (details) {
+          setState(() {
+            final nx =
+                (_menuButtonPos.dx * size.width + details.delta.dx) /
+                    size.width;
+            final ny =
+                (_menuButtonPos.dy * size.height + details.delta.dy) /
+                    size.height;
+            _menuButtonPos = Offset(
+              nx.clamp(0.0, 1.0),
+              ny.clamp(0.0, 1.0),
+            );
+          });
+        },
+        onPanEnd: (_) => FloatingMenuStore.savePosition(_menuButtonPos),
+        child: Material(
+          color: const Color(0xFF0B6B4F).withValues(alpha: 0.9),
+          shape: const CircleBorder(),
+          elevation: 4,
+          child: const SizedBox(
+            width: buttonSize,
+            height: buttonSize,
+            child: Icon(Icons.more_vert, color: Colors.white, size: 26),
+          ),
         ),
       ),
     );
@@ -1435,6 +1548,11 @@ class _ReaderScreenState extends State<ReaderScreen> {
               },
               // في ملء الشاشة: ضغطة واحدة على الصفحة تعيد الأشرطة.
               onSingleTap: _fullScreen ? _exitFullScreen : null,
+              // السحب حتى الحافة أثناء الزوم يقلّب الصفحة؛
+              // الصفحة الجديدة تفتح بنفس مستوى الزوم
+              // (انظر _BookPageState.initState).
+              onFlipNext: () => _goToPage(_currentPage + 1),
+              onFlipPrevious: () => _goToPage(_currentPage - 1),
             );
           },
         );
@@ -1545,6 +1663,8 @@ class _BookPage extends StatefulWidget {
     required this.onZoomChanged,
     required this.onZoomScaleChanged,
     this.onSingleTap,
+    this.onFlipNext,
+    this.onFlipPrevious,
   });
 
   final int pageNumber;
@@ -1562,6 +1682,11 @@ class _BookPage extends StatefulWidget {
   /// يُستدعى عند ضغطة واحدة (يُستخدم للخروج من ملء الشاشة).
   final VoidCallback? onSingleTap;
 
+  /// يُستدعى عند السحب الأفقي أثناء الزوم حتى حافة الصفحة
+  /// ثم مواصلة السحب للخارج: التالي/السابق.
+  final VoidCallback? onFlipNext;
+  final VoidCallback? onFlipPrevious;
+
   @override
   State<_BookPage> createState() => _BookPageState();
 }
@@ -1572,6 +1697,15 @@ class _BookPageState extends State<_BookPage> {
   // والسحب يقلّب الصفحات فقط، أما بعد التكبير فيُسمح بالتحريك
   // للتنقل داخل الصفحة المكبَّرة.
   bool _zoomed = false;
+
+  /// آخر إزاحة أفقية لمصفوفة التكبير (لاكتشاف الوصول لحافة
+  /// الصفحة أثناء السحب).
+  double _lastTranslationX = 0.0;
+
+  /// مقدار السحب الأفقي "الزائد" بعد الوصول لحافة الصفحة
+  /// المكبَّرة (سالب = سحب للشمال/التالي، موجب = سحب لليمين/
+  /// السابق)؛ عند انتهاء اللمسة تُقلَّب الصفحة إن تجاوز حدًا.
+  double _edgeExcess = 0.0;
 
   @override
   void initState() {
@@ -1633,6 +1767,53 @@ class _BookPageState extends State<_BookPage> {
     }
   }
 
+  /// بداية لمسة جديدة: تصفير السحب الزائد وتثبيت الإزاحة
+  /// الحالية مرجعًا لاكتشاف الحافة.
+  void _onInteractionStart(ScaleStartDetails details) {
+    _edgeExcess = 0.0;
+    _lastTranslationX = _zoomController.value.getTranslation().x;
+  }
+
+  /// تحديثات التفاعل أثناء السحب/القرص: نجمع السحب الأفقي
+  /// "الزائد" بعد وصول الصورة المكبَّرة لحافتها (ترجمتها
+  /// ثابتة رغم تحرّك الإصبع)، حتى تُقلَّب الصفحة عند انتهاء
+  /// اللمسة. القرص (تغيّر المقياس) وعدم الزوم يصفّران الزيادة.
+  void _onInteractionUpdate(ScaleUpdateDetails details) {
+    if (details.scale != 1.0) {
+      _edgeExcess = 0.0;
+      return;
+    }
+    final scale = _zoomController.value.getMaxScaleOnAxis();
+    if (scale <= 1.01) {
+      _edgeExcess = 0.0;
+      return;
+    }
+    final dx = details.focalPointDelta.dx;
+    if (dx == 0.0) return;
+    final tx = _zoomController.value.getTranslation().x;
+    final clamped = (tx - _lastTranslationX).abs() < 0.5;
+    _lastTranslationX = tx;
+    if (!clamped || dx.abs() < 0.5) {
+      _edgeExcess = 0.0;
+      return;
+    }
+    if ((_edgeExcess < 0 && dx > 0) || (_edgeExcess > 0 && dx < 0)) {
+      _edgeExcess = 0.0;
+    }
+    _edgeExcess += dx;
+  }
+
+  /// عند انتهاء اللمسة: إن تجاوز السحب الزائد الحدّ، تُقلَّب
+  /// الصفحة (سحب للشمال = التالية، سحب لليمين = السابقة).
+  void _onInteractionEnd(ScaleEndDetails details) {
+    if (_edgeExcess <= -60) {
+      widget.onFlipNext?.call();
+    } else if (_edgeExcess >= 60) {
+      widget.onFlipPrevious?.call();
+    }
+    _edgeExcess = 0.0;
+  }
+
   void _toggleZoom() {
     final scale = _zoomController.value.getMaxScaleOnAxis();
     if (scale > 1.01) {
@@ -1658,10 +1839,14 @@ class _BookPageState extends State<_BookPage> {
           minScale: 1.0,
           maxScale: 4.0,
           // بدون زوم: لا تحريك حر للصفحة إطلاقًا (السحب يقلّب الصفحات).
-          // بعد التكبير: التحريك مسموح للتنقل داخل الصفحة المكبَّرة.
+          // بعد التكبير: التحريك مسموح للتنقل داخل الصفحة المكبَّرة،
+          // والسحب حتى الحافة ثم مواصلته يقلّب الصفحة.
           panEnabled: _zoomed,
           scaleEnabled: true,
           boundaryMargin: const EdgeInsets.all(40),
+          onInteractionStart: _onInteractionStart,
+          onInteractionUpdate: _onInteractionUpdate,
+          onInteractionEnd: _onInteractionEnd,
           child: GestureDetector(
             onTap: widget.onSingleTap,
             onDoubleTap: _toggleZoom,

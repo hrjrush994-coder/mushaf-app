@@ -115,9 +115,9 @@ class _MushafAppState extends State<MushafApp> {
         colorScheme: ColorScheme.fromSeed(
           seedColor: const Color(0xFF0B6B4F),
           primary: const Color(0xFF0B6B4F),
-          secondary: const Color(0xFFC9A227),
+          secondary: const Color(0xFF00897B),
         ),
-        scaffoldBackgroundColor: const Color(0xFFF7F3E8),
+        scaffoldBackgroundColor: const Color(0xFFF2F3F5),
         appBarTheme: const AppBarTheme(
           backgroundColor: Color(0xFF0B6B4F),
           foregroundColor: Colors.white,
