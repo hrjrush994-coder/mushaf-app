@@ -36,6 +36,14 @@ jobs:
         run: |
           mkdir -p Payload
           cp -r build/ios/iphoneos/Runner.app Payload/
+          # v2.6.0: ship WITHOUT the widget app extension
+          # (MushafWidget.appex), per Yousef's order 2026-12-10
+          # ("بلاش ويدجيت"). The extension target, its source
+          # (ios/MushafWidget/) and its App Group registration stay
+          # in the repo — delete these lines to ship it again.
+          rm -rf Payload/Runner.app/PlugIns/MushafWidget.appex
+          rmdir Payload/Runner.app/PlugIns 2>/dev/null || true
+          ls Payload/Runner.app/PlugIns/ 2>/dev/null || echo "no PlugIns left (extension removed)"
           zip -r Mushaf.ipa Payload
           ls -lh Mushaf.ipa
 
