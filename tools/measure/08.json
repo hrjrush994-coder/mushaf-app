@@ -1,0 +1,188 @@
+{
+  "bookId": "08",
+  "asset": "assets/mushaf-08-thakwaan.pdf",
+  "totalPages": 604,
+  "pageSizePt": "595.22 x 842 pts (A4)",
+  "pages": {
+    "2": {
+      "frameOuter": null,
+      "frameHole": null,
+      "frameBand": null,
+      "frameGreenMedianRGB": null,
+      "header": null,
+      "headerColor": null,
+      "verseText": [
+        0.1926,
+        0.3043,
+        0.8034,
+        0.5994
+      ],
+      "legendBox": null,
+      "legendMethod": null,
+      "creditBottom": null,
+      "nonwhiteBBox": [
+        0.1926,
+        0.3037,
+        0.8034,
+        0.6
+      ],
+      "imageSizePx": [
+        1241,
+        1755
+      ],
+      "vector": true,
+      "embeddedImages": {},
+      "textFirstLines": [
+        " °Q]m[ \\\u0019Ù",
+        "\u0007\u0006 ÅQ]qSÀy "
+      ],
+      "pageSizePt": "595.22 x 842 pts (A4)"
+    },
+    "100": {
+      "frameOuter": null,
+      "frameHole": null,
+      "frameBand": null,
+      "frameGreenMedianRGB": null,
+      "header": null,
+      "headerColor": null,
+      "verseText": [
+        0.1499,
+        0.1926,
+        0.8477,
+        0.6439
+      ],
+      "legendBox": null,
+      "legendMethod": null,
+      "creditBottom": null,
+      "nonwhiteBBox": [
+        0.1499,
+        0.192,
+        0.8485,
+        0.6444
+      ],
+      "imageSizePx": [
+        1241,
+        1755
+      ],
+      "vector": true,
+      "embeddedImages": {},
+      "textFirstLines": [
+        "©ÛÙÏai°",
+        "]SÙ"
+      ],
+      "pageSizePt": "595.22 x 842 pts (A4)"
+    },
+    "342": {
+      "frameOuter": null,
+      "frameHole": null,
+      "frameBand": null,
+      "frameGreenMedianRGB": null,
+      "header": null,
+      "headerColor": null,
+      "verseText": [
+        0.1491,
+        0.1949,
+        0.8469,
+        0.7396
+      ],
+      "legendBox": null,
+      "legendMethod": null,
+      "creditBottom": null,
+      "nonwhiteBBox": [
+        0.1483,
+        0.1943,
+        0.8477,
+        0.7402
+      ],
+      "imageSizePx": [
+        1241,
+        1755
+      ],
+      "vector": true,
+      "embeddedImages": {},
+      "textFirstLines": [
+        " DSÄ=°%ØUÀ-Ù",
+        "\u0007\u0006 ÅQ]qSÀy "
+      ],
+      "pageSizePt": "595.22 x 842 pts (A4)"
+    },
+    "500": {
+      "frameOuter": null,
+      "frameHole": null,
+      "frameBand": null,
+      "frameGreenMedianRGB": null,
+      "header": null,
+      "headerColor": null,
+      "verseText": [
+        0.1475,
+        0.1926,
+        0.8477,
+        0.6467
+      ],
+      "legendBox": null,
+      "legendMethod": null,
+      "creditBottom": null,
+      "nonwhiteBBox": [
+        0.1467,
+        0.192,
+        0.8485,
+        0.6473
+      ],
+      "imageSizePx": [
+        1241,
+        1755
+      ],
+      "vector": true,
+      "embeddedImages": {},
+      "textFirstLines": [
+        "\u0006SÈ5\b`\u0011 \u0007a-¯\u0012 \u0007,%×S[\b as­sÕH[<°",
+        "\u0004\u0007\u0006 \\3\u0007cZ \\DSÄB×m\\c Y ÚÏ°\b\u0006°"
+      ],
+      "pageSizePt": "595.22 x 842 pts (A4)"
+    },
+    "604": {
+      "frameOuter": null,
+      "frameHole": null,
+      "frameBand": null,
+      "frameGreenMedianRGB": null,
+      "header": null,
+      "headerColor": null,
+      "verseText": [
+        0.1507,
+        0.1932,
+        0.8477,
+        0.7197
+      ],
+      "legendBox": null,
+      "legendMethod": null,
+      "creditBottom": null,
+      "nonwhiteBBox": [
+        0.1507,
+        0.1926,
+        0.8485,
+        0.7197
+      ],
+      "imageSizePx": [
+        1241,
+        1755
+      ],
+      "vector": true,
+      "embeddedImages": {},
+      "textFirstLines": [
+        ")(5) \u0007\\IÉ\"\u0007\\c\u0006]Ä]T ÏRjG¦\u0016¤]]%)  ­©dZÙc ¨Ó_\u0007\u0006 ÅQ]qSÀy ",
+        "HIJ"
+      ],
+      "pageSizePt": "595.22 x 842 pts (A4)"
+    }
+  },
+  "notes": [
+    "no legend box detected on any sampled page (gray-row + dark-run methods)",
+    "NO green frame on any sampled page (bare verse-text pages)",
+    "no header text detected on any sampled page",
+    "pure vector (pdfimages finds no embedded images)",
+    "NO Warsh geometry applies: bare vector verse-text pages — no green frame, no header, no legend box, no credit line on any sampled page (pp. 2/100/342/500/604; spot-checked pp. 1/50/200/400/603 also bare except p.1 title page). Verse text x 0.148-0.849 (like Warsh) but verse y0 varies per page (0.193-0.194, p.2 0.304) and y1 0.58-0.74: a fixed verses strip would include large white gaps, so per-page verse-bbox detection is REQUIRED. The Warsh ring cannot be reused as the page frame (there is none to replace); adding it as a NEW decorative frame would be a design decision. Tajwid marks are pink/magenta in the text.",
+    "Warsh ref: frame outer [0.0419,0.0296,0.9573,0.9698], hole [0.066,0.047,0.932,0.952], header x 0.632-0.919 y 0.088-0.111 (black), verse text x 0.149-0.849, legend box x 0.064-0.923 y 0.833-0.919, credit bottom 0.949 (fallback) / 0.940 measured, green (48,152,48) antialiased / (0,128,0) core, pure vector."
+  ],
+  "headerText": null,
+  "rasterScan": false
+}

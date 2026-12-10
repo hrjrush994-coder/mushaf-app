@@ -1,0 +1,197 @@
+{
+  "bookId": "06",
+  "asset": "assets/mushaf-06-alsosi.pdf",
+  "title": "المصحف الشريف برواية السوسي عن أبي عمرو",
+  "pageSizePt": "595.22 x 842 pts (A4)",
+  "totalPages": 604,
+  "pages": {
+    "2": {
+      "imageSize": [
+        1241,
+        1755
+      ],
+      "frameOuter": null,
+      "frameHole": null,
+      "frameBandPx": null,
+      "frameGreenRGB": null,
+      "header": null,
+      "verseText": [
+        0.1926,
+        0.3362,
+        0.8042,
+        0.6262
+      ],
+      "legendBox": null,
+      "legendRows": 0,
+      "legendBorderRGB": null,
+      "lowerThirdInkPx": 0,
+      "creditBottom": null,
+      "pageSizePt": "595.22 x 842 pts (A4)",
+      "vector": true,
+      "rasterImagesOnPage": 0,
+      "headerText": [
+        " °Q]m[ \\\u0019Ù",
+        "\u0007\u0006 ÅQ]qSÀy "
+      ],
+      "legendReason": "no dense gray/dark horizontal rows in y 0.80-0.96; lower-third ink px = 0 (0 = truly empty)"
+    },
+    "100": {
+      "imageSize": [
+        1241,
+        1755
+      ],
+      "frameOuter": null,
+      "frameHole": null,
+      "frameBandPx": null,
+      "frameGreenRGB": null,
+      "header": null,
+      "verseText": [
+        0.1499,
+        0.159,
+        0.8477,
+        0.6108
+      ],
+      "legendBox": null,
+      "legendRows": 0,
+      "legendBorderRGB": null,
+      "lowerThirdInkPx": 0,
+      "creditBottom": null,
+      "pageSizePt": "595.22 x 842 pts (A4)",
+      "vector": true,
+      "rasterImagesOnPage": 0,
+      "headerText": [
+        "©ÛÙÏai°",
+        "]SÙ"
+      ],
+      "legendReason": "no dense gray/dark horizontal rows in y 0.80-0.96; lower-third ink px = 0 (0 = truly empty)"
+    },
+    "342": {
+      "imageSize": [
+        1241,
+        1755
+      ],
+      "frameOuter": null,
+      "frameHole": null,
+      "frameBandPx": null,
+      "frameGreenRGB": null,
+      "header": null,
+      "verseText": [
+        0.1491,
+        0.1613,
+        0.8469,
+        0.7066
+      ],
+      "legendBox": null,
+      "legendRows": 0,
+      "legendBorderRGB": null,
+      "lowerThirdInkPx": 0,
+      "creditBottom": null,
+      "pageSizePt": "595.22 x 842 pts (A4)",
+      "vector": true,
+      "rasterImagesOnPage": 0,
+      "headerText": [
+        " DSÄ=°%ØUÀ-Ù",
+        "\u0007\u0006 ÅQ]qSÀy "
+      ],
+      "legendReason": "no dense gray/dark horizontal rows in y 0.80-0.96; lower-third ink px = 0 (0 = truly empty)"
+    },
+    "500": {
+      "imageSize": [
+        1241,
+        1755
+      ],
+      "frameOuter": null,
+      "frameHole": null,
+      "frameBandPx": null,
+      "frameGreenRGB": null,
+      "header": null,
+      "verseText": [
+        0.1475,
+        0.159,
+        0.8477,
+        0.6125
+      ],
+      "legendBox": null,
+      "legendRows": 0,
+      "legendBorderRGB": null,
+      "lowerThirdInkPx": 0,
+      "creditBottom": null,
+      "pageSizePt": "595.22 x 842 pts (A4)",
+      "vector": true,
+      "rasterImagesOnPage": 0,
+      "headerText": [
+        "\u0006SÈ5\b`\u0011 \u0007a-¯\u0012 \u0007,%×S[\b as­sÕH]k°",
+        "\u0004\u0007\u0006 \\3\u0007cZ \\DSÄB×m\\c Y ÚÏ°\b\u0006°"
+      ],
+      "legendReason": "no dense gray/dark horizontal rows in y 0.80-0.96; lower-third ink px = 0 (0 = truly empty)"
+    },
+    "604": {
+      "imageSize": [
+        1241,
+        1755
+      ],
+      "frameOuter": null,
+      "frameHole": null,
+      "frameBandPx": null,
+      "frameGreenRGB": null,
+      "header": null,
+      "verseText": [
+        0.1515,
+        0.1613,
+        0.8461,
+        0.7197
+      ],
+      "legendBox": null,
+      "legendRows": 0,
+      "legendBorderRGB": null,
+      "lowerThirdInkPx": 0,
+      "creditBottom": null,
+      "pageSizePt": "595.22 x 842 pts (A4)",
+      "vector": true,
+      "rasterImagesOnPage": 0,
+      "headerText": [
+        " ­©dZÙc ¨Ó_\u0007\u0006 ÅQ]qSÀy ",
+        "HIJ )(\b) \u0007\\IÉ\"\u0007\\c\u0006]Ä]T ÏRjG¦\u0016¤]]%)"
+      ],
+      "legendReason": "no dense gray/dark horizontal rows in y 0.80-0.96; lower-third ink px = 0 (0 = truly empty)"
+    }
+  },
+  "notes": [
+    "Presence on extra pages [50, 200, 300, 400, 550]: {'frame': [False], 'header': [False], 'legend': [False], 'credit': [False]}.",
+    "No legend box on any sampled page (checked 5 pages + 5 extra pages).",
+    "No green frame on any sampled page.",
+    "No header text on any sampled page."
+  ],
+  "extraPagesPresence": {
+    "50": {
+      "frame": false,
+      "header": false,
+      "legend": false,
+      "credit": false
+    },
+    "200": {
+      "frame": false,
+      "header": false,
+      "legend": false,
+      "credit": false
+    },
+    "300": {
+      "frame": false,
+      "header": false,
+      "legend": false,
+      "credit": false
+    },
+    "400": {
+      "frame": false,
+      "header": false,
+      "legend": false,
+      "credit": false
+    },
+    "550": {
+      "frame": false,
+      "header": false,
+      "legend": false,
+      "credit": false
+    }
+  }
+}

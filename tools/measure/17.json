@@ -1,0 +1,431 @@
+{
+  "bookId": 17,
+  "asset": "assets/mushaf-17-ruwis.pdf",
+  "totalPages": 604,
+  "pageSizePt": [
+    595.22,
+    842.0
+  ],
+  "pages": {
+    "2": {
+      "frameOuter": [
+        0.0427,
+        0.0302,
+        0.9565,
+        0.9687
+      ],
+      "frameBlueMedianRGB": [
+        0,
+        0,
+        255
+      ],
+      "frameBandPx": {
+        "top": 35,
+        "bottom": 36,
+        "left": 36,
+        "right": 36
+      },
+      "frameHole": [
+        0.0637,
+        0.0462,
+        0.9347,
+        0.9561
+      ],
+      "greenPixelCount": 0,
+      "header": [
+        0.6612,
+        0.0988,
+        0.7956,
+        0.112
+      ],
+      "headerText": "ﺑﺮﻭﺍﻳﺔ ﺭﻭﻳﺲ ﻋﻦ ﻳﻌﻘﻮﺏ",
+      "headerTextLayout": "ﺑﺮﻭﺍﻳﺔ ﺭﻭﻳﺲ ﻋﻦ ﻳﻌﻘﻮﺏ",
+      "verseText": [
+        0.2925,
+        0.3276,
+        0.6978,
+        0.6724
+      ],
+      "legendBox": [
+        0.145,
+        0.8718,
+        0.8598,
+        0.9179
+      ],
+      "legendBorderMedianRGB": [
+        75,
+        172,
+        198
+      ],
+      "legendDotPx": {
+        "blue": 600,
+        "red": 601,
+        "magenta": 610,
+        "cyan": 502
+      },
+      "logoTopLeft": [
+        0.0798,
+        0.0302,
+        0.4988,
+        0.1077
+      ],
+      "pageNumberBottom": 0.9339,
+      "creditBottom": null,
+      "renderPx": [
+        1241,
+        1755
+      ],
+      "pageSizePt": [
+        595.22,
+        842.0
+      ],
+      "vector": true,
+      "embeddedImages": [
+        {
+          "type": "image",
+          "w": 255,
+          "h": 59,
+          "areaFracOfPage": 0.007
+        }
+      ]
+    },
+    "100": {
+      "frameOuter": [
+        0.0427,
+        0.0302,
+        0.9565,
+        0.9687
+      ],
+      "frameBlueMedianRGB": [
+        0,
+        0,
+        255
+      ],
+      "frameBandPx": {
+        "top": 35,
+        "bottom": 36,
+        "left": 36,
+        "right": 36
+      },
+      "frameHole": [
+        0.0637,
+        0.0462,
+        0.9347,
+        0.9561
+      ],
+      "greenPixelCount": 0,
+      "header": [
+        0.6612,
+        0.0988,
+        0.7956,
+        0.112
+      ],
+      "headerText": "ﺑﺮﻭﺍﻳﺔ ﺭﻭﻳﺲ ﻋﻦ ﻳﻌﻘﻮﺏ",
+      "headerTextLayout": "ﺑﺮﻭﺍﻳﺔ ﺭﻭﻳﺲ ﻋﻦ ﻳﻌﻘﻮﺏ",
+      "verseText": [
+        0.2023,
+        0.1499,
+        0.7945,
+        0.759
+      ],
+      "legendBox": [
+        0.145,
+        0.8718,
+        0.8598,
+        0.9179
+      ],
+      "legendBorderMedianRGB": [
+        75,
+        172,
+        198
+      ],
+      "legendDotPx": {
+        "blue": 600,
+        "red": 601,
+        "magenta": 610,
+        "cyan": 502
+      },
+      "logoTopLeft": [
+        0.0798,
+        0.0302,
+        0.4988,
+        0.1077
+      ],
+      "pageNumberBottom": 0.9339,
+      "creditBottom": null,
+      "renderPx": [
+        1241,
+        1755
+      ],
+      "pageSizePt": [
+        595.22,
+        842.0
+      ],
+      "vector": true,
+      "embeddedImages": [
+        {
+          "type": "image",
+          "w": 255,
+          "h": 59,
+          "areaFracOfPage": 0.007
+        }
+      ]
+    },
+    "342": {
+      "frameOuter": [
+        0.0427,
+        0.0302,
+        0.9565,
+        0.9687
+      ],
+      "frameBlueMedianRGB": [
+        0,
+        0,
+        255
+      ],
+      "frameBandPx": {
+        "top": 35,
+        "bottom": 36,
+        "left": 36,
+        "right": 36
+      },
+      "frameHole": [
+        0.0637,
+        0.0462,
+        0.9347,
+        0.9561
+      ],
+      "greenPixelCount": 0,
+      "header": [
+        0.6563,
+        0.1152,
+        0.7907,
+        0.1283
+      ],
+      "headerText": "ﺑﺮﻭﺍﻳﺔ ﺭﻭﻳﺲ ﻋﻦ ﻳﻌﻘﻮﺏ",
+      "headerTextLayout": "ﺑﺮﻭﺍﻳﺔ ﺭﻭﻳﺲ ﻋﻦ ﻳﻌﻘﻮﺏ",
+      "verseText": [
+        0.2071,
+        0.1544,
+        0.7913,
+        0.7823
+      ],
+      "legendBox": [
+        0.145,
+        0.8644,
+        0.8582,
+        0.9111
+      ],
+      "legendBorderMedianRGB": [
+        138,
+        201,
+        218
+      ],
+      "legendDotPx": {
+        "blue": 600,
+        "red": 604,
+        "magenta": 614,
+        "cyan": 497
+      },
+      "logoTopLeft": [
+        0.0798,
+        0.0302,
+        0.4988,
+        0.1191
+      ],
+      "pageNumberBottom": 0.9345,
+      "creditBottom": null,
+      "renderPx": [
+        1241,
+        1755
+      ],
+      "pageSizePt": [
+        595.22,
+        842.0
+      ],
+      "vector": true,
+      "embeddedImages": [
+        {
+          "type": "image",
+          "w": 255,
+          "h": 59,
+          "areaFracOfPage": 0.007
+        }
+      ]
+    },
+    "500": {
+      "frameOuter": [
+        0.0427,
+        0.0302,
+        0.9565,
+        0.9687
+      ],
+      "frameBlueMedianRGB": [
+        0,
+        0,
+        255
+      ],
+      "frameBandPx": {
+        "top": 35,
+        "bottom": 36,
+        "left": 36,
+        "right": 36
+      },
+      "frameHole": [
+        0.0637,
+        0.0462,
+        0.9347,
+        0.9561
+      ],
+      "greenPixelCount": 0,
+      "header": [
+        0.6612,
+        0.1152,
+        0.7955,
+        0.1283
+      ],
+      "headerText": "ﺑﺮﻭﺍﻳﺔ ﺭﻭﻳﺲ ﻋﻦ ﻳﻌﻘﻮﺏ",
+      "headerTextLayout": "ﺑﺮﻭﺍﻳﺔ ﺭﻭﻳﺲ ﻋﻦ ﻳﻌﻘﻮﺏ",
+      "verseText": [
+        0.2023,
+        0.1499,
+        0.7961,
+        0.7783
+      ],
+      "legendBox": [
+        0.145,
+        0.8644,
+        0.8582,
+        0.9111
+      ],
+      "legendBorderMedianRGB": [
+        138,
+        201,
+        218
+      ],
+      "legendDotPx": {
+        "blue": 600,
+        "red": 604,
+        "magenta": 614,
+        "cyan": 497
+      },
+      "logoTopLeft": [
+        0.0798,
+        0.0302,
+        0.4988,
+        0.1191
+      ],
+      "pageNumberBottom": 0.9333,
+      "creditBottom": null,
+      "renderPx": [
+        1241,
+        1755
+      ],
+      "pageSizePt": [
+        595.22,
+        842.0
+      ],
+      "vector": true,
+      "embeddedImages": [
+        {
+          "type": "image",
+          "w": 255,
+          "h": 59,
+          "areaFracOfPage": 0.007
+        }
+      ]
+    },
+    "604": {
+      "frameOuter": [
+        0.0427,
+        0.0302,
+        0.9565,
+        0.9687
+      ],
+      "frameBlueMedianRGB": [
+        0,
+        0,
+        255
+      ],
+      "frameBandPx": {
+        "top": 35,
+        "bottom": 36,
+        "left": 36,
+        "right": 36
+      },
+      "frameHole": [
+        0.0637,
+        0.0462,
+        0.9347,
+        0.9561
+      ],
+      "greenPixelCount": 0,
+      "header": [
+        0.6754,
+        0.1152,
+        0.8097,
+        0.1283
+      ],
+      "headerText": "ﺑﺮﻭﺍﻳﺔ ﺭﻭﻳﺲ ﻋﻦ ﻳﻌﻘﻮﺏ",
+      "headerTextLayout": "ﺑﺮﻭﺍﻳﺔ ﺭﻭﻳﺲ ﻋﻦ ﻳﻌﻘﻮﺏ",
+      "verseText": [
+        0.1869,
+        0.1544,
+        0.809,
+        0.6821
+      ],
+      "legendBox": [
+        0.145,
+        0.8644,
+        0.8582,
+        0.9111
+      ],
+      "legendBorderMedianRGB": [
+        138,
+        201,
+        218
+      ],
+      "legendDotPx": {
+        "blue": 600,
+        "red": 604,
+        "magenta": 614,
+        "cyan": 497
+      },
+      "logoTopLeft": [
+        0.0798,
+        0.0302,
+        0.4988,
+        0.1191
+      ],
+      "pageNumberBottom": 0.9345,
+      "creditBottom": null,
+      "renderPx": [
+        1241,
+        1755
+      ],
+      "pageSizePt": [
+        595.22,
+        842.0
+      ],
+      "vector": true,
+      "embeddedImages": [
+        {
+          "type": "image",
+          "w": 255,
+          "h": 59,
+          "areaFracOfPage": 0.007
+        }
+      ]
+    }
+  },
+  "notes": [
+    "legend y stable across sampled pages: top~0.8674 bottom~0.9138",
+    "Frame is a BLUE STAR border, not the Warsh green decorated frame; the Warsh ring asset (warsh-frame-ring.png) does NOT fit — a new star-border ring asset would be needed. Legend border is a DASHED teal/blue line, not gray. No bottom islamweb credit line; the IslamWeb logo sits top-left, sharing the header band.",
+    "HEADER VARIES PER PAGE: y ranges 0.0988-0.1283 across sampled pages (x 0.6563-0.8097); Warsh fixed header (0.632-0.919, 0.088-0.111) does NOT apply — per-page header detection required.",
+    "VERSE TEXT (full pages): x 0.2023-0.7961 — much narrower than Warsh (0.147-0.850). Verse strip is ~0.20-0.795, width ~0.595 vs Warsh 0.721.",
+    "LEGEND y varies per page: top 0.8644-0.8718, bottom 0.9111-0.9179; x 0.1450-0.8598. Per-page legend detection required (as in Warsh pipeline, but teal dashed border, not gray).",
+    "LEGEND ITEMS (dot colors): blue, red, magenta (3 items: الإدغام، الإمالة، الحروف المخالف لحفص)",
+    "NO bottom islamweb credit line (creditBottom null); IslamWeb logo is top-left in the header band (logoTopLeft [0.0798, 0.0302, 0.4988, 0.1077]); page number sits below the legend at ~0.933-0.944.",
+    "WARSH RING DOES NOT FIT: frame is a border of BLUE STARS (median RGB [0, 0, 255], star ~35px at 150dpi), not the green decorated rectangle; a new star-border ring asset would be needed. Hole fractions happen to be close to Warsh (x ~0.064-0.935, y ~0.046-0.956) but the artwork differs completely."
+  ]
+}

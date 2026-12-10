@@ -1,0 +1,364 @@
+{
+  "bookId": "13",
+  "asset": "assets/mushaf-13-alhareth.pdf",
+  "totalPages": 604,
+  "pageSizePt": "595 x 842 pts (A4)",
+  "pages": {
+    "2": {
+      "frameOuter": [
+        0.0403,
+        0.0285,
+        0.9589,
+        0.9709
+      ],
+      "frameHole": [
+        0.0621,
+        0.0444,
+        0.9355,
+        0.9544
+      ],
+      "frameBand": {
+        "leftPx": 27,
+        "rightPx": 29,
+        "topPx": 28,
+        "bottomPx": 29,
+        "leftFracOfFrameW": 0.0237,
+        "rightFracOfFrameW": 0.0255,
+        "topFracOfFrameH": 0.0169,
+        "bottomFracOfFrameH": 0.0175
+      },
+      "frameGreenMedianRGB": [
+        0,
+        128,
+        0
+      ],
+      "header": [
+        0.5702,
+        0.0826,
+        0.8944,
+        0.1054
+      ],
+      "headerColor": "red",
+      "verseText": [
+        0.1903,
+        0.3584,
+        0.8073,
+        0.6444
+      ],
+      "legendBox": [
+        0.1008,
+        0.8513,
+        0.9008,
+        0.9071
+      ],
+      "legendMethod": "red-run",
+      "creditBottom": 0.9385,
+      "nonwhiteBBox": [
+        0.0403,
+        0.0279,
+        0.9597,
+        0.9709
+      ],
+      "imageSizePx": [
+        1240,
+        1755
+      ],
+      "vector": false,
+      "embeddedImages": {
+        "stencil": 16
+      },
+      "textFirstLines": [
+        " ‫א‬‫א‬‫א‬‫א‬‫א‬",
+        ""
+      ],
+      "pageSizePt": "595 x 842 pts (A4)"
+    },
+    "100": {
+      "frameOuter": [
+        0.0403,
+        0.0285,
+        0.9589,
+        0.9709
+      ],
+      "frameHole": [
+        0.0621,
+        0.0444,
+        0.9355,
+        0.9544
+      ],
+      "frameBand": {
+        "leftPx": 27,
+        "rightPx": 29,
+        "topPx": 28,
+        "bottomPx": 29,
+        "leftFracOfFrameW": 0.0237,
+        "rightFracOfFrameW": 0.0255,
+        "topFracOfFrameH": 0.0169,
+        "bottomFracOfFrameH": 0.0175
+      },
+      "frameGreenMedianRGB": [
+        0,
+        128,
+        0
+      ],
+      "header": [
+        0.5702,
+        0.0826,
+        0.8944,
+        0.1054
+      ],
+      "headerColor": "red",
+      "verseText": [
+        0.15,
+        0.1698,
+        0.8484,
+        0.6217
+      ],
+      "legendBox": [
+        0.1008,
+        0.8513,
+        0.9008,
+        0.9071
+      ],
+      "legendMethod": "red-run",
+      "creditBottom": 0.9385,
+      "nonwhiteBBox": [
+        0.0403,
+        0.0279,
+        0.9597,
+        0.9709
+      ],
+      "imageSizePx": [
+        1240,
+        1755
+      ],
+      "vector": false,
+      "embeddedImages": {
+        "stencil": 16
+      },
+      "textFirstLines": [
+        " ‫א‬‫א‬‫א‬‫א‬‫א‬",
+        ""
+      ],
+      "pageSizePt": "595 x 842 pts (A4)"
+    },
+    "342": {
+      "frameOuter": [
+        0.0403,
+        0.0285,
+        0.9589,
+        0.9709
+      ],
+      "frameHole": [
+        0.0621,
+        0.0444,
+        0.9355,
+        0.9544
+      ],
+      "frameBand": {
+        "leftPx": 27,
+        "rightPx": 29,
+        "topPx": 28,
+        "bottomPx": 29,
+        "leftFracOfFrameW": 0.0237,
+        "rightFracOfFrameW": 0.0255,
+        "topFracOfFrameH": 0.0169,
+        "bottomFracOfFrameH": 0.0175
+      },
+      "frameGreenMedianRGB": [
+        0,
+        128,
+        0
+      ],
+      "header": [
+        0.5702,
+        0.0826,
+        0.8944,
+        0.1054
+      ],
+      "headerColor": "red",
+      "verseText": [
+        0.1492,
+        0.1783,
+        0.8476,
+        0.7197
+      ],
+      "legendBox": [
+        0.1008,
+        0.8513,
+        0.9008,
+        0.9071
+      ],
+      "legendMethod": "red-run",
+      "creditBottom": 0.9385,
+      "nonwhiteBBox": [
+        0.0403,
+        0.0279,
+        0.9597,
+        0.9709
+      ],
+      "imageSizePx": [
+        1240,
+        1755
+      ],
+      "vector": false,
+      "embeddedImages": {
+        "stencil": 16
+      },
+      "textFirstLines": [
+        " ‫א‬‫א‬‫א‬‫א‬‫א‬",
+        ""
+      ],
+      "pageSizePt": "595 x 842 pts (A4)"
+    },
+    "500": {
+      "frameOuter": [
+        0.0403,
+        0.0285,
+        0.9589,
+        0.9709
+      ],
+      "frameHole": [
+        0.0621,
+        0.0444,
+        0.9355,
+        0.9544
+      ],
+      "frameBand": {
+        "leftPx": 27,
+        "rightPx": 29,
+        "topPx": 28,
+        "bottomPx": 29,
+        "leftFracOfFrameW": 0.0237,
+        "rightFracOfFrameW": 0.0255,
+        "topFracOfFrameH": 0.0169,
+        "bottomFracOfFrameH": 0.0175
+      },
+      "frameGreenMedianRGB": [
+        0,
+        128,
+        0
+      ],
+      "header": [
+        0.5702,
+        0.0826,
+        0.8944,
+        0.1054
+      ],
+      "headerColor": "red",
+      "verseText": [
+        0.1476,
+        0.151,
+        0.85,
+        0.6051
+      ],
+      "legendBox": [
+        0.1008,
+        0.8513,
+        0.9008,
+        0.9071
+      ],
+      "legendMethod": "red-run",
+      "creditBottom": 0.9385,
+      "nonwhiteBBox": [
+        0.0403,
+        0.0279,
+        0.9597,
+        0.9709
+      ],
+      "imageSizePx": [
+        1240,
+        1755
+      ],
+      "vector": false,
+      "embeddedImages": {
+        "stencil": 16
+      },
+      "textFirstLines": [
+        " ‫א‬‫א‬‫א‬‫א‬‫א‬",
+        ""
+      ],
+      "pageSizePt": "595 x 842 pts (A4)"
+    },
+    "604": {
+      "frameOuter": [
+        0.0403,
+        0.0285,
+        0.9589,
+        0.9709
+      ],
+      "frameHole": [
+        0.0621,
+        0.0444,
+        0.9355,
+        0.9544
+      ],
+      "frameBand": {
+        "leftPx": 27,
+        "rightPx": 29,
+        "topPx": 28,
+        "bottomPx": 29,
+        "leftFracOfFrameW": 0.0237,
+        "rightFracOfFrameW": 0.0255,
+        "topFracOfFrameH": 0.0169,
+        "bottomFracOfFrameH": 0.0175
+      },
+      "frameGreenMedianRGB": [
+        0,
+        128,
+        0
+      ],
+      "header": [
+        0.5702,
+        0.0826,
+        0.8944,
+        0.1054
+      ],
+      "headerColor": "red",
+      "verseText": [
+        0.1484,
+        0.1561,
+        0.8484,
+        0.6701
+      ],
+      "legendBox": [
+        0.1008,
+        0.8513,
+        0.9008,
+        0.9071
+      ],
+      "legendMethod": "red-run",
+      "creditBottom": 0.9385,
+      "nonwhiteBBox": [
+        0.0403,
+        0.0279,
+        0.9597,
+        0.9709
+      ],
+      "imageSizePx": [
+        1240,
+        1755
+      ],
+      "vector": false,
+      "embeddedImages": {
+        "stencil": 16
+      },
+      "textFirstLines": [
+        " ‫א‬‫א‬‫א‬‫א‬‫א‬",
+        ""
+      ],
+      "pageSizePt": "595 x 842 pts (A4)"
+    }
+  },
+  "notes": [
+    "legend box PRESENT on 5/5 sampled pages: y 0.8513-0.9071, x 0.1008-0.9008 (straight top/bottom border runs; rounded ends extend ~0.01 further each side); border is RED, not dark/gray — v2 gray/dark methods missed it; method: red-run",
+    "frame hole (median of sampled pages): x [0.0621]..[0.9355], y [0.0444]..[0.9544] (Warsh hole 0.066-0.932 / 0.047-0.952)",
+    "header present, colour(s): ['red']",
+    "embedded images present: {'stencil': 80} (not a full-page raster scan)",
+    "vector text + 16 tiny 16x16 stencil ornaments per page (decorative dots); NOT a raster scan",
+    "Warsh geometry PARTLY applies. Frame: SAME template as Warsh (outer [0.0403,0.0285,0.9589,0.9709], hole [0.0621,0.0444,0.9355,0.9544], green (0,128,0)); Warsh ring FITS (as for 09). Per-mushaf constants NEEDED: header is RED, x 0.570-0.894 y 0.083-0.105 — LONGEST header of the four framed books, starts well left of Warsh strip x0 0.620, so the Warsh header strip would CUT it; legend pill y 0.851-0.907, x ~0.10-0.90, RED border, single row, 4 items (الحروف المخالف لحفص / الإدغام / الإمالة / إشمام الصاد صوت الزاي) — NOT Warsh 0.833-0.919, not touching frame; credit bottom 0.9385. Verse text x 0.148-0.850 — Warsh verses strip 0.138-0.859 OK.",
+    "Warsh ref: frame outer [0.0419,0.0296,0.9573,0.9698], hole [0.066,0.047,0.932,0.952], header x 0.632-0.919 y 0.088-0.111 (black), verse text x 0.149-0.849, legend box x 0.064-0.923 y 0.833-0.919, credit bottom 0.949 (fallback) / 0.940 measured, green (48,152,48) antialiased / (0,128,0) core, pure vector."
+  ],
+  "headerText": "المصحف الشريف برواية الحارث عن الكسائي",
+  "rasterScan": false
+}

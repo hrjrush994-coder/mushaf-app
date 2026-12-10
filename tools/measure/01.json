@@ -1,0 +1,318 @@
+{
+  "bookId": "01",
+  "asset": "assets/mushaf-01-qaloon.pdf",
+  "title": "",
+  "pageSizePt": "595.22 x 842 pts (A4)",
+  "totalPages": 604,
+  "pages": {
+    "2": {
+      "imageSize": [
+        1241,
+        1755
+      ],
+      "frameOuter": [
+        0.0419,
+        0.0296,
+        0.9573,
+        0.9698
+      ],
+      "frameBandPx": {
+        "top": 52,
+        "bottom": 53,
+        "left": 52,
+        "right": 53
+      },
+      "frameHole": [
+        0.0645,
+        0.045,
+        0.9347,
+        0.9544
+      ],
+      "frameGreenRGB": [
+        48,
+        152,
+        48
+      ],
+      "header": [
+        0.635,
+        0.0775,
+        0.8888,
+        0.0912
+      ],
+      "verseText": [
+        0.1491,
+        0.335,
+        0.8485,
+        0.6239
+      ],
+      "legendBox": null,
+      "legendRows": 0,
+      "legendBorderRGB": null,
+      "lowerThirdInkPx": 0,
+      "creditBottom": 0.9396,
+      "pageSizePt": "595.22 x 842 pts (A4)",
+      "vector": true,
+      "rasterImagesOnPage": 0,
+      "headerText": [
+        "‫ﺍﻟﻤﺼﺤﻒ ﺍﻟﺸﺮﻳﻒ ﺑﺮﻭﺍﻳﺔ ﻗﺎﻟﻮﻥ ﻋﻦ ﻧﺎﻓﻊ‬",
+        "≈ Ïοus)t6ø9$# äοu‘θß™ …"
+      ],
+      "legendReason": "no dense gray/dark horizontal rows in y 0.80-0.96; lower-third ink px = 0 (0 = truly empty)"
+    },
+    "100": {
+      "imageSize": [
+        1241,
+        1755
+      ],
+      "frameOuter": [
+        0.0419,
+        0.0296,
+        0.9573,
+        0.9698
+      ],
+      "frameBandPx": {
+        "top": 52,
+        "bottom": 53,
+        "left": 52,
+        "right": 53
+      },
+      "frameHole": [
+        0.0645,
+        0.045,
+        0.9347,
+        0.9544
+      ],
+      "frameGreenRGB": [
+        48,
+        152,
+        48
+      ],
+      "header": [
+        0.635,
+        0.0775,
+        0.8888,
+        0.0912
+      ],
+      "verseText": [
+        0.1499,
+        0.1795,
+        0.8485,
+        0.6319
+      ],
+      "legendBox": null,
+      "legendRows": 0,
+      "legendBorderRGB": null,
+      "lowerThirdInkPx": 0,
+      "creditBottom": 0.9396,
+      "pageSizePt": "595.22 x 842 pts (A4)",
+      "vector": true,
+      "rasterImagesOnPage": 0,
+      "headerText": [
+        "‫ﺍﻟﻤﺼﺤﻒ ﺍﻟﺸﺮﻳﻒ ﺑﺮﻭﺍﻳﺔ ﻗﺎﻟﻮﻥ ﻋﻦ ﻧﺎﻓﻊ‬",
+        "È⎦ø⎪y‰Ï9≡uθø9$# Íρr& öΝä3Å¡àΡr& 3’n?tã öθs9uρ ¬! u™!#y‰pκà− ÅÝó¡É)ø9$$Î/ t⎦⎫ÏΒ≡§θs% (#θçΡθä. (#θãΨtΒ#u™ t⎦⎪Ï%©!$# $pκš‰r'≈tƒ *"
+      ],
+      "legendReason": "no dense gray/dark horizontal rows in y 0.80-0.96; lower-third ink px = 0 (0 = truly empty)"
+    },
+    "342": {
+      "imageSize": [
+        1241,
+        1755
+      ],
+      "frameOuter": [
+        0.0419,
+        0.0296,
+        0.9573,
+        0.9698
+      ],
+      "frameBandPx": {
+        "top": 52,
+        "bottom": 53,
+        "left": 52,
+        "right": 53
+      },
+      "frameHole": [
+        0.0645,
+        0.045,
+        0.9347,
+        0.9544
+      ],
+      "frameGreenRGB": [
+        48,
+        152,
+        48
+      ],
+      "header": [
+        0.635,
+        0.0775,
+        0.8888,
+        0.0912
+      ],
+      "verseText": [
+        0.1491,
+        0.1823,
+        0.8477,
+        0.7276
+      ],
+      "legendBox": null,
+      "legendRows": 0,
+      "legendBorderRGB": null,
+      "lowerThirdInkPx": 0,
+      "creditBottom": 0.9396,
+      "pageSizePt": "595.22 x 842 pts (A4)",
+      "vector": true,
+      "rasterImagesOnPage": 0,
+      "headerText": [
+        "‫ﺍﻟﻤﺼﺤﻒ ﺍﻟﺸﺮﻳﻒ ﺑﺮﻭﺍﻳﺔ ﻗﺎﻟﻮﻥ ﻋﻦ ﻧﺎﻓﻊ‬",
+        "≈ βθãΖÏΒ÷σßϑø9$# äοu‘θß™ …"
+      ],
+      "legendReason": "no dense gray/dark horizontal rows in y 0.80-0.96; lower-third ink px = 0 (0 = truly empty)"
+    },
+    "500": {
+      "imageSize": [
+        1241,
+        1755
+      ],
+      "frameOuter": [
+        0.0419,
+        0.0296,
+        0.9573,
+        0.9698
+      ],
+      "frameBandPx": {
+        "top": 52,
+        "bottom": 53,
+        "left": 52,
+        "right": 53
+      },
+      "frameHole": [
+        0.0645,
+        0.045,
+        0.9347,
+        0.9544
+      ],
+      "frameGreenRGB": [
+        48,
+        152,
+        48
+      ],
+      "header": [
+        0.635,
+        0.0775,
+        0.8888,
+        0.0912
+      ],
+      "verseText": [
+        0.1475,
+        0.1795,
+        0.8501,
+        0.6336
+      ],
+      "legendBox": null,
+      "legendRows": 0,
+      "legendBorderRGB": null,
+      "lowerThirdInkPx": 0,
+      "creditBottom": 0.9396,
+      "pageSizePt": "595.22 x 842 pts (A4)",
+      "vector": true,
+      "rasterImagesOnPage": 0,
+      "headerText": [
+        "‫ﺍﻟﻤﺼﺤﻒ ﺍﻟﺸﺮﻳﻒ ﺑﺮﻭﺍﻳﺔ ﻗﺎﻟﻮﻥ ﻋﻦ ﻧﺎﻓﻊ‬",
+        "(#θçΡ%x. $yϑÎ/ $JΒöθs% y“Ì“ôfu‹Ï9 «!$# tΠ$−ƒr& tβθã_ötƒ Ÿω š⎥⎪Ï%©#Ï9 (#ρãÏøótƒ (#θãΖtΒ#u™ š⎥⎪Ï%©#Ïj9 ≅è%"
+      ],
+      "legendReason": "no dense gray/dark horizontal rows in y 0.80-0.96; lower-third ink px = 0 (0 = truly empty)"
+    },
+    "604": {
+      "imageSize": [
+        1241,
+        1755
+      ],
+      "frameOuter": [
+        0.0419,
+        0.0296,
+        0.9573,
+        0.9698
+      ],
+      "frameBandPx": {
+        "top": 52,
+        "bottom": 53,
+        "left": 52,
+        "right": 53
+      },
+      "frameHole": [
+        0.0645,
+        0.045,
+        0.9347,
+        0.9544
+      ],
+      "frameGreenRGB": [
+        48,
+        152,
+        48
+      ],
+      "header": [
+        0.4666,
+        0.0781,
+        0.9049,
+        0.1499
+      ],
+      "verseText": [
+        0.1483,
+        0.1499,
+        0.8485,
+        0.8
+      ],
+      "legendBox": null,
+      "legendRows": 0,
+      "legendBorderRGB": null,
+      "lowerThirdInkPx": 4434,
+      "creditBottom": 0.9396,
+      "pageSizePt": "595.22 x 842 pts (A4)",
+      "vector": true,
+      "rasterImagesOnPage": 0,
+      "headerText": [
+        "‫ﺍﻟﻤﺼﺤﻒ ﺍﻟﺸﺮﻳﻒ ﺑﺮﻭﺍﻳﺔ ﻗﺎﻟﻮﻥ ﻋﻦ ﻧﺎﻓﻊ‬",
+        "≈ ÌÉ|ξøƒ Çò}$# äοu‘θß™ …"
+      ],
+      "legendReason": "no dense gray/dark horizontal rows in y 0.80-0.96; lower-third ink px = 4434 (0 = truly empty)"
+    }
+  },
+  "notes": [
+    "Presence on extra pages [50, 200, 300, 400, 550]: {'frame': [True], 'header': [True], 'legend': [False], 'credit': [True]}.",
+    "No legend box on any sampled page (checked 5 pages + 5 extra pages).",
+    "Frame outer (identical on all sampled pages unless listed): [(0.0419, 0.0296, 0.9573, 0.9698)].",
+    "Warsh ring fit: ring hole mapped onto this frame outer = [0.0678, 0.0483, 0.9302, 0.9502]; measured page hole = [0.0645, 0.045, 0.9347, 0.9544]; mapped-minus-measured = [0.0033, 0.0033, -0.0045, -0.0042] (ring hole ~0.003-0.005 smaller on every side: bands would overlap the white margin by ~4-8px at 150dpi, well clear of the verse text at x>=0.147). Frame green identical to Warsh: RGB [48, 152, 48].",
+    "Header bbox varies across sampled pages: [(0.4666, 0.0781, 0.9049, 0.1499), (0.635, 0.0775, 0.8888, 0.0912)] (surah-start / final-page layout on the differing pages)."
+  ],
+  "extraPagesPresence": {
+    "50": {
+      "frame": true,
+      "header": true,
+      "legend": false,
+      "credit": true
+    },
+    "200": {
+      "frame": true,
+      "header": true,
+      "legend": false,
+      "credit": true
+    },
+    "300": {
+      "frame": true,
+      "header": true,
+      "legend": false,
+      "credit": true
+    },
+    "400": {
+      "frame": true,
+      "header": true,
+      "legend": false,
+      "credit": true
+    },
+    "550": {
+      "frame": true,
+      "header": true,
+      "legend": false,
+      "credit": true
+    }
+  }
+}

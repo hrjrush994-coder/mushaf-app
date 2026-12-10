@@ -1,0 +1,497 @@
+{
+  "bookId": 21,
+  "asset": "assets/mushaf-21-warsh-asbahani.pdf",
+  "totalPages": 604,
+  "pageSizePt": [
+    595.22,
+    842.0
+  ],
+  "pages": {
+    "2": {
+      "frameOuter": [
+        0.0419,
+        0.0296,
+        0.9565,
+        0.9692
+      ],
+      "frameBlueMedianRGB": [
+        0,
+        0,
+        255
+      ],
+      "frameBandPx": {
+        "top": 27,
+        "bottom": 27,
+        "left": 27,
+        "right": 27
+      },
+      "frameHole": [
+        0.0572,
+        0.0416,
+        0.9404,
+        0.9595
+      ],
+      "greenPixelCount": 0,
+      "header": [
+        0.6035,
+        0.0755,
+        0.9075,
+        0.1055
+      ],
+      "headerText": "ﺍﳌﺼﺤﻒ ﺍﻟﺸﺮﻳﻒ ﺑﺮﻭﺍﻳﺔ ﻭﺭﺵ ﻋﻦ �ﺎﻓﻊ ﻣﻦ ﻃﺮﻳﻖ ﺍﻷﺻﺒﻬﺎ�ﻲ",
+      "headerTextLayout": "ﺍﳌﺼﺤﻒ ﺍﻟﺸﺮﻳﻒ ﺑﺮﻭﺍﻳﺔ ﻭﺭﺵ ﻋﻦ �ﺎﻓﻊ ﻣﻦ ﻃﺮﻳﻖ ﺍﻷﺻﺒﻬﺎ�ﻲ",
+      "verseText": [
+        0.245,
+        0.339,
+        0.7558,
+        0.6268
+      ],
+      "legendBox": [
+        0.1394,
+        0.8695,
+        0.8517,
+        0.9202
+      ],
+      "legendBorderMedianRGB": [
+        75,
+        172,
+        198
+      ],
+      "legendDotPx": {
+        "blue": 479,
+        "red": 475,
+        "magenta": 488,
+        "cyan": 3589,
+        "orange": 479
+      },
+      "logoTopLeft": [
+        0.0798,
+        0.0296,
+        0.4964,
+        0.0444
+      ],
+      "pageNumberBottom": 0.9379,
+      "creditBottom": null,
+      "renderPx": [
+        1241,
+        1755
+      ],
+      "pageSizePt": [
+        595.22,
+        842.0
+      ],
+      "vector": true,
+      "embeddedImages": [
+        {
+          "type": "stencil",
+          "w": 1767,
+          "h": 89,
+          "areaFracOfPage": 0.0181
+        },
+        {
+          "type": "stencil",
+          "w": 391,
+          "h": 78,
+          "areaFracOfPage": 0.0035
+        },
+        {
+          "type": "stencil",
+          "w": 276,
+          "h": 76,
+          "areaFracOfPage": 0.0024
+        }
+      ]
+    },
+    "100": {
+      "frameOuter": [
+        0.0419,
+        0.0296,
+        0.9565,
+        0.9692
+      ],
+      "frameBlueMedianRGB": [
+        0,
+        0,
+        255
+      ],
+      "frameBandPx": {
+        "top": 27,
+        "bottom": 27,
+        "left": 27,
+        "right": 27
+      },
+      "frameHole": [
+        0.0572,
+        0.0416,
+        0.9404,
+        0.9595
+      ],
+      "greenPixelCount": 0,
+      "header": [
+        0.6035,
+        0.0755,
+        0.9075,
+        0.1055
+      ],
+      "headerText": "ﺍﳌﺼﺤﻒ ﺍﻟﺸﺮﻳﻒ ﺑﺮﻭﺍﻳﺔ ﻭﺭﺵ ﻋﻦ �ﺎﻓﻊ ﻣﻦ ﻃﺮﻳﻖ ﺍﻷﺻﺒﻬﺎ�ﻲ",
+      "headerTextLayout": "ﺍﳌﺼﺤﻒ ﺍﻟﺸﺮﻳﻒ ﺑﺮﻭﺍﻳﺔ ﻭﺭﺵ ﻋﻦ �ﺎﻓﻊ ﻣﻦ ﻃﺮﻳﻖ ﺍﻷﺻﺒﻬﺎ�ﻲ",
+      "verseText": [
+        0.2023,
+        0.1499,
+        0.7945,
+        0.767
+      ],
+      "legendBox": [
+        0.1394,
+        0.8695,
+        0.8517,
+        0.9202
+      ],
+      "legendBorderMedianRGB": [
+        75,
+        172,
+        198
+      ],
+      "legendDotPx": {
+        "blue": 479,
+        "red": 475,
+        "magenta": 488,
+        "cyan": 3589,
+        "orange": 479
+      },
+      "logoTopLeft": [
+        0.0798,
+        0.0296,
+        0.4964,
+        0.0444
+      ],
+      "pageNumberBottom": 0.9379,
+      "creditBottom": null,
+      "renderPx": [
+        1241,
+        1755
+      ],
+      "pageSizePt": [
+        595.22,
+        842.0
+      ],
+      "vector": true,
+      "embeddedImages": [
+        {
+          "type": "stencil",
+          "w": 1767,
+          "h": 89,
+          "areaFracOfPage": 0.0181
+        },
+        {
+          "type": "stencil",
+          "w": 391,
+          "h": 78,
+          "areaFracOfPage": 0.0035
+        },
+        {
+          "type": "stencil",
+          "w": 276,
+          "h": 76,
+          "areaFracOfPage": 0.0024
+        }
+      ]
+    },
+    "342": {
+      "frameOuter": [
+        0.0419,
+        0.0296,
+        0.9565,
+        0.9692
+      ],
+      "frameBlueMedianRGB": [
+        0,
+        0,
+        255
+      ],
+      "frameBandPx": {
+        "top": 27,
+        "bottom": 27,
+        "left": 27,
+        "right": 27
+      },
+      "frameHole": [
+        0.0572,
+        0.0416,
+        0.9404,
+        0.9595
+      ],
+      "greenPixelCount": 0,
+      "header": [
+        0.6035,
+        0.0755,
+        0.9075,
+        0.1055
+      ],
+      "headerText": "ﺍﳌﺼﺤﻒ ﺍﻟﺸﺮﻳﻒ ﺑﺮﻭﺍﻳﺔ ﻭﺭﺵ ﻋﻦ �ﺎﻓﻊ ﻣﻦ ﻃﺮﻳﻖ ﺍﻷﺻﺒﻬﺎ�ﻲ",
+      "headerTextLayout": "ﺍﳌﺼﺤﻒ ﺍﻟﺸﺮﻳﻒ ﺑﺮﻭﺍﻳﺔ ﻭﺭﺵ ﻋﻦ �ﺎﻓﻊ ﻣﻦ ﻃﺮﻳﻖ ﺍﻷﺻﺒﻬﺎ�ﻲ",
+      "verseText": [
+        0.2023,
+        0.1635,
+        0.7961,
+        0.7744
+      ],
+      "legendBox": [
+        0.1394,
+        0.8695,
+        0.8517,
+        0.9202
+      ],
+      "legendBorderMedianRGB": [
+        75,
+        172,
+        198
+      ],
+      "legendDotPx": {
+        "blue": 479,
+        "red": 475,
+        "magenta": 488,
+        "cyan": 3589,
+        "orange": 479
+      },
+      "logoTopLeft": [
+        0.0798,
+        0.0296,
+        0.4964,
+        0.0444
+      ],
+      "pageNumberBottom": 0.9379,
+      "creditBottom": null,
+      "renderPx": [
+        1241,
+        1755
+      ],
+      "pageSizePt": [
+        595.22,
+        842.0
+      ],
+      "vector": true,
+      "embeddedImages": [
+        {
+          "type": "stencil",
+          "w": 1767,
+          "h": 89,
+          "areaFracOfPage": 0.0181
+        },
+        {
+          "type": "stencil",
+          "w": 391,
+          "h": 78,
+          "areaFracOfPage": 0.0035
+        },
+        {
+          "type": "stencil",
+          "w": 276,
+          "h": 76,
+          "areaFracOfPage": 0.0024
+        }
+      ]
+    },
+    "500": {
+      "frameOuter": [
+        0.0419,
+        0.0296,
+        0.9565,
+        0.9692
+      ],
+      "frameBlueMedianRGB": [
+        0,
+        0,
+        255
+      ],
+      "frameBandPx": {
+        "top": 27,
+        "bottom": 27,
+        "left": 27,
+        "right": 27
+      },
+      "frameHole": [
+        0.0572,
+        0.0416,
+        0.9404,
+        0.9595
+      ],
+      "greenPixelCount": 0,
+      "header": [
+        0.6035,
+        0.0755,
+        0.9075,
+        0.1055
+      ],
+      "headerText": "ﺍﳌﺼﺤﻒ ﺍﻟﺸﺮﻳﻒ ﺑﺮﻭﺍﻳﺔ ﻭﺭﺵ ﻋﻦ �ﺎﻓﻊ ﻣﻦ ﻃﺮﻳﻖ ﺍﻷﺻﺒﻬﺎ�ﻲ",
+      "headerTextLayout": "ﺍﳌﺼﺤﻒ ﺍﻟﺸﺮﻳﻒ ﺑﺮﻭﺍﻳﺔ ﻭﺭﺵ ﻋﻦ �ﺎﻓﻊ ﻣﻦ ﻃﺮﻳﻖ ﺍﻷﺻﺒﻬﺎ�ﻲ",
+      "verseText": [
+        0.2006,
+        0.1499,
+        0.7953,
+        0.7852
+      ],
+      "legendBox": [
+        0.1394,
+        0.8695,
+        0.8517,
+        0.9202
+      ],
+      "legendBorderMedianRGB": [
+        75,
+        172,
+        198
+      ],
+      "legendDotPx": {
+        "blue": 479,
+        "red": 475,
+        "magenta": 488,
+        "cyan": 3589,
+        "orange": 479
+      },
+      "logoTopLeft": [
+        0.0798,
+        0.0296,
+        0.4964,
+        0.1191
+      ],
+      "pageNumberBottom": 0.9379,
+      "creditBottom": null,
+      "renderPx": [
+        1241,
+        1755
+      ],
+      "pageSizePt": [
+        595.22,
+        842.0
+      ],
+      "vector": true,
+      "embeddedImages": [
+        {
+          "type": "stencil",
+          "w": 1767,
+          "h": 89,
+          "areaFracOfPage": 0.0181
+        },
+        {
+          "type": "stencil",
+          "w": 391,
+          "h": 78,
+          "areaFracOfPage": 0.0035
+        },
+        {
+          "type": "stencil",
+          "w": 276,
+          "h": 76,
+          "areaFracOfPage": 0.0024
+        }
+      ]
+    },
+    "604": {
+      "frameOuter": [
+        0.0419,
+        0.0296,
+        0.9565,
+        0.9692
+      ],
+      "frameBlueMedianRGB": [
+        0,
+        0,
+        255
+      ],
+      "frameBandPx": {
+        "top": 27,
+        "bottom": 27,
+        "left": 27,
+        "right": 27
+      },
+      "frameHole": [
+        0.0572,
+        0.0416,
+        0.9404,
+        0.9595
+      ],
+      "greenPixelCount": 0,
+      "header": [
+        0.6035,
+        0.0755,
+        0.9075,
+        0.1055
+      ],
+      "headerText": "ﺍﳌﺼﺤﻒ ﺍﻟﺸﺮﻳﻒ ﺑﺮﻭﺍﻳﺔ ﻭﺭﺵ ﻋﻦ �ﺎﻓﻊ ﻣﻦ ﻃﺮﻳﻖ ﺍﻷﺻﺒﻬﺎ�ﻲ",
+      "headerTextLayout": "ﺍﳌﺼﺤﻒ ﺍﻟﺸﺮﻳﻒ ﺑﺮﻭﺍﻳﺔ ﻭﺭﺵ ﻋﻦ �ﺎﻓﻊ ﻣﻦ ﻃﺮﻳﻖ ﺍﻷﺻﺒﻬﺎ�ﻲ",
+      "verseText": [
+        0.2047,
+        0.1624,
+        0.7929,
+        0.6792
+      ],
+      "legendBox": [
+        0.1394,
+        0.8695,
+        0.8517,
+        0.9202
+      ],
+      "legendBorderMedianRGB": [
+        75,
+        172,
+        198
+      ],
+      "legendDotPx": {
+        "blue": 479,
+        "red": 475,
+        "magenta": 488,
+        "cyan": 3589,
+        "orange": 479
+      },
+      "logoTopLeft": [
+        0.0798,
+        0.0296,
+        0.4964,
+        0.0444
+      ],
+      "pageNumberBottom": 0.9379,
+      "creditBottom": null,
+      "renderPx": [
+        1241,
+        1755
+      ],
+      "pageSizePt": [
+        595.22,
+        842.0
+      ],
+      "vector": true,
+      "embeddedImages": [
+        {
+          "type": "stencil",
+          "w": 1767,
+          "h": 89,
+          "areaFracOfPage": 0.0181
+        },
+        {
+          "type": "stencil",
+          "w": 391,
+          "h": 78,
+          "areaFracOfPage": 0.0035
+        },
+        {
+          "type": "stencil",
+          "w": 276,
+          "h": 76,
+          "areaFracOfPage": 0.0024
+        }
+      ]
+    }
+  },
+  "notes": [
+    "legend y stable across sampled pages: top~0.8695 bottom~0.9202",
+    "Frame is a BLUE STAR border, not the Warsh green decorated frame; the Warsh ring asset (warsh-frame-ring.png) does NOT fit — a new star-border ring asset would be needed. Legend border is a DASHED teal/blue line, not gray. No bottom islamweb credit line; the IslamWeb logo sits top-left, sharing the header band.",
+    "HEADER VARIES PER PAGE: y ranges 0.0755-0.1055 across sampled pages (x 0.6035-0.9075); Warsh fixed header (0.632-0.919, 0.088-0.111) does NOT apply — per-page header detection required.",
+    "VERSE TEXT (full pages): x 0.2006-0.7961 — much narrower than Warsh (0.147-0.850). Verse strip is ~0.20-0.795, width ~0.595 vs Warsh 0.721.",
+    "LEGEND y varies per page: top 0.8695-0.8695, bottom 0.9202-0.9202; x 0.1394-0.8517. Per-page legend detection required (as in Warsh pipeline, but teal dashed border, not gray).",
+    "LEGEND ITEMS (dot colors): blue, red, magenta, orange (4 items: الإدغام، الإمالة، صلة ميم الجمع، الحروف المخالف لحفص + orange item)",
+    "NO bottom islamweb credit line (creditBottom null); IslamWeb logo is top-left in the header band (logoTopLeft [0.0798, 0.0296, 0.4964, 0.0444]); page number sits below the legend at ~0.933-0.944.",
+    "WARSH RING DOES NOT FIT: frame is a border of BLUE STARS (median RGB [0, 0, 255], star ~27px at 150dpi), not the green decorated rectangle; a new star-border ring asset would be needed. Hole fractions happen to be close to Warsh (x ~0.064-0.935, y ~0.046-0.956) but the artwork differs completely.",
+    "Stars are SMALLER than books 15-20 (27px vs 35-36px at 150dpi); frame hole x 0.057-0.940, y 0.042-0.960."
+  ]
+}

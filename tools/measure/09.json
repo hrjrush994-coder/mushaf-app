@@ -1,0 +1,353 @@
+{
+  "bookId": "09",
+  "asset": "assets/mushaf-09-shuaba.pdf",
+  "totalPages": 604,
+  "pageSizePt": "595 x 842 pts (A4)",
+  "pages": {
+    "2": {
+      "frameOuter": [
+        0.0403,
+        0.0285,
+        0.9589,
+        0.9709
+      ],
+      "frameHole": [
+        0.0621,
+        0.0444,
+        0.9355,
+        0.9544
+      ],
+      "frameBand": {
+        "leftPx": 27,
+        "rightPx": 29,
+        "topPx": 28,
+        "bottomPx": 29,
+        "leftFracOfFrameW": 0.0237,
+        "rightFracOfFrameW": 0.0255,
+        "topFracOfFrameH": 0.0169,
+        "bottomFracOfFrameH": 0.0175
+      },
+      "frameGreenMedianRGB": [
+        0,
+        128,
+        0
+      ],
+      "header": [
+        0.6347,
+        0.0849,
+        0.8887,
+        0.1003
+      ],
+      "headerColor": "red",
+      "verseText": [
+        0.1903,
+        0.3447,
+        0.8065,
+        0.6348
+      ],
+      "legendBox": [
+        0.1097,
+        0.853,
+        0.8815,
+        0.9009
+      ],
+      "legendMethod": "dark-run",
+      "creditBottom": 0.9322,
+      "nonwhiteBBox": [
+        0.0403,
+        0.0279,
+        0.9597,
+        0.9709
+      ],
+      "imageSizePx": [
+        1240,
+        1755
+      ],
+      "vector": true,
+      "embeddedImages": {},
+      "textFirstLines": [
+        "٢",
+        " ‫א‬‫א‬‫א‬"
+      ],
+      "pageSizePt": "595 x 842 pts (A4)"
+    },
+    "100": {
+      "frameOuter": [
+        0.0403,
+        0.0285,
+        0.9589,
+        0.9709
+      ],
+      "frameHole": [
+        0.0621,
+        0.0444,
+        0.9355,
+        0.9544
+      ],
+      "frameBand": {
+        "leftPx": 27,
+        "rightPx": 29,
+        "topPx": 28,
+        "bottomPx": 29,
+        "leftFracOfFrameW": 0.0237,
+        "rightFracOfFrameW": 0.0255,
+        "topFracOfFrameH": 0.0169,
+        "bottomFracOfFrameH": 0.0175
+      },
+      "frameGreenMedianRGB": [
+        0,
+        128,
+        0
+      ],
+      "header": [
+        0.6347,
+        0.0849,
+        0.8887,
+        0.1003
+      ],
+      "headerColor": "red",
+      "verseText": [
+        0.1379,
+        0.1459,
+        0.8581,
+        0.596
+      ],
+      "legendBox": [
+        0.1097,
+        0.853,
+        0.8815,
+        0.9009
+      ],
+      "legendMethod": "dark-run",
+      "creditBottom": 0.9322,
+      "nonwhiteBBox": [
+        0.0403,
+        0.0279,
+        0.9597,
+        0.9709
+      ],
+      "imageSizePx": [
+        1240,
+        1755
+      ],
+      "vector": true,
+      "embeddedImages": {},
+      "textFirstLines": [
+        "١٠٠",
+        " ‫א‬‫א‬‫א‬"
+      ],
+      "pageSizePt": "595 x 842 pts (A4)"
+    },
+    "342": {
+      "frameOuter": [
+        0.0403,
+        0.0285,
+        0.9589,
+        0.9709
+      ],
+      "frameHole": [
+        0.0621,
+        0.0444,
+        0.9355,
+        0.9544
+      ],
+      "frameBand": {
+        "leftPx": 27,
+        "rightPx": 29,
+        "topPx": 28,
+        "bottomPx": 29,
+        "leftFracOfFrameW": 0.0237,
+        "rightFracOfFrameW": 0.0255,
+        "topFracOfFrameH": 0.0169,
+        "bottomFracOfFrameH": 0.0175
+      },
+      "frameGreenMedianRGB": [
+        0,
+        128,
+        0
+      ],
+      "header": [
+        0.6347,
+        0.0849,
+        0.8887,
+        0.1003
+      ],
+      "headerColor": "red",
+      "verseText": [
+        0.1371,
+        0.1481,
+        0.8565,
+        0.6934
+      ],
+      "legendBox": [
+        0.1097,
+        0.853,
+        0.8815,
+        0.9009
+      ],
+      "legendMethod": "dark-run",
+      "creditBottom": 0.9322,
+      "nonwhiteBBox": [
+        0.0403,
+        0.0279,
+        0.9597,
+        0.9709
+      ],
+      "imageSizePx": [
+        1240,
+        1755
+      ],
+      "vector": true,
+      "embeddedImages": {},
+      "textFirstLines": [
+        "٣٤٢",
+        " ‫א‬‫א‬‫א‬"
+      ],
+      "pageSizePt": "595 x 842 pts (A4)"
+    },
+    "500": {
+      "frameOuter": [
+        0.0403,
+        0.0285,
+        0.9589,
+        0.9709
+      ],
+      "frameHole": [
+        0.0621,
+        0.0444,
+        0.9355,
+        0.9544
+      ],
+      "frameBand": {
+        "leftPx": 27,
+        "rightPx": 29,
+        "topPx": 28,
+        "bottomPx": 29,
+        "leftFracOfFrameW": 0.0237,
+        "rightFracOfFrameW": 0.0255,
+        "topFracOfFrameH": 0.0169,
+        "bottomFracOfFrameH": 0.0175
+      },
+      "frameGreenMedianRGB": [
+        0,
+        128,
+        0
+      ],
+      "header": [
+        0.6347,
+        0.0849,
+        0.8887,
+        0.1003
+      ],
+      "headerColor": "red",
+      "verseText": [
+        0.1379,
+        0.1459,
+        0.8581,
+        0.6006
+      ],
+      "legendBox": [
+        0.1097,
+        0.853,
+        0.8815,
+        0.9009
+      ],
+      "legendMethod": "dark-run",
+      "creditBottom": 0.9322,
+      "nonwhiteBBox": [
+        0.0403,
+        0.0279,
+        0.9597,
+        0.9709
+      ],
+      "imageSizePx": [
+        1240,
+        1755
+      ],
+      "vector": true,
+      "embeddedImages": {},
+      "textFirstLines": [
+        "٥٠٠",
+        " ‫א‬‫א‬‫א‬"
+      ],
+      "pageSizePt": "595 x 842 pts (A4)"
+    },
+    "604": {
+      "frameOuter": [
+        0.0403,
+        0.0285,
+        0.9589,
+        0.9709
+      ],
+      "frameHole": [
+        0.0621,
+        0.0444,
+        0.9355,
+        0.9544
+      ],
+      "frameBand": {
+        "leftPx": 27,
+        "rightPx": 29,
+        "topPx": 28,
+        "bottomPx": 29,
+        "leftFracOfFrameW": 0.0237,
+        "rightFracOfFrameW": 0.0255,
+        "topFracOfFrameH": 0.0169,
+        "bottomFracOfFrameH": 0.0175
+      },
+      "frameGreenMedianRGB": [
+        0,
+        128,
+        0
+      ],
+      "header": [
+        0.6347,
+        0.0849,
+        0.8887,
+        0.1003
+      ],
+      "headerColor": "red",
+      "verseText": [
+        0.1379,
+        0.163,
+        0.8581,
+        0.7242
+      ],
+      "legendBox": [
+        0.1097,
+        0.853,
+        0.8815,
+        0.9009
+      ],
+      "legendMethod": "dark-run",
+      "creditBottom": 0.9322,
+      "nonwhiteBBox": [
+        0.0403,
+        0.0279,
+        0.9597,
+        0.9709
+      ],
+      "imageSizePx": [
+        1240,
+        1755
+      ],
+      "vector": true,
+      "embeddedImages": {},
+      "textFirstLines": [
+        "٦٠٤",
+        " ‫א‬‫א‬‫א‬"
+      ],
+      "pageSizePt": "595 x 842 pts (A4)"
+    }
+  },
+  "notes": [
+    "legend box present on 5/5 sampled pages; y top [0.853], bottom [0.9009] (Warsh: 0.833-0.919); method: dark-run",
+    "frame hole (median of sampled pages): x [0.0621]..[0.9355], y [0.0444]..[0.9544] (Warsh hole 0.066-0.932 / 0.047-0.952)",
+    "header present, colour(s): ['red']",
+    "pure vector (pdfimages finds no embedded images)",
+    "Warsh geometry PARTLY applies. Frame: SAME template as Warsh (outer [0.0403,0.0285,0.9589,0.9709], hole [0.0621,0.0444,0.9355,0.9544], green (0,128,0)); Warsh ring FITS (hole within 0.004 of Warsh hole; ring bands ~0.004-0.005 relatively thicker than this frame, negligible). Per-mushaf constants NEEDED: header is RED, x 0.635-0.889 y 0.085-0.100 (Warsh strip 0.620-0.930/0.084-0.114 would still contain it, but colour differs); legend pill y 0.853-0.901, x 0.110-0.882, dark border, single row, 2 items (الحروف المخالف لحفص / الإدغام) — NOT Warsh 0.833-0.919 and NOT touching the frame; credit bottom 0.9322 (not 0.949). Verse text is WIDER than Warsh: x 0.137-0.858 (Warsh 0.149-0.849), so verses strip should be ~0.129-0.866.",
+    "Warsh ref: frame outer [0.0419,0.0296,0.9573,0.9698], hole [0.066,0.047,0.932,0.952], header x 0.632-0.919 y 0.088-0.111 (black), verse text x 0.149-0.849, legend box x 0.064-0.923 y 0.833-0.919, credit bottom 0.949 (fallback) / 0.940 measured, green (48,152,48) antialiased / (0,128,0) core, pure vector."
+  ],
+  "headerText": "المصحف الشريف برواية شعبة عن عاصم",
+  "rasterScan": false
+}

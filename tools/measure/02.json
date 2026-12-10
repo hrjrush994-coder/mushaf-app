@@ -1,0 +1,359 @@
+{
+  "bookId": "02",
+  "asset": "assets/mushaf-02-warsh.pdf",
+  "title": "Microsoft Word - S1-S57",
+  "pageSizePt": "595.22 x 842 pts (A4)",
+  "totalPages": 604,
+  "pages": {
+    "2": {
+      "imageSize": [
+        1241,
+        1755
+      ],
+      "frameOuter": [
+        0.0419,
+        0.0296,
+        0.9573,
+        0.9698
+      ],
+      "frameBandPx": {
+        "top": 52,
+        "bottom": 53,
+        "left": 52,
+        "right": 53
+      },
+      "frameHole": [
+        0.0645,
+        0.045,
+        0.9347,
+        0.9544
+      ],
+      "frameGreenRGB": [
+        48,
+        152,
+        48
+      ],
+      "header": [
+        0.6326,
+        0.0877,
+        0.9186,
+        0.1111
+      ],
+      "verseText": [
+        0.1902,
+        0.3322,
+        0.8074,
+        0.6245
+      ],
+      "legendBox": [
+        0.0701,
+        0.833,
+        0.9243,
+        0.9191
+      ],
+      "legendRows": 2,
+      "legendBorderRGB": [
+        192,
+        192,
+        192
+      ],
+      "lowerThirdInkPx": 7376,
+      "creditBottom": 0.9402,
+      "pageSizePt": "595.22 x 842 pts (A4)",
+      "vector": true,
+      "rasterImagesOnPage": 0,
+      "headerText": [
+        " ‫א‬‫א‬‫א‬",
+        "〈 Ïοus)t6ø9$# äοu‘θß™ ®"
+      ]
+    },
+    "100": {
+      "imageSize": [
+        1241,
+        1755
+      ],
+      "frameOuter": [
+        0.0419,
+        0.0296,
+        0.9573,
+        0.9698
+      ],
+      "frameBandPx": {
+        "top": 52,
+        "bottom": 53,
+        "left": 52,
+        "right": 53
+      },
+      "frameHole": [
+        0.0645,
+        0.045,
+        0.9347,
+        0.9544
+      ],
+      "frameGreenRGB": [
+        48,
+        152,
+        48
+      ],
+      "header": [
+        0.6326,
+        0.0877,
+        0.9186,
+        0.1111
+      ],
+      "verseText": [
+        0.1499,
+        0.163,
+        0.8477,
+        0.6604
+      ],
+      "legendBox": [
+        0.0701,
+        0.833,
+        0.9243,
+        0.9191
+      ],
+      "legendRows": 2,
+      "legendBorderRGB": [
+        192,
+        192,
+        192
+      ],
+      "lowerThirdInkPx": 7376,
+      "creditBottom": 0.9402,
+      "pageSizePt": "595.22 x 842 pts (A4)",
+      "vector": true,
+      "rasterImagesOnPage": 0,
+      "headerText": [
+        " ‫א‬‫א‬‫א‬",
+        "È⎦ø⎪y‰Ï9≡uθø9$# Íρr& ãΝä3Å¡àΡr& #’n?tã öθs9uρ ¬! u™!#y‰pκà− ÅÝó¡É)ø9$$Î/ t⎦⎫ÏΒ≡§θs% (#θçΡθä. (#θãΨtΒ#u™ t⎦⎪Ï%©!$# $pκš‰r'¯≈tƒ *"
+      ]
+    },
+    "342": {
+      "imageSize": [
+        1241,
+        1755
+      ],
+      "frameOuter": [
+        0.0419,
+        0.0296,
+        0.9573,
+        0.9698
+      ],
+      "frameBandPx": {
+        "top": 52,
+        "bottom": 53,
+        "left": 52,
+        "right": 53
+      },
+      "frameHole": [
+        0.0645,
+        0.045,
+        0.9347,
+        0.9544
+      ],
+      "frameGreenRGB": [
+        48,
+        152,
+        48
+      ],
+      "header": [
+        0.6326,
+        0.0877,
+        0.9186,
+        0.1111
+      ],
+      "verseText": [
+        0.1491,
+        0.1687,
+        0.8477,
+        0.7339
+      ],
+      "legendBox": [
+        0.0701,
+        0.833,
+        0.9243,
+        0.9191
+      ],
+      "legendRows": 2,
+      "legendBorderRGB": [
+        192,
+        192,
+        192
+      ],
+      "lowerThirdInkPx": 7376,
+      "creditBottom": 0.9402,
+      "pageSizePt": "595.22 x 842 pts (A4)",
+      "vector": true,
+      "rasterImagesOnPage": 0,
+      "headerText": [
+        " ‫א‬‫א‬‫א‬",
+        "〈 tβθãΖÏΒ÷σßϑø9$# äοu‘θß™ ®"
+      ]
+    },
+    "500": {
+      "imageSize": [
+        1241,
+        1755
+      ],
+      "frameOuter": [
+        0.0419,
+        0.0296,
+        0.9573,
+        0.9698
+      ],
+      "frameBandPx": {
+        "top": 52,
+        "bottom": 53,
+        "left": 52,
+        "right": 53
+      },
+      "frameHole": [
+        0.0645,
+        0.045,
+        0.9347,
+        0.9544
+      ],
+      "frameGreenRGB": [
+        48,
+        152,
+        48
+      ],
+      "header": [
+        0.1515,
+        0.0877,
+        0.9186,
+        0.1499
+      ],
+      "verseText": [
+        0.1475,
+        0.1499,
+        0.8493,
+        0.6342
+      ],
+      "legendBox": [
+        0.0701,
+        0.833,
+        0.9243,
+        0.9191
+      ],
+      "legendRows": 2,
+      "legendBorderRGB": [
+        192,
+        192,
+        192
+      ],
+      "lowerThirdInkPx": 7376,
+      "creditBottom": 0.9402,
+      "pageSizePt": "595.22 x 842 pts (A4)",
+      "vector": true,
+      "rasterImagesOnPage": 0,
+      "headerText": [
+        " ‫א‬‫א‬‫א‬",
+        "(#θçΡ%x. $yϑÎ/ $JΒöθs% y“Ì“ôfu‹Ï9 «!$# tΠ$−ƒr& tβθã_ötƒ Ÿω š⎥⎪Ï%©#Ï9 (#ρãÏøótƒ (#θãΖtΒ#u™ š⎥⎪Ï%©#Ïj9 ≅è%"
+      ]
+    },
+    "604": {
+      "imageSize": [
+        1241,
+        1755
+      ],
+      "frameOuter": [
+        0.0419,
+        0.0296,
+        0.9573,
+        0.9698
+      ],
+      "frameBandPx": {
+        "top": 52,
+        "bottom": 53,
+        "left": 52,
+        "right": 53
+      },
+      "frameHole": [
+        0.0645,
+        0.045,
+        0.9347,
+        0.9544
+      ],
+      "frameGreenRGB": [
+        48,
+        152,
+        48
+      ],
+      "header": [
+        0.3231,
+        0.086,
+        0.9202,
+        0.1499
+      ],
+      "verseText": [
+        0.1507,
+        0.1499,
+        0.8485,
+        0.7191
+      ],
+      "legendBox": [
+        0.0725,
+        0.8313,
+        0.9267,
+        0.9174
+      ],
+      "legendRows": 2,
+      "legendBorderRGB": [
+        139,
+        139,
+        139
+      ],
+      "lowerThirdInkPx": 7386,
+      "creditBottom": 0.9402,
+      "pageSizePt": "595.22 x 842 pts (A4)",
+      "vector": true,
+      "rasterImagesOnPage": 0,
+      "headerText": [
+        "‫א‬‫א‬‫א‬",
+        "(4) $tγè?$tƒ#u™uρ îπ©ŠeÅ3⊗uuΒ ≈ ÌÉ|ξøƒ Çò}$# äοu‘θß™ …"
+      ]
+    }
+  },
+  "notes": [
+    "Presence on extra pages [50, 200, 300, 400, 550]: {'frame': [True], 'header': [True], 'legend': [True], 'credit': [True]}.",
+    "Frame outer (identical on all sampled pages unless listed): [(0.0419, 0.0296, 0.9573, 0.9698)].",
+    "Warsh ring fit: ring hole mapped onto this frame outer = [0.0678, 0.0483, 0.9302, 0.9502]; measured page hole = [0.0645, 0.045, 0.9347, 0.9544]; mapped-minus-measured = [0.0033, 0.0033, -0.0045, -0.0042] (ring hole ~0.003-0.005 smaller on every side: bands would overlap the white margin by ~4-8px at 150dpi, well clear of the verse text at x>=0.147). Frame green identical to Warsh: RGB [48, 152, 48].",
+    "Header bbox varies across sampled pages: [(0.1515, 0.0877, 0.9186, 0.1499), (0.3231, 0.086, 0.9202, 0.1499), (0.6326, 0.0877, 0.9186, 0.1111)] (surah-start / final-page layout on the differing pages).",
+    "Legend box identical on regular pages [0.0701, 0.833, 0.9243, 0.9191]; p604 (final page) differs by ~0.002 only: [0.0725, 0.8313, 0.9267, 0.9174]. Method re-verified against the Warsh reference: header [0.6326, 0.0877, 0.9186, 0.1111] vs reference [0.632-0.919, 0.088-0.111]; frame outer [0.0419, 0.0296, 0.9573, 0.9698] vs reference [0.040-0.958, 0.028-0.971]; hole [0.0645, 0.045, 0.9347, 0.9544] vs reference [0.066-0.932, 0.047-0.952].",
+    "creditBottom 0.9402 is the last ink row of the credit line; the 0.949 constant in enlarged_page.dart includes ~0.009 padding below the ink, so this is consistent, not a discrepancy."
+  ],
+  "extraPagesPresence": {
+    "50": {
+      "frame": true,
+      "header": true,
+      "legend": true,
+      "credit": true
+    },
+    "200": {
+      "frame": true,
+      "header": true,
+      "legend": true,
+      "credit": true
+    },
+    "300": {
+      "frame": true,
+      "header": true,
+      "legend": true,
+      "credit": true
+    },
+    "400": {
+      "frame": true,
+      "header": true,
+      "legend": true,
+      "credit": true
+    },
+    "550": {
+      "frame": true,
+      "header": true,
+      "legend": true,
+      "credit": true
+    }
+  }
+}

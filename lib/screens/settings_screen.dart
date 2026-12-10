@@ -17,7 +17,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   LaunchMode _mode = LaunchMode.home;
   bool _loaded = false;
 
-  // تكبير نص مصحف ورش — الجزء 18 (تجريبي، الافتراضي مفعّل).
+  // تكبير نص المصاحف (الافتراضي مفعّل).
   bool _enlarged = true;
 
   @override
@@ -80,12 +80,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
           ),
           const SizedBox(height: 24),
-          const _SectionTitle('تكبير نص المصحف (تجريبي)'),
+          const _SectionTitle('تكبير نص المصحف'),
           Card(
             child: SwitchListTile(
-              title: const Text('تكبير نص مصحف ورش — الجزء 18'),
+              title: const Text('تكبير نص المصاحف'),
               subtitle: const Text(
-                'يكبّر نص صفحات الجزء الثامن عشر من مصحف ورش مع بقاء الإطار الأخضر، لتسهيل القراءة. أوقفها للعودة للعرض العادي.',
+                'يكبّر نص صفحات المصاحف الواحد والعشرين كلها مع بقاء إطار كل مصحف وصندوق ألوانه، لتسهيل القراءة. أوقفها للعودة للعرض العادي.',
               ),
               value: _enlarged,
               activeThumbColor: green,

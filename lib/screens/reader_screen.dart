@@ -140,9 +140,9 @@ class _ReaderScreenState extends State<ReaderScreen> {
   int get _firstPage => _primary.book.firstPage;
   int get _lastPage => _primary.book.lastPage;
 
-  // تكبير نص صفحات مصحف ورش — الجزء 18 (تجريبي). يُحمَّل من
-  // الإعدادات قبل فتح الجلسة الأولى حتى تُصيَّر الصفحات الأولى
-  // بالوضع الصحيح من البداية.
+  // تكبير نص صفحات المصاحف. يُحمَّل من الإعدادات قبل فتح
+  // الجلسة الأولى حتى تُصيَّر الصفحات الأولى بالوضع الصحيح
+  // من البداية.
   bool _enlargedText = true;
 
   @override
@@ -227,9 +227,9 @@ class _ReaderScreenState extends State<ReaderScreen> {
     session.rendering.add(pageNumber);
     try {
       final page = await doc.getPage(pageNumber);
-      // صفحات الجزء 18 من ورش تُصيَّر بدقة أعلى ثم تُعاد صياغتها
-      // بخط أكبر (مع الإطار الأخضر) إن كان التكبير مفعّلًا؛
-      // باقي الصفحات والمصاحف تُصيَّر كالمعتاد.
+      // صفحات المصاحف تُصيَّر بدقة أعلى ثم تُعاد صياغتها
+      // بخط أكبر (مع إطارها وصندوق ألوانها) إن كان التكبير
+      // مفعّلًا؛ المتون تُصيَّر كالمعتاد.
       final enlarge =
           _enlargedText && isEnlargedPage(session.book.id, pageNumber);
       final renderWidth = enlarge
@@ -241,7 +241,8 @@ class _ReaderScreenState extends State<ReaderScreen> {
         height: height,
         format: PdfPageImageFormat.jpeg,
         backgroundColor: '#FFFFFF',
-        quality: 90,
+        quality:
+            enlarge ? WarshPageGeometry.enlargedJpegQuality : 90,
       );
       await page.close();
       if (image != null && mounted) {
@@ -249,8 +250,19 @@ class _ReaderScreenState extends State<ReaderScreen> {
         if (enlarge) {
           // عند أي فشل في إعادة الصياغة تبقى الصورة الأصلية.
           try {
-            final ring = await loadWarshRingImage();
-            final enlarged = await enlargeWarshPage(bytes, ring);
+            final profile = mushafProfileFor(session.book.id);
+            final greenRing = profile?.frame == MushafFrameKind.green
+                ? await loadWarshRingImage()
+                : null;
+            final starRing = profile?.frame == MushafFrameKind.blueStar
+                ? await loadStarRingImage()
+                : null;
+            final enlarged = await enlargeMushafPage(
+              session.book.id,
+              bytes,
+              greenRing: greenRing,
+              starRing: starRing,
+            );
             if (enlarged != null) bytes = enlarged;
           } catch (_) {
             // تبقى الصورة الأصلية دون تكبير.

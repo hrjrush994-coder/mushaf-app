@@ -1,0 +1,186 @@
+{
+  "bookId": "10",
+  "asset": "assets/mushaf-10-hafs.pdf",
+  "totalPages": 604,
+  "pageSizePt": "595.22 x 842 pts (A4)",
+  "pages": {
+    "2": {
+      "frameOuter": null,
+      "frameHole": null,
+      "frameBand": null,
+      "frameGreenMedianRGB": null,
+      "header": null,
+      "headerColor": null,
+      "verseText": [
+        0.1934,
+        0.294,
+        0.8034,
+        0.5835
+      ],
+      "legendBox": null,
+      "legendMethod": null,
+      "creditBottom": null,
+      "nonwhiteBBox": [
+        0.1934,
+        0.2934,
+        0.8034,
+        0.584
+      ],
+      "imageSizePx": [
+        1241,
+        1755
+      ],
+      "vector": true,
+      "embeddedImages": {},
+      "textFirstLines": [
+        " °QXmV W\u0019Ù",
+        "\u0007\u0006 ÅQXqSÀy "
+      ],
+      "pageSizePt": "595.22 x 842 pts (A4)"
+    },
+    "100": {
+      "frameOuter": null,
+      "frameHole": null,
+      "frameBand": null,
+      "frameGreenMedianRGB": null,
+      "header": null,
+      "headerColor": null,
+      "verseText": [
+        0.1499,
+        0.2724,
+        0.8469,
+        0.7242
+      ],
+      "legendBox": null,
+      "legendMethod": null,
+      "creditBottom": null,
+      "nonwhiteBBox": [
+        0.1499,
+        0.2718,
+        0.8477,
+        0.7248
+      ],
+      "imageSizePx": [
+        1241,
+        1755
+      ],
+      "vector": true,
+      "embeddedImages": {},
+      "textFirstLines": [
+        "©ÛÙÏ\\i°",
+        "XSÙ"
+      ],
+      "pageSizePt": "595.22 x 842 pts (A4)"
+    },
+    "342": {
+      "frameOuter": null,
+      "frameHole": null,
+      "frameBand": null,
+      "frameGreenMedianRGB": null,
+      "header": null,
+      "headerColor": null,
+      "verseText": [
+        0.1491,
+        0.2177,
+        0.8461,
+        0.7624
+      ],
+      "legendBox": null,
+      "legendMethod": null,
+      "creditBottom": null,
+      "nonwhiteBBox": [
+        0.1483,
+        0.2171,
+        0.8469,
+        0.763
+      ],
+      "imageSizePx": [
+        1241,
+        1755
+      ],
+      "vector": true,
+      "embeddedImages": {},
+      "textFirstLines": [
+        " DSÄ=°%ØUÀ-Ù",
+        "\u0007\u0006 ÅQXqSÀy "
+      ],
+      "pageSizePt": "595.22 x 842 pts (A4)"
+    },
+    "500": {
+      "frameOuter": null,
+      "frameHole": null,
+      "frameBand": null,
+      "frameGreenMedianRGB": null,
+      "header": null,
+      "headerColor": null,
+      "verseText": [
+        0.1475,
+        0.2724,
+        0.8485,
+        0.7271
+      ],
+      "legendBox": null,
+      "legendMethod": null,
+      "creditBottom": null,
+      "nonwhiteBBox": [
+        0.1467,
+        0.2718,
+        0.8493,
+        0.7276
+      ],
+      "imageSizePx": [
+        1241,
+        1755
+      ],
+      "vector": true,
+      "embeddedImages": {},
+      "textFirstLines": [
+        "\u0006SÈ5\b[\u0011 \u0007\\-¯\u0012 \u0007,%×SV\b \\s­sÕHXk°",
+        "\u0004\u0007\u0006 W3\u0007cU WDSÄB×mWc Y |ÚÏ°\b\u0006°"
+      ],
+      "pageSizePt": "595.22 x 842 pts (A4)"
+    },
+    "604": {
+      "frameOuter": null,
+      "frameHole": null,
+      "frameBand": null,
+      "frameGreenMedianRGB": null,
+      "header": null,
+      "headerColor": null,
+      "verseText": [
+        0.1483,
+        0.1219,
+        0.8477,
+        0.7994
+      ],
+      "legendBox": null,
+      "legendMethod": null,
+      "creditBottom": null,
+      "nonwhiteBBox": [
+        0.1475,
+        0.1214,
+        0.8485,
+        0.8479
+      ],
+      "imageSizePx": [
+        1241,
+        1755
+      ],
+      "vector": true,
+      "embeddedImages": {},
+      "textFirstLines": [
+        " ­©_ZÙc ¨Ó_\u0007\u0006 ÅQXqSÀy ",
+        "*( ) \u0007WIÉ\"\u0007Wc\u0006XÄXT ÏRjG¦\u0016¤XX%*"
+      ],
+      "pageSizePt": "595.22 x 842 pts (A4)"
+    }
+  },
+  "notes": [
+    "no header text on any sampled page (p604 dark pixels in the header band are verse text: verse starts at y 0.1219 on the last page)",
+    "no legend box detected on any sampled page (gray-row + dark-run methods)",
+    "NO green frame on any sampled page (bare verse-text pages)",
+    "pure vector (pdfimages finds no embedded images)"
+  ],
+  "headerText": null,
+  "rasterScan": false
+}

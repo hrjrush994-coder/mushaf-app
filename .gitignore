@@ -45,3 +45,6 @@ app.*.map.json
 
 # iOS
 /ios/Pods/
+
+# Test data: rendered mushaf pages (generated, ~50MB)
+test/testdata/

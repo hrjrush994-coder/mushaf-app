@@ -1,0 +1,188 @@
+{
+  "bookId": "14",
+  "asset": "assets/mushaf-14-dori-kisai.pdf",
+  "totalPages": 604,
+  "pageSizePt": "595.22 x 842 pts (A4)",
+  "pages": {
+    "2": {
+      "frameOuter": null,
+      "frameHole": null,
+      "frameBand": null,
+      "frameGreenMedianRGB": null,
+      "header": null,
+      "headerColor": null,
+      "verseText": [
+        0.1902,
+        0.3721,
+        0.8066,
+        0.6581
+      ],
+      "legendBox": null,
+      "legendMethod": null,
+      "creditBottom": null,
+      "nonwhiteBBox": [
+        0.1902,
+        0.3721,
+        0.8066,
+        0.6587
+      ],
+      "imageSizePx": [
+        1241,
+        1755
+      ],
+      "vector": true,
+      "embeddedImages": {},
+      "textFirstLines": [
+        "Á °Q]m[ \\\u0019Ù",
+        "\u0007\u0006 ÅQ]qSÀy Â"
+      ],
+      "pageSizePt": "595.22 x 842 pts (A4)"
+    },
+    "100": {
+      "frameOuter": null,
+      "frameHole": null,
+      "frameBand": null,
+      "frameGreenMedianRGB": null,
+      "header": null,
+      "headerColor": null,
+      "verseText": [
+        0.1604,
+        0.2,
+        0.8356,
+        0.6513
+      ],
+      "legendBox": null,
+      "legendMethod": null,
+      "creditBottom": null,
+      "nonwhiteBBox": [
+        0.1604,
+        0.1994,
+        0.8364,
+        0.6519
+      ],
+      "imageSizePx": [
+        1241,
+        1755
+      ],
+      "vector": true,
+      "embeddedImages": {},
+      "textFirstLines": [
+        "®TZ ×1Å\u0016¦ÁÝ5Z \u0006rV\"\\Ã ×S[",
+        "]T \u0004 ]Ä\u0004\u0006aiXMÁ ¦½Ôª Ù"
+      ],
+      "pageSizePt": "595.22 x 842 pts (A4)"
+    },
+    "342": {
+      "frameOuter": null,
+      "frameHole": null,
+      "frameBand": null,
+      "frameGreenMedianRGB": null,
+      "header": null,
+      "headerColor": null,
+      "verseText": [
+        0.1612,
+        0.208,
+        0.8348,
+        0.7493
+      ],
+      "legendBox": null,
+      "legendMethod": null,
+      "creditBottom": null,
+      "nonwhiteBBox": [
+        0.1604,
+        0.208,
+        0.8356,
+        0.7499
+      ],
+      "imageSizePx": [
+        1241,
+        1755
+      ],
+      "vector": true,
+      "embeddedImages": {},
+      "textFirstLines": [
+        "Á \\DSÄ=°%ØUÀ-Ù",
+        "\u0007\u0006 ÅQ]qSÀy Â"
+      ],
+      "pageSizePt": "595.22 x 842 pts (A4)"
+    },
+    "500": {
+      "frameOuter": null,
+      "frameHole": null,
+      "frameBand": null,
+      "frameGreenMedianRGB": null,
+      "header": null,
+      "headerColor": null,
+      "verseText": [
+        0.1604,
+        0.1806,
+        0.8356,
+        0.6712
+      ],
+      "legendBox": null,
+      "legendMethod": null,
+      "creditBottom": null,
+      "nonwhiteBBox": [
+        0.1595,
+        0.1801,
+        0.8364,
+        0.6712
+      ],
+      "imageSizePx": [
+        1241,
+        1755
+      ],
+      "vector": true,
+      "embeddedImages": {},
+      "textFirstLines": [
+        "\u0007a-¯\u0012 \u0007,%×S[\b as­sÕH\\=°",
+        "\u0004\u0007\u0006 \\3\u0007cZ \\DSÄB×m\\c Y ÚÏ°\b\u0006°"
+      ],
+      "pageSizePt": "595.22 x 842 pts (A4)"
+    },
+    "604": {
+      "frameOuter": null,
+      "frameHole": null,
+      "frameBand": null,
+      "frameGreenMedianRGB": null,
+      "header": null,
+      "headerColor": null,
+      "verseText": [
+        0.1604,
+        0.1909,
+        0.8348,
+        0.7402
+      ],
+      "legendBox": null,
+      "legendMethod": null,
+      "creditBottom": null,
+      "nonwhiteBBox": [
+        0.1595,
+        0.1903,
+        0.8356,
+        0.7402
+      ],
+      "imageSizePx": [
+        1241,
+        1755
+      ],
+      "vector": true,
+      "embeddedImages": {},
+      "textFirstLines": [
+        "(4) \u0007\\IÉ\"\u0007\\c\u0006]Ä]T ÏRjG¦\u0016¤]]%    ­©dZÙc ¨Ó_\u0007\u0006 ÅQ]qSÀy e",
+        "HIJ"
+      ],
+      "pageSizePt": "595.22 x 842 pts (A4)"
+    }
+  },
+  "notes": [
+    "no legend box detected on any sampled page (gray-row + dark-run methods)",
+    "NO green frame on any sampled page (bare verse-text pages)",
+    "no header text detected on any sampled page",
+    "pure vector (pdfimages finds no embedded images)",
+    "NO Warsh geometry applies: bare vector verse-text pages — no green frame, no header, no legend box, no credit line on any sampled page (pp. 2/100/342/500/604; spot-checked pp. 1/50/200/400/603 also bare except p.1 title page). Verse text is NARROWER than Warsh: x 0.160-0.836; verse y0 varies per page (0.181-0.208, p.2 0.372) and y1 0.65-0.75: per-page verse-bbox detection REQUIRED. No ring to reuse; adding the Warsh ring as a new frame would be a design decision.",
+    "Warsh ref: frame outer [0.0419,0.0296,0.9573,0.9698], hole [0.066,0.047,0.932,0.952], header x 0.632-0.919 y 0.088-0.111 (black), verse text x 0.149-0.849, legend box x 0.064-0.923 y 0.833-0.919, credit bottom 0.949 (fallback) / 0.940 measured, green (48,152,48) antialiased / (0,128,0) core, pure vector."
+  ],
+  "headerText": null,
+  "rasterScan": false
+}

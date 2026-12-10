@@ -1,21 +1,20 @@
-// تكبير نص صفحات مصحف ورش — الجزء 18 (تجريبي).
+// تكبير نص صفحات المصاحف — النسخة النهائية.
 //
 // الفكرة: صفحات المصحف تُعرض كاملة على الشاشة فيصغر الخط؛
 // فتُعاد صياغة الصفحة بتكبير كتلة النص (الآيات) وإعادة تركيب
-// الإطار الأخضر وصندوق الألوان وسطر إسلام ويب حولها، مع فراغ
-// أبيض واضح بين النص والإطار. التطبيق تجريبي على جزء واحد
-// فقط من مصحف ورش (الجزء 18: صفحات 342–361) لاختباره على
-// الهاتف قبل تعميمه.
+// الإطار وصندوق الألوان وسطر إسلام ويب (أو رقم الصفحة) حولها،
+// مع فراغ أبيض واضح بين النص والإطار. يعمل على المصاحف
+// الواحد والعشرين كلها، وكل صفحاتها — لا على المتون.
 //
 // يُحفظ الخيار في SharedPreferences بالمفتاح `enlarged_text`
-// (قيمة منطقية، والافتراضي مفعّل في التجربة).
+// (قيمة منطقية، والافتراضي مفعّل).
 
 import 'package:shared_preferences/shared_preferences.dart';
 
 class EnlargedTextStore {
   static const String key = 'enlarged_text';
 
-  /// الافتراضي مفعّل (التجربة على الجزء 18).
+  /// الافتراضي مفعّل.
   static Future<bool> get() async {
     final prefs = await SharedPreferences.getInstance();
     return prefs.getBool(key) ?? true;
@@ -27,8 +26,35 @@ class EnlargedTextStore {
   }
 }
 
-/// هل تُكبَّر هذه الصفحة؟ مصحف ورش فقط، والجزء 18 فقط
-/// (صفحات 342–361). باقي المصاحف والصفحات تعرض كالمعتاد.
+/// المصاحف الواحد والعشرون التي يُكبَّر نصّها (كل الصفحات).
+/// المتون (shatibiyyah/jazariyyah/tuhfa) ليست منها.
+const Set<String> enlargedMushafIds = <String>{
+  'qaloon',
+  'warsh',
+  'albuzi',
+  'qunbol',
+  'dori-abi-amr',
+  'alsosi',
+  'hesham',
+  'thakwaan',
+  'shuaba',
+  'hafs',
+  'khalaf',
+  'khallad',
+  'alhareth',
+  'dori-kisai',
+  'wardan',
+  'jammaz',
+  'ruwis',
+  'rawh',
+  'edris',
+  'eshaq',
+  'warsh-asbahani',
+};
+
+/// هل تُكبَّر هذه الصفحة؟ أي مصحف من الواحد والعشرين، وأي
+/// صفحة فيه. عند فشل إعادة الصياغة في أي صفحة يعرض القارئ
+/// الصورة الأصلية كما هي.
 bool isEnlargedPage(String bookId, int page) {
-  return bookId == 'warsh' && page >= 342 && page <= 361;
+  return enlargedMushafIds.contains(bookId);
 }
