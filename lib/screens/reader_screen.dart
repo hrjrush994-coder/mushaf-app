@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io' show Platform;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -8,6 +9,7 @@ import '../data/bookmarks.dart';
 import '../data/books.dart';
 import '../data/enlarged_page.dart';
 import '../data/enlarged_text.dart';
+import '../data/page_cache.dart';
 import '../data/surahs.dart';
 import '../data/widget_sync.dart';
 import 'listen_button.dart';
@@ -20,6 +22,21 @@ String surahNameForPage(int page) {
   for (final surah in surahs) {
     if (surah.startPage <= page) {
       name = surah.name;
+    } else {
+      break;
+    }
+  }
+  return name;
+}
+
+/// عنوان الباب الذي تقع فيه [page] من فهرس أبواب [book]
+/// (آخر باب بدأ عند الصفحة الحالية أو قبلها)، أو null إن كانت
+/// الصفحة قبل أول باب.
+String? chapterNameForPage(Book book, int page) {
+  String? name;
+  for (final chapter in book.chapters) {
+    if (chapter.page <= page) {
+      name = chapter.title;
     } else {
       break;
     }
@@ -62,6 +79,10 @@ class ReaderScreen extends StatefulWidget {
   final int initialPage;
   final String? title;
 
+  /// تسخين مسبق لمستند كتاب في الخلفية (انظر
+  /// [_ReaderScreenState.warmUp]).
+  static void warmUp(Book book) => _ReaderScreenState.warmUp(book);
+
   @override
   State<ReaderScreen> createState() => _ReaderScreenState();
 }
@@ -74,8 +95,7 @@ class ReaderScreen extends StatefulWidget {
 class _BookSession {
   _BookSession(this.book, int initialPage)
       : controller = PageController(
-          initialPage:
-              (book.clampPage(initialPage) - book.firstPage),
+          initialPage: (book.clampPage(initialPage) - book.firstPage),
         );
 
   final Book book;
@@ -93,7 +113,9 @@ class _BookSession {
   void dispose() {
     controller.dispose();
     cacheTick.dispose();
-    doc?.close();
+    // المستند لا يُغلق: يبقى في ذاكرة المستندات العامة
+    // (_ReaderScreenState._docCache) حتى يُفتح الكتاب نفسه
+    // في المرة التالية فورًا بلا إعادة فتح/تحليل للـ PDF.
   }
 }
 
@@ -102,7 +124,45 @@ class _ReaderScreenState extends State<ReaderScreen> {
   static const double _renderWidth = 1080;
 
   /// أقصى عدد صفحات مصيَّرة نحتفظ بها في الذاكرة لكل جلسة.
-  static const int _maxCachedPages = 9;
+  static const int _maxCachedPages = 15;
+
+  /// مستندات PDF المفتوحة على مستوى التطبيق كله (asset ->
+  /// مستند): فتح مصحف 604 صفحات وتحليله كان يتكرر عند كل
+  /// دخول للقارئ فيظهر انتظار؛ الآن يُفتح كل كتاب مرة واحدة
+  /// في عمر التطبيق ويبقى جاهزًا (كل البيانات محلية أصلًا).
+  static final Map<String, Future<PdfDocument>> _docCache =
+      <String, Future<PdfDocument>>{};
+
+  static Future<PdfDocument> _documentFor(Book book) {
+    // async حتى أي رفض متزامن من pdfx يصل كخطأ مستقبل يُمسك
+    // في warmUp/_openSession لا كاستثناء يوقف المستدعي.
+    final future = _docCache.putIfAbsent(book.asset, () async {
+      return PdfDocument.openAsset(book.asset);
+    });
+    // المستقبل مشترك بين مسخّن ومنتظرين؛ ignore تمنع تقرير
+    // خطأ غير ممسوك إن فشل الفتح قبل أن ينتظره أحد، ومن
+    // ينتظره فعلًا يصله الخطأ كالمعتاد.
+    future.ignore();
+    return future;
+  }
+
+  /// تسخين مسبق: فتح مستند كتاب في الخلفية قبل أن يطلبه
+  /// المستخدم (من الصفحة الرئيسية لآخر كتاب والورد والإجازة)
+  /// حتى يكون الدخول إليه فوريًا.
+  static void warmUp(Book book) {
+    // pdfx يعمل على iOS/Android فقط؛ على غيرهما (اختبارات)
+    // التسخين لا معنى له ويرفضه pdfx.
+    if (!Platform.isIOS && !Platform.isAndroid) {
+      return;
+    }
+    unawaited(() async {
+      try {
+        await _documentFor(book);
+      } catch (_) {
+        _docCache.remove(book.asset);
+      }
+    }());
+  }
 
   final ValueNotifier<bool> _isZoomed = ValueNotifier<bool>(false);
 
@@ -147,10 +207,11 @@ class _ReaderScreenState extends State<ReaderScreen> {
   int get _firstPage => _primary.book.firstPage;
   int get _lastPage => _primary.book.lastPage;
 
-  // تكبير نص صفحات المصاحف. يُحمَّل من الإعدادات قبل فتح
-  // الجلسة الأولى حتى تُصيَّر الصفحات الأولى بالوضع الصحيح
-  // من البداية.
+  // تكبير نص صفحات المصاحف. يُحمَّل من الإعدادات بالتوازي مع
+  // فتح المستند (لا قبله) حتى لا يتأخر فتح الكتاب بانتظار
+  // الإعدادات؛ التصيير وحده ينتظر القيمة عبر [_enlargedReady].
   bool _enlargedText = true;
+  late final Future<void> _enlargedReady;
 
   @override
   void initState() {
@@ -166,11 +227,10 @@ class _ReaderScreenState extends State<ReaderScreen> {
         setState(() => _menuButtonPos = pos);
       }
     });
-    EnlargedTextStore.get().then((value) {
-      if (!mounted) return;
+    _enlargedReady = EnlargedTextStore.get().then((value) {
       _enlargedText = value;
-      _openSession(_primary);
     });
+    _openSession(_primary);
   }
 
   @override
@@ -190,11 +250,8 @@ class _ReaderScreenState extends State<ReaderScreen> {
 
   Future<void> _openSession(_BookSession session) async {
     try {
-      final doc = await PdfDocument.openAsset(session.book.asset);
-      if (!mounted) {
-        await doc.close();
-        return;
-      }
+      final doc = await _documentFor(session.book);
+      if (!mounted) return;
       setState(() => session.doc = doc);
       // بعد تحميل المستند: ثبّت الجلسة على الصفحة الحالية حتى
       // لا تقفز المقارنة لصفحة تانية عند بدئها أو تغييرها.
@@ -205,6 +262,9 @@ class _ReaderScreenState extends State<ReaderScreen> {
       }
       _precacheAround(session, _currentPage);
     } catch (e) {
+      // لا تُبقِ مستقبلًا فاشلًا في الذاكرة: إعادة المحاولة
+      // يجب أن تفتح المستند من جديد.
+      _docCache.remove(session.book.asset);
       if (mounted) {
         setState(() => session.loadError = 'تعذّر فتح الكتاب، حاول مرة أخرى.');
       }
@@ -231,10 +291,12 @@ class _ReaderScreenState extends State<ReaderScreen> {
   }
 
   /// يصيّر صفحة إلى صورة ويحفظها في ذاكرة الجلسة، ثم يُشعِر واجهتها.
+  ///
+  /// الترتيب: ذاكرة الجلسة، ثم ذاكرة القرص (صفحة صُيّرت في
+  /// جلسة سابقة تُعرض فورًا بلا فتح PDF أصلًا)، ثم التصيير
+  /// الكامل مرة واحدة وحفظ نتيجته على القرص للمرات التالية.
   Future<void> _renderPage(_BookSession session, int pageNumber) async {
-    final doc = session.doc;
-    if (doc == null ||
-        session.cache.containsKey(pageNumber) ||
+    if (session.cache.containsKey(pageNumber) ||
         session.rendering.contains(pageNumber) ||
         pageNumber < session.book.firstPage ||
         pageNumber > session.book.lastPage) {
@@ -242,23 +304,37 @@ class _ReaderScreenState extends State<ReaderScreen> {
     }
     session.rendering.add(pageNumber);
     try {
+      await _enlargedReady;
+      final enlarge =
+          _enlargedText && isEnlargedPage(session.book.id, pageNumber);
+      final cached = await PageDiskCache.read(
+        session.book.id,
+        pageNumber,
+        enlarged: enlarge,
+      );
+      if (cached != null) {
+        if (mounted) {
+          session.cache[pageNumber] = cached;
+          _pruneCache(session);
+          session.cacheTick.value++;
+        }
+        return;
+      }
+      final doc = session.doc ?? await _documentFor(session.book);
+      session.doc ??= doc;
       final page = await doc.getPage(pageNumber);
       // صفحات المصاحف تُصيَّر بدقة أعلى ثم تُعاد صياغتها
       // بخط أكبر (مع إطارها وصندوق ألوانها) إن كان التكبير
       // مفعّلًا؛ المتون تُصيَّر كالمعتاد.
-      final enlarge =
-          _enlargedText && isEnlargedPage(session.book.id, pageNumber);
-      final renderWidth = enlarge
-          ? WarshPageGeometry.enlargedRenderWidth
-          : _renderWidth;
+      final renderWidth =
+          enlarge ? WarshPageGeometry.enlargedRenderWidth : _renderWidth;
       final height = renderWidth * page.height / page.width;
       final image = await page.render(
         width: renderWidth,
         height: height,
         format: PdfPageImageFormat.jpeg,
         backgroundColor: '#FFFFFF',
-        quality:
-            enlarge ? WarshPageGeometry.enlargedJpegQuality : 90,
+        quality: enlarge ? WarshPageGeometry.enlargedJpegQuality : 90,
       );
       await page.close();
       if (image != null && mounted) {
@@ -287,6 +363,13 @@ class _ReaderScreenState extends State<ReaderScreen> {
         session.cache[pageNumber] = bytes;
         _pruneCache(session);
         session.cacheTick.value++;
+        // حفظ على القرص: فتح الصفحة نفسها بعد ذلك فوري.
+        unawaited(PageDiskCache.write(
+          session.book.id,
+          pageNumber,
+          bytes,
+          enlarged: enlarge,
+        ));
       }
     } catch (_) {
       // تبقى الصفحة غير مصيَّرة؛ تُعاد المحاولة عند ظهورها.
@@ -303,7 +386,15 @@ class _ReaderScreenState extends State<ReaderScreen> {
   /// بمعدل تحديث الشاشة نفسه (حتى 120 إطارًا في الثانية على أجهزة
   /// ProMotion).
   void _precacheAround(_BookSession session, int page) {
-    for (final p in <int>[page, page + 1, page - 1, page + 2, page - 2]) {
+    for (final p in <int>[
+      page,
+      page + 1,
+      page - 1,
+      page + 2,
+      page - 2,
+      page + 3,
+      page - 3,
+    ]) {
       if (p >= session.book.firstPage && p <= session.book.lastPage) {
         unawaited(_renderPage(session, p));
       }
@@ -314,7 +405,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
   void _pruneCache(_BookSession session) {
     if (session.cache.length <= _maxCachedPages) return;
     final keep = <int>{
-      for (var p = _currentPage - 4; p <= _currentPage + 4; p++) p,
+      for (var p = _currentPage - 7; p <= _currentPage + 7; p++) p,
     };
     session.cache.removeWhere((page, _) => !keep.contains(page));
   }
@@ -355,12 +446,20 @@ class _ReaderScreenState extends State<ReaderScreen> {
     // لصفحة الملحق 12 من أي قارئ، ولا تجاوز لآخر صفحة).
     final target = _primary.book.clampPage(page);
     FocusScope.of(context).unfocus();
+    // جهّز الصفحة الهدف وجيرانها قبل القفز إليها.
+    _precacheAround(_primary, target);
     if (_primary.controller.hasClients) {
-      _primary.controller.animateToPage(
-        target - _primary.book.firstPage,
-        duration: const Duration(milliseconds: 300),
-        curve: Curves.easeInOut,
-      );
+      if ((target - _currentPage).abs() > 2) {
+        // قفزة بعيدة (سورة/علامة/باب): فورية بلا أنيميشن يمرّ
+        // بصفحات وسيطة تُصيَّر في الطريق فيبدو تحميلًا.
+        _primary.controller.jumpToPage(target - _primary.book.firstPage);
+      } else {
+        _primary.controller.animateToPage(
+          target - _primary.book.firstPage,
+          duration: const Duration(milliseconds: 300),
+          curve: Curves.easeInOut,
+        );
+      }
     } else {
       // الـ PDF لم يُفتح بعد (لا PageView مرتبطًا): حدّث الحالة
       // مباشرة، ويثبّت _openSession الصفحة عند اكتمال التحميل.
@@ -589,8 +688,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
     const menuHeight = 220.0;
     final bx = _menuButtonPos.dx * size.width;
     final by = _menuButtonPos.dy * size.height;
-    final top =
-        (by - 40).clamp(60.0, size.height - menuHeight - 60.0);
+    final top = (by - 40).clamp(60.0, size.height - menuHeight - 60.0);
     final left = (bx < size.width / 2 ? bx + 64 : bx - menuWidth - 8)
         .clamp(8.0, size.width - menuWidth - 8.0);
     showMenu<String>(
@@ -880,9 +978,17 @@ class _ReaderScreenState extends State<ReaderScreen> {
     _lastOrientation = orientation;
     // في المقارنة يظهر اسم الكتاب الأساسي في الشريط العلوي،
     // واسم السورة الحيّ في شريط المقارنة نفسه (لا تكرار).
+    // خارج المقارنة: العنوان حيّ دائمًا من الصفحة المعروضة
+    // فعلًا (سورة الصفحة الحالية للمصحف، وباب الصفحة الحالية
+    // للمتن) ويتحدث مع كل تقليبة — لا يثبت على ما اختير من
+    // الفهرس (خطأ أبلغ عنه يوسف 2026-12-12). widget.title
+    // لم يعد يُستخدم لهذا السبب.
     final appBarTitle = secondary != null
         ? _primary.book.title
-        : (widget.title ?? _primary.book.title);
+        : _primary.book.isMushaf
+            ? 'سورة ${surahNameForPage(_currentPage)}'
+            : (chapterNameForPage(_primary.book, _currentPage) ??
+                _primary.book.title);
 
     return Scaffold(
       appBar: hideChrome
@@ -952,12 +1058,30 @@ class _ReaderScreenState extends State<ReaderScreen> {
                     }
                   },
                   itemBuilder: (context) => <PopupMenuEntry<String>>[
+                    // قسم الحفظ: بلا أرقام صفحات (طلب يوسف
+                    // 2026-12-12 — الرقم كان يظهر قبل الحفظ أصلًا).
                     for (final kind in BookmarkKind.values)
                       _bookmarkMenuItem(
                         value: 'set_${kind.name}',
                         kind: kind,
-                        text: 'حفظ ${kind.label} هنا — صفحة $_currentPage',
+                        text: 'حفظ ${kind.label} هنا',
                       ),
+                    // خط فاصل + عنوان «المتابعة:» بين قسم الحفظ
+                    // وعلامات المتابعة المحفوظة تحته.
+                    if (BookmarkKind.values
+                        .any((kind) => _bookmarkOf(kind) != null)) ...[
+                      const PopupMenuDivider(),
+                      const PopupMenuItem<String>(
+                        enabled: false,
+                        child: Text(
+                          'المتابعة:',
+                          style: TextStyle(
+                            fontWeight: FontWeight.bold,
+                            color: Color(0xFF0B6B4F),
+                          ),
+                        ),
+                      ),
+                    ],
                     for (final kind in BookmarkKind.values)
                       if (_bookmarkOf(kind) != null)
                         _bookmarkMenuItem(
@@ -1087,52 +1211,6 @@ class _ReaderScreenState extends State<ReaderScreen> {
         child: Row(
           children: [
             Expanded(
-              flex: 3,
-              child: Row(
-                children: [
-                  IconButton(
-                    icon: const Icon(Icons.fullscreen),
-                    tooltip: 'ملء الشاشة',
-                    color: green,
-                    onPressed: _enterFullScreen,
-                  ),
-                  IconButton(
-                    icon: const Icon(Icons.zoom_in),
-                    tooltip: 'تكبير',
-                    color: green,
-                    onPressed: () {
-                      final next =
-                          (_zoomScale.value + 0.5).clamp(1.0, 4.0);
-                      _zoomScale.value = next;
-                    },
-                  ),
-                  Expanded(
-                    child: ValueListenableBuilder<double>(
-                      valueListenable: _zoomScale,
-                      builder: (context, scale, _) {
-                        return Slider(
-                          value: scale,
-                          min: 1.0,
-                          max: 4.0,
-                          activeColor: green,
-                          label: scale == 1.0
-                              ? 'بدون تكبير'
-                              : 'تكبير ${scale.toStringAsFixed(1)}×',
-                          onChanged: (v) => _zoomScale.value = v,
-                        );
-                      },
-                    ),
-                  ),
-                  IconButton(
-                    icon: const Icon(Icons.zoom_out),
-                    tooltip: 'تصغير',
-                    color: green,
-                    onPressed: () => _zoomScale.value = 1.0,
-                  ),
-                ],
-              ),
-            ),
-            Expanded(
               flex: 1,
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.center,
@@ -1162,6 +1240,51 @@ class _ReaderScreenState extends State<ReaderScreen> {
                 ],
               ),
             ),
+            Expanded(
+              flex: 3,
+              child: Row(
+                children: [
+                  IconButton(
+                    icon: const Icon(Icons.fullscreen),
+                    tooltip: 'ملء الشاشة',
+                    color: green,
+                    onPressed: _enterFullScreen,
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.zoom_in),
+                    tooltip: 'تكبير',
+                    color: green,
+                    onPressed: () {
+                      final next = (_zoomScale.value + 0.5).clamp(1.0, 4.0);
+                      _zoomScale.value = next;
+                    },
+                  ),
+                  Expanded(
+                    child: ValueListenableBuilder<double>(
+                      valueListenable: _zoomScale,
+                      builder: (context, scale, _) {
+                        return Slider(
+                          value: scale,
+                          min: 1.0,
+                          max: 4.0,
+                          activeColor: green,
+                          label: scale == 1.0
+                              ? 'بدون تكبير'
+                              : 'تكبير ${scale.toStringAsFixed(1)}×',
+                          onChanged: (v) => _zoomScale.value = v,
+                        );
+                      },
+                    ),
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.zoom_out),
+                    tooltip: 'تصغير',
+                    color: green,
+                    onPressed: () => _zoomScale.value = 1.0,
+                  ),
+                ],
+              ),
+            ),
           ],
         ),
       ),
@@ -1176,10 +1299,10 @@ class _ReaderScreenState extends State<ReaderScreen> {
   Widget _buildFloatingMenuButton() {
     const buttonSize = 56.0;
     final size = MediaQuery.of(context).size;
-    final x = (_menuButtonPos.dx * size.width)
-        .clamp(0.0, size.width - buttonSize);
-    final y = (_menuButtonPos.dy * size.height)
-        .clamp(0.0, size.height - buttonSize);
+    final x =
+        (_menuButtonPos.dx * size.width).clamp(0.0, size.width - buttonSize);
+    final y =
+        (_menuButtonPos.dy * size.height).clamp(0.0, size.height - buttonSize);
     return Positioned(
       left: x,
       top: y,
@@ -1187,12 +1310,10 @@ class _ReaderScreenState extends State<ReaderScreen> {
         onTap: _showQuickNavMenu,
         onPanUpdate: (details) {
           setState(() {
-            final nx =
-                (_menuButtonPos.dx * size.width + details.delta.dx) /
-                    size.width;
-            final ny =
-                (_menuButtonPos.dy * size.height + details.delta.dy) /
-                    size.height;
+            final nx = (_menuButtonPos.dx * size.width + details.delta.dx) /
+                size.width;
+            final ny = (_menuButtonPos.dy * size.height + details.delta.dy) /
+                size.height;
             _menuButtonPos = Offset(
               nx.clamp(0.0, 1.0),
               ny.clamp(0.0, 1.0),
@@ -1234,40 +1355,9 @@ class _ReaderScreenState extends State<ReaderScreen> {
       );
     }
     final secondary = _secondary;
-    if (_primary.doc == null) {
-      // أثناء التحميل: في وضع المقارنة يظهر شريط المقارنة الموحّد
-      // فورًا (اسم السورة والروايتان معروفان قبل تحميل الـ PDF)،
-      // وتحته مؤشر التحميل بدل الصفحتين.
-      if (secondary != null) {
-        return Column(
-          children: [
-            if (!hideChrome) _buildCompareHeader(),
-            const Expanded(
-              child: Center(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    CircularProgressIndicator(color: Color(0xFF0B6B4F)),
-                    SizedBox(height: 12),
-                    Text('جاري فتح الكتاب...'),
-                  ],
-                ),
-              ),
-            ),
-          ],
-        );
-      }
-      return const Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            CircularProgressIndicator(color: Color(0xFF0B6B4F)),
-            SizedBox(height: 12),
-            Text('جاري فتح الكتاب...'),
-          ],
-        ),
-      );
-    }
+    // لا شاشة تحميل أثناء فتح المستند: الصفحات تُعرض من ذاكرة
+    // القرص فورًا إن وُجدت، والمستند يُفتح بالتوازي للصفحات
+    // التي لم تُصيَّر بعد (انظر _renderPage).
     if (secondary == null) {
       return _buildBookView(_primary);
     }

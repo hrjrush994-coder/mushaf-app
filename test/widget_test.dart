@@ -78,7 +78,8 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
 
-      expect(find.text('ورش عن نافع'), findsOneWidget);
+      // العنوان العلوي حيّ: سورة الصفحة الحالية (17 في البقرة).
+      expect(find.text('سورة البقرة'), findsOneWidget);
 
       // زر المقارنة في الشريط العلوي يفتح قائمة منسدلة صغيرة.
       await tester.tap(find.byIcon(Icons.compare_arrows));
@@ -149,10 +150,15 @@ void main() {
       expect(slider, findsOneWidget);
       expect(tester.getCenter(slider).dy, greaterThan(screenH * 0.8));
 
-      // زرار ملء الشاشة في أسفل اليمين (أول عنصر في صف الزوم RTL).
+      // أزرار التقليب في الربع الأيمن أسفل الشاشة (طلب يوسف
+      // 2026-12-12)، وشريط الزوم في الثلاثة أرباع الباقية.
+      expect(tester.getCenter(find.byIcon(Icons.chevron_right)).dx,
+          greaterThan(screenW * 0.75));
+      expect(tester.getCenter(find.byIcon(Icons.chevron_left)).dx,
+          greaterThan(screenW * 0.75));
       final fullScreen = find.byIcon(Icons.fullscreen);
       expect(fullScreen, findsOneWidget);
-      expect(tester.getTopRight(fullScreen).dx, greaterThan(screenW - 60));
+      expect(tester.getTopRight(fullScreen).dx, lessThan(screenW * 0.75));
       expect(tester.getCenter(fullScreen).dy, greaterThan(screenH * 0.8));
 
       // دايرة التنقّل السريع العائمة: (56×56) وملاصقة لحافة
@@ -240,7 +246,8 @@ void main() {
     expect(ajza.last.startPage, 582);
     // صفحات البداية متزايدة ولا تتجاوز 604
     for (var i = 1; i < surahs.length; i++) {
-      expect(surahs[i].startPage, greaterThanOrEqualTo(surahs[i - 1].startPage));
+      expect(
+          surahs[i].startPage, greaterThanOrEqualTo(surahs[i - 1].startPage));
       expect(surahs[i].startPage, lessThanOrEqualTo(604));
     }
   });
@@ -248,9 +255,8 @@ void main() {
   test('تجميع المصاحف على الأئمة العشرة + الأصبهاني منفردًا', () {
     expect(imamGroups.length, 10);
     // المجموعات تغطي 20 مصحفًا، والأصبهاني وحده في الآخر = 21.
-    final groupedIds = imamGroups
-        .expand((g) => g.bookIds)
-        .toList(growable: false);
+    final groupedIds =
+        imamGroups.expand((g) => g.bookIds).toList(growable: false);
     expect(groupedIds.length, 20);
     expect(groupedIds.toSet().length, 20);
     expect(groupedIds.contains(asbahaniId), isFalse);
@@ -301,6 +307,21 @@ void main() {
     }
     // الجزرية والتحفة في ملف واحد
     expect(jazariyyah.asset, tuhfa.asset);
+    // صفحات أبواب صُحّحت بعد مراجعة كل باب على صفحات الـ PDF
+    // (2026-12-12): كل باب يفتح على صفحة عنوانه بالضبط.
+    int chapterPage(String title) =>
+        shatibiyyah.chapters.firstWhere((c) => c.title == title).page;
+    expect(chapterPage('مطلب أسماء القراء ورواتهم'), 11);
+    expect(chapterPage('اصطلاح النظم'), 13);
+    expect(chapterPage('هاء الكناية'), 21);
+    expect(chapterPage('وقف حمزة وهشام على الهمز'), 27);
+    expect(chapterPage('الجاثية والأحقاف'), 91);
+    expect(chapterPage('ومن سورة المجادلة إلى سورة ق'), 93);
+    // عنوان الباب الحيّ لصفحة ما (لشريط القارئ العلوي).
+    expect(chapterNameForPage(shatibiyyah, 20),
+        'إدغام الحرفين المتقاربين في كلمة وفي كلمتين');
+    expect(chapterNameForPage(shatibiyyah, 21), 'هاء الكناية');
+    expect(chapterNameForPage(shatibiyyah, 22), 'المد والقصر');
   });
 
   testWidgets('البانر يعرض إشارات الحفظ الأربع بألوانها',

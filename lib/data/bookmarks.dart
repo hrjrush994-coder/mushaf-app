@@ -30,8 +30,9 @@ extension BookmarkKindInfo on BookmarkKind {
     }
   }
 
-  /// اللون المميّز البارز للإشارة، كما أقرّه يوسف 2026-12-10:
-  /// علامة 1 أصفر، علامة 2 أزرق، الورد أخضر، الإجازة أحمر.
+  /// اللون المميّز البارز للإشارة: علامة 1 أصفر، علامة 2 أزرق،
+  /// الورد بني (كان أخضر فاختلط بخلفية البانر الخضراء واختفى،
+  /// غيّره يوسف 2026-12-12)، الإجازة أحمر هادئ (كان فاقعًا).
   int get colorValue {
     switch (this) {
       case BookmarkKind.mark1:
@@ -39,9 +40,9 @@ extension BookmarkKindInfo on BookmarkKind {
       case BookmarkKind.mark2:
         return 0xFF1E88E5;
       case BookmarkKind.wird:
-        return 0xFF0B6B4F;
+        return 0xFF6D4C41;
       case BookmarkKind.ijazah:
-        return 0xFFD32F2F;
+        return 0xFF9E3B3B;
     }
   }
 }

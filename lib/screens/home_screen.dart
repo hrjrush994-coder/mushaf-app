@@ -119,6 +119,12 @@ class _HomeScreenState extends State<HomeScreen>
       });
       // حدّث بيانات الودجت بعد كل تحميل للحالة.
       WidgetSync.sync();
+      // سخّن مستندات آخر كتاب والورد والإجازة في الخلفية حتى
+      // يكون فتحها فوريًا بلا انتظار تحميل.
+      for (final bookmark in [lastOpened, wird, ijazah]) {
+        final book = bookmark == null ? null : findBook(bookmark.bookId);
+        if (book != null) ReaderScreen.warmUp(book);
+      }
     }
   }
 
@@ -222,8 +228,7 @@ class _HomeScreenState extends State<HomeScreen>
   }) {
     final isPinned = book != null
         ? _pins.contains(book.id)
-        : group != null &&
-              group.books.every((b) => _pins.contains(b.id));
+        : group != null && group.books.every((b) => _pins.contains(b.id));
     showModalBottomSheet<void>(
       context: context,
       builder: (sheetContext) {
@@ -318,6 +323,9 @@ class _HomeScreenState extends State<HomeScreen>
           ),
         ],
       ),
+      // زرار «أكمل القراءة» على اليمين دائمًا (طلب يوسف
+      // 2026-12-12): في الاتجاه العربي startFloat = يمين.
+      floatingActionButtonLocation: FloatingActionButtonLocation.startFloat,
       floatingActionButton: _lastOpened == null
           ? null
           : FloatingActionButton.extended(
@@ -426,7 +434,7 @@ class _HomeScreenState extends State<HomeScreen>
 
   /// صفوف إشارات الحفظ في البانر: صفّان كحد أقصى، كل صف
   /// إشارتان؛ كل إشارة بلونها المميّز (علامة 1 أصفر، علامة 2
-  /// أزرق، الورد أخضر، الإجازة أحمر).
+  /// أزرق، الورد بني، الإجازة أحمر هادئ).
   List<Widget> _bookmarkChipRows() {
     final items = <({BookmarkKind kind, Bookmark bookmark, IconData icon})>[
       if (_mark1 != null)

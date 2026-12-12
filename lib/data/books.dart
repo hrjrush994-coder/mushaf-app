@@ -2,9 +2,12 @@
 //
 // المصاحف كلها على ترقيم المصحف المدني (604 صفحات) ففهرس السور والأجزاء
 // في [surahs.dart] ينطبق عليها جميعًا.
-// فهارس أبواب المتون مأخوذة من الملفات نفسها: فهرس الشاطبية المطبوع
-// (صفحته المطبوعة + 8 = صفحة الـ PDF، وتحقّقنا منه في موضعين)، وعناوين
-// الأبواب الظاهرة على صفحات الجزرية والتحفة نفسها.
+// فهارس أبواب المتون مأخوذة من الملفات نفسها ومراجعة بابًا بابًا
+// على صفحات الـ PDF (2026-12-12، بعد بلاغ يوسف أن باب هاء
+// الكناية يفتح الصفحة التي قبله): الشاطبية صفحتها المطبوعة + 8
+// = صفحة الـ PDF (فهرسها المطبوع في آخر الكتاب)، وكل عنوان باب
+// شوهد على صفحته؛ والجزرية والتحفة عناوين أبوابهما ظاهرة على
+// الصفحات نفسها وكلها مطابقة.
 
 class Chapter {
   const Chapter({required this.title, required this.page});
@@ -227,22 +230,22 @@ const List<Book> mutun = <Book>[
     chapters: <Chapter>[
       Chapter(title: 'مقدمة التحقيق', page: 3),
       Chapter(title: 'خطة الكتاب', page: 9),
-      Chapter(title: 'مطلب أسماء القراء ورواتهم', page: 10),
+      Chapter(title: 'مطلب أسماء القراء ورواتهم', page: 11),
       Chapter(title: 'الرموز الدالة على القراء ورواتهم منفردين', page: 12),
       Chapter(title: 'الرموز الدالة على القراء ورواتهم مجتمعين', page: 13),
-      Chapter(title: 'اصطلاح النظم', page: 15),
+      Chapter(title: 'اصطلاح النظم', page: 13),
       Chapter(title: 'باب الاستعاذة', page: 16),
       Chapter(title: 'باب البسملة', page: 17),
       Chapter(title: 'باب سورة أم القرآن', page: 17),
       Chapter(title: 'باب الإدغام الكبير', page: 18),
       Chapter(title: 'إدغام الحرفين المتقاربين في كلمة وفي كلمتين', page: 19),
-      Chapter(title: 'هاء الكناية', page: 20),
+      Chapter(title: 'هاء الكناية', page: 21),
       Chapter(title: 'المد والقصر', page: 22),
       Chapter(title: 'الهمزتين من كلمة', page: 23),
       Chapter(title: 'الهمزتين من كلمتين', page: 25),
       Chapter(title: 'الهمز المفرد', page: 26),
       Chapter(title: 'نقل حركة الهمزة إلى الساكن قبلها', page: 27),
-      Chapter(title: 'وقف حمزة وهشام على الهمز', page: 28),
+      Chapter(title: 'وقف حمزة وهشام على الهمز', page: 27),
       Chapter(title: 'الإظهار والإدغام', page: 29),
       Chapter(title: 'ذكر دال إذ', page: 29),
       Chapter(title: 'ذكر دال قد', page: 29),
@@ -297,17 +300,18 @@ const List<Book> mutun = <Book>[
       Chapter(title: 'المؤمن', page: 89),
       Chapter(title: 'فصلت', page: 89),
       Chapter(title: 'الشورى والزخرف والدخان', page: 90),
-      Chapter(title: 'الجاثية والأحقاف', page: 90),
+      Chapter(title: 'الجاثية والأحقاف', page: 91),
       Chapter(title: 'ومن سورة محمد إلى آخر سورة الفتح', page: 91),
       Chapter(title: 'سورة الزلزلة والعاديات', page: 92),
       Chapter(title: 'سورة الواقعة والحديد', page: 93),
-      Chapter(title: 'ومن سورة المجادلة إلى سورة ق', page: 94),
+      Chapter(title: 'ومن سورة المجادلة إلى سورة ق', page: 93),
       Chapter(title: 'سورة القيامة', page: 95),
       Chapter(title: 'سورة النبأ', page: 96),
       Chapter(title: 'سورة الطلاق', page: 96),
       Chapter(title: 'من سورة الملك إلى آخر القرآن', page: 97),
       Chapter(title: 'باب التكبير', page: 98),
-      Chapter(title: 'باب مخارج الحروف وصفاتها التي يحتاج القارئ إليها', page: 99),
+      Chapter(
+          title: 'باب مخارج الحروف وصفاتها التي يحتاج القارئ إليها', page: 99),
     ],
   ),
   Book(

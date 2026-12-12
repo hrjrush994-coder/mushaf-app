@@ -258,11 +258,12 @@ void main() {
       expect(find.text('متن الشاطبية'), findsOneWidget);
       expect(find.text('تحفة الأطفال'), findsOneWidget);
 
-      // التبديل إلى التحفة: الصفحة 5 تُقصّ إلى 13، والعنوان يتغير.
+      // التبديل إلى التحفة: الصفحة 5 تُقصّ إلى 13، والعنوان
+      // العلوي يصبح آخر باب بدأ في الصفحة الحالية.
       await tester.tap(find.text('تحفة الأطفال'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
-      expect(find.text('تحفة الأطفال'), findsOneWidget);
+      expect(find.text('حكم النون والميم المشددتين'), findsOneWidget);
       expect(find.text('متن المقدمة الجزرية'), findsNothing);
     });
   });
@@ -349,15 +350,15 @@ void main() {
       await tester.tap(find.byIcon(Icons.bookmark));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
-      expect(find.text('حفظ علامة 1 هنا — صفحة 17'), findsOneWidget);
-      expect(find.text('حفظ علامة 2 هنا — صفحة 17'), findsOneWidget);
-      expect(find.text('حفظ الورد هنا — صفحة 17'), findsOneWidget);
-      expect(find.text('حفظ الإجازة هنا — صفحة 17'), findsOneWidget);
+      expect(find.text('حفظ علامة 1 هنا'), findsOneWidget);
+      expect(find.text('حفظ علامة 2 هنا'), findsOneWidget);
+      expect(find.text('حفظ الورد هنا'), findsOneWidget);
+      expect(find.text('حفظ الإجازة هنا'), findsOneWidget);
       // بلا إشارات محفوظة بعد: لا عناصر "متابعة".
       expect(find.textContaining('متابعة'), findsNothing);
 
       // حفظ الورد ثم إعادة فتح القائمة: يظهر "متابعة الورد".
-      await tester.tap(find.text('حفظ الورد هنا — صفحة 17'));
+      await tester.tap(find.text('حفظ الورد هنا'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
       await tester.pump(const Duration(milliseconds: 500));
@@ -366,6 +367,7 @@ void main() {
       await tester.tap(find.byIcon(Icons.bookmark));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
+      expect(find.text('المتابعة:'), findsOneWidget);
       expect(find.textContaining('متابعة الورد:'), findsOneWidget);
       expect(find.textContaining('متابعة علامة 1:'), findsNothing);
     });
