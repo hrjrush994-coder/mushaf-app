@@ -1,10 +1,81 @@
-// شاشة الإعدادات: خيار "عند فتح التطبيق"، ولمحة عن التطبيق،
-// ومصادر المصاحف والمتون وشروح المتون.
+// شاشة الإعدادات: خيار "عند فتح التطبيق"، والمظهر والصفحة
+// (الوضع الليلي، الكلمات المفتاحية، لون الصفحة)، ولمحة عن
+// التطبيق، ومصادر المصاحف والمتون وشروح المتون.
 
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../data/enlarged_text.dart';
 import '../data/launch_mode.dart';
+
+/// تفضيلات المظهر والصفحة، محفوظة في SharedPreferences بالمفاتيح:
+/// `dark_mode` (الافتراضي مغلق)، `keywords_shown` (الافتراضي
+/// مفتوح)، `page_bg_yellow` (الافتراضي مغلق = صفحة بيضاء).
+///
+/// الوضع الليلي يلوّن واجهة التطبيق فقط (رمادي غامق) ولا يمسّ
+/// صفحات المصاحف ولا المتون؛ لون الصفحة والكلمات المفتاحية
+/// يخصّان صفحة المصحف المعروضة في القارئ وحده.
+class UiPrefsStore {
+  static const String darkModeKey = 'dark_mode';
+  static const String keywordsShownKey = 'keywords_shown';
+  static const String pageBgYellowKey = 'page_bg_yellow';
+
+  /// لون خلفية الصفحة الأصفر (كريمي دافئ) والأبيض.
+  /// نفس درجة الأصفر الفاتح في خط تصيير الصفحة المكبَّرة.
+  static const Color pageYellow = Color(0xFFFFFEF2);
+  static const Color pageWhite = Colors.white;
+
+  static Future<bool> _get(String key, bool fallback) async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getBool(key) ?? fallback;
+  }
+
+  static Future<void> _set(String key, bool value) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(key, value);
+  }
+
+  static Future<bool> darkMode() => _get(darkModeKey, false);
+  static Future<bool> keywordsShown() => _get(keywordsShownKey, true);
+  static Future<bool> pageBgYellow() => _get(pageBgYellowKey, false);
+
+  static Future<void> setDarkMode(bool value) async {
+    // الحفظ أولًا ثم الإشعار: القارئ يعيد التصيير عند الإشعار
+    // ويقرأ القيمة المحفوظة، فلا يسبق الإشعارُ الحفظَ.
+    await _set(darkModeKey, value);
+    darkModeNotifier.value = value;
+  }
+
+  static Future<void> setKeywordsShown(bool value) async {
+    await _set(keywordsShownKey, value);
+    keywordsShownNotifier.value = value;
+  }
+
+  static Future<void> setPageBgYellow(bool value) async {
+    await _set(pageBgYellowKey, value);
+    pageBgYellowNotifier.value = value;
+  }
+
+  /// يحمّل القيم المحفوظة في المُشعِرات الحية (عند إقلاع
+  /// التطبيق وفتح الإعدادات والقارئ) حتى تنعكس فورًا بلا إعادة
+  /// تشغيل. يفشل بصمت إن غابت المنصة (اختبارات بلا mock).
+  static Future<void> load() async {
+    try {
+      darkModeNotifier.value = await darkMode();
+      keywordsShownNotifier.value = await keywordsShown();
+      pageBgYellowNotifier.value = await pageBgYellow();
+    } catch (_) {
+      // تبقى القيم الافتراضية.
+    }
+  }
+}
+
+/// الحالة الحية لتفضيلات المظهر: يسمعها التطبيق (الثيم) والقارئ
+/// (لون الصفحة والكلمات المفتاحية) فتتحدث الواجهة لحظيًا عند
+/// تبديل أي خيار من الإعدادات.
+final ValueNotifier<bool> darkModeNotifier = ValueNotifier<bool>(false);
+final ValueNotifier<bool> keywordsShownNotifier = ValueNotifier<bool>(true);
+final ValueNotifier<bool> pageBgYellowNotifier = ValueNotifier<bool>(false);
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -20,6 +91,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
   // تكبير نص المصاحف (الافتراضي مفعّل).
   bool _enlarged = true;
 
+  // المظهر والصفحة.
+  bool _darkMode = darkModeNotifier.value;
+  bool _keywordsShown = keywordsShownNotifier.value;
+  bool _pageBgYellow = pageBgYellowNotifier.value;
+
   @override
   void initState() {
     super.initState();
@@ -34,6 +110,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
     EnlargedTextStore.get().then((value) {
       if (mounted) setState(() => _enlarged = value);
     });
+    UiPrefsStore.load().then((_) {
+      if (mounted) {
+        setState(() {
+          _darkMode = darkModeNotifier.value;
+          _keywordsShown = keywordsShownNotifier.value;
+          _pageBgYellow = pageBgYellowNotifier.value;
+        });
+      }
+    });
   }
 
   Future<void> _setMode(LaunchMode mode) async {
@@ -43,7 +128,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    const green = Color(0xFF0B6B4F);
+    // لون التمييز من الثيم: أخضر في النهاري، وأخضر مزرقّ فاتح
+    // على الرمادي الغامق في الليلي.
+    final green = Theme.of(context).colorScheme.primary;
     return Scaffold(
       appBar: AppBar(title: const Text('الإعدادات')),
       body: ListView(
@@ -56,20 +143,20 @@ class _SettingsScreenState extends State<SettingsScreen> {
               onChanged: (mode) {
                 if (mode != null) _setMode(mode);
               },
-              child: const Column(
+              child: Column(
                 children: [
                   RadioListTile<LaunchMode>(
-                    title: Text('فتح آخر موضع'),
-                    subtitle: Text(
+                    title: const Text('فتح آخر موضع'),
+                    subtitle: const Text(
                       'يفتح التطبيق على آخر مصحف أو متن قُرئ، وعلى صفحته.',
                     ),
                     value: LaunchMode.last,
                     activeColor: green,
                   ),
-                  Divider(height: 1),
+                  const Divider(height: 1),
                   RadioListTile<LaunchMode>(
-                    title: Text('فتح الشاشة الرئيسية'),
-                    subtitle: Text(
+                    title: const Text('فتح الشاشة الرئيسية'),
+                    subtitle: const Text(
                       'يفتح التطبيق دائمًا على قائمة المصاحف والمتون.',
                     ),
                     value: LaunchMode.home,
@@ -77,6 +164,66 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ),
                 ],
               ),
+            ),
+          ),
+          const SizedBox(height: 24),
+          const _SectionTitle('المظهر والصفحة'),
+          Card(
+            child: Column(
+              children: [
+                SwitchListTile(
+                  title: const Text('الوضع الليلي'),
+                  subtitle: const Text(
+                    'رمادي غامق لواجهة التطبيق فقط؛ صفحات المصاحف والمتون تبقى كما هي دون أي تغيير.',
+                  ),
+                  value: _darkMode,
+                  activeThumbColor: green,
+                  onChanged: (value) async {
+                    setState(() => _darkMode = value);
+                    await UiPrefsStore.setDarkMode(value);
+                  },
+                ),
+                const Divider(height: 1),
+                SwitchListTile(
+                  title: const Text('الكلمات المفتاحية'),
+                  subtitle: Text(
+                    _keywordsShown
+                        ? 'مفتوحة: تظهر الكلمات المفتاحية أسفل صفحة المصحف.'
+                        : 'مغلقة: تُخفى الكلمات المفتاحية من أسفل صفحة المصحف.',
+                  ),
+                  value: _keywordsShown,
+                  activeThumbColor: green,
+                  onChanged: (value) async {
+                    setState(() => _keywordsShown = value);
+                    await UiPrefsStore.setKeywordsShown(value);
+                  },
+                ),
+                const Divider(height: 1),
+                ListTile(
+                  title: const Text('لون الصفحة'),
+                  subtitle: Text(
+                    _pageBgYellow
+                        ? 'أصفر: خلفية صفحة المصحف صفراء فاتحة.'
+                        : 'أبيض: خلفية صفحة المصحف بيضاء.',
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                  child: SegmentedButton<bool>(
+                    segments: const [
+                      ButtonSegment<bool>(value: false, label: Text('أبيض')),
+                      ButtonSegment<bool>(value: true, label: Text('أصفر')),
+                    ],
+                    selected: <bool>{_pageBgYellow},
+                    showSelectedIcon: false,
+                    onSelectionChanged: (selection) async {
+                      final value = selection.first;
+                      setState(() => _pageBgYellow = value);
+                      await UiPrefsStore.setPageBgYellow(value);
+                    },
+                  ),
+                ),
+              ],
             ),
           ),
           const SizedBox(height: 24),
@@ -218,10 +365,10 @@ class _SectionTitle extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: 8),
       child: Text(
         title,
-        style: const TextStyle(
+        style: TextStyle(
           fontSize: 18,
           fontWeight: FontWeight.bold,
-          color: Color(0xFF0B6B4F),
+          color: Theme.of(context).colorScheme.primary,
         ),
       ),
     );

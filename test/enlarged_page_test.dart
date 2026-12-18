@@ -4,11 +4,16 @@
 //  - بوابة التفعيل (المصاحف الـ21 كلها، كل الصفحات؛ المتون لا).
 //  - جدول الهندسات: 21 ملفًا، ثلاث عائلات، وشرائط تحتوي
 //    المواضع المقيسة لكل مصحف.
-//  - التخطيط العام: مكافئ لورش المعتمَد، وصف علوي
-//    (شعار+ترويسة) للعائلة الزرقاء، وشريط آيات وحده للعارية.
+//  - التخطيط العام: مكافئ لورش المعتمَد، وترويسة وحدها
+//    للعائلة الزرقاء (شعار إسلام ويب محذوف)، وشريط آيات
+//    وحده للعارية. العرض موحَّد: إطار أسود منحني الزوايا،
+//    هوامش متساوية من الجهات الأربع، بلا إطار أخضر/نجوم
+//    وبلا سطر/شعار إسلام ويب، والكلمات المفتاحية بإطار
+//    مزدوج الخطوط (وإخفاؤها يضيّق الهوامش فيكبر النص).
 //  - الكشف العام: صندوق رمادي/أسود/أحمر/فيروزي متقطع،
 //    وترويسة تتوقف عند الفجوة، وإطار حبر للصفحات العارية.
-//  - حلقة النجوم الزرقاء (ثقب شفاف وحواف معتمة).
+//  - العرض النهائي بالبكسل: إطار أسود منحني، لا أخضر،
+//    وخطّا الكلمات المفتاحية المزدوجان.
 //  - خط الأنابيب كاملًا على عيّنة من كل مصحف (صفحات
 //    2/100/342/500/604) — يكتب المخرجات في
 //    `test/testdata/out-all/` مع `manifest.json` فيه
@@ -75,6 +80,30 @@ Future<Uint8List> _syntheticImage(
   image.dispose();
   picture.dispose();
   return data!.buffer.asUint8List();
+}
+
+/// متوسط التدرّج الأفقي المطلق للسطوع داخل مستطيل من
+/// بكسلات RGBA — مقياس حدة: النسخ 1:1 يبقيه كما هو،
+/// وأي إعادة تحجيم/ترشيح يضبّب الحروف فيهبط به بوضوح.
+double _meanAbsGx(Uint8List rgba, int width, ui.Rect rect) {
+  final x0 = rect.left.round();
+  final x1 = rect.right.round();
+  final y0 = rect.top.round();
+  final y1 = rect.bottom.round();
+  var sum = 0.0;
+  var n = 0;
+  for (var y = y0; y < y1; y++) {
+    var i = (y * width + x0) * 4;
+    var prev = (rgba[i] + rgba[i + 1] + rgba[i + 2]) / 3;
+    for (var x = x0 + 1; x < x1; x++) {
+      i += 4;
+      final lum = (rgba[i] + rgba[i + 1] + rgba[i + 2]) / 3;
+      sum += (lum - prev).abs();
+      prev = lum;
+      n++;
+    }
+  }
+  return n == 0 ? 0 : sum / n;
 }
 
 void main() {
@@ -269,8 +298,13 @@ void main() {
       );
 
       // حجم المحتوى: كتلة النص مكبَّرة بنسبة واضحة (~23%).
+      // الارتفاع = هامش + ترويسة + فجوة + آيات + فجوة +
+      // صندوق + هامش ≈ 64+61+12+1460+26+161+64 = 1848.
+      // كان 1920 قبل حذف الإطار الأخضر وسطر إسلام ويب؛
+      // القِصَر هنا حذفٌ مقصود لا فقدان نص (الآيات نفسها
+      // بارتفاعها الكامل أدناه).
       expect(layout.contentWidth, closeTo(1166, 3));
-      expect(layout.contentHeight, closeTo(1920, 3));
+      expect(layout.contentHeight, closeTo(1848, 3));
       // كسب التكبير = عرض الصفحة الأصلية ÷ عرض الصفحة المكبَّرة.
       final gain = pageW / layout.contentWidth;
       expect(gain, greaterThan(1.20));
@@ -283,37 +317,75 @@ void main() {
       expect(layout.versesDst.left, lessThan(90));
       expect(layout.contentWidth - layout.versesDst.right, lessThan(90));
 
-      // الترويسة لازقة فوق: حدّها الأعلى أقل من 60 بكسل من
-      // أعلى المحتوى، وحدّها الأيمن على حدّ شريط الآيات الأيمن.
-      expect(layout.headerDst.top, lessThan(60));
+      // الهوامش متساوية من الجهات الأربع تمامًا بين النص
+      // والإطار الأسود المنحني: الأعلى (فوق الترويسة) =
+      // الأيسر = الأيمن = الأسفل (تحت الصندوق).
+      expect(layout.headerDst.top, closeTo(layout.versesDst.left, 2));
+      expect(layout.contentWidth - layout.versesDst.right,
+          closeTo(layout.versesDst.left, 2));
+      expect(layout.contentHeight - layout.legendDst.bottom,
+          closeTo(layout.versesDst.left, 2));
+      // الترويسة يمينًا: حدّها الأيمن على حدّ شريط الآيات.
       expect(layout.headerDst.right,
           closeTo(layout.versesDst.right, 2));
       expect(layout.headerDst.top, lessThan(layout.versesDst.top));
 
-      // صندوق الألوان متمركز: فراغاه الأيسر والأيمن متساويان.
+      // إطار الكلمات المفتاحية (الخطّان المزدوجان يُرسمان
+      // حوله) على عرض شريط الآيات نفسه، وداخل شريط الصندوق.
+      expect(layout.showLegend, isTrue);
       expect(layout.legendBoxDst.left,
-          closeTo(layout.contentWidth - layout.legendBoxDst.right, 2));
-      // والصندوق داخل شريط الصندوق وعلى حدّيه الأفقيين.
+          closeTo(layout.versesDst.left, 2));
+      expect(layout.legendBoxDst.right,
+          closeTo(layout.versesDst.right, 2));
       expect(layout.legendBoxDst.top,
           greaterThanOrEqualTo(layout.legendDst.top));
       expect(layout.legendBoxDst.bottom,
           lessThanOrEqualTo(layout.legendDst.bottom));
 
-      // سطر إسلام ويب داخل الثقب (يفصله عن أسفله فراغ أبيض
-      // صغير لا خط عائم): ثقب الإطار في المخرجات 9 أجزاء
-      // عند x ‏43–1122‏ من 1166، y ‏44–1875‏ من 1920.
-      expect(layout.creditDst.left, greaterThan(43));
-      expect(layout.creditDst.right, lessThan(1122));
-      expect(layout.creditDst.bottom, lessThan(1875));
-      // والفراغ تحته (حتى أسفل المحتوى) نحو 70 بكسل لا أكثر.
-      expect(layout.contentHeight - layout.creditDst.bottom,
-          closeTo(70, 5));
+      // سطر إسلام ويب محذوف من العرض نهائيًا: مستطيل فارغ،
+      // ولا مساحة محجوزة له تحت الصندوق (الهامش الأسفل هو
+      // الهامش المتساوي نفسه أعلاه).
+      expect(layout.creditDst.width, 0);
+      expect(layout.creditDst.height, 0);
     });
 
-    test('صندوق منخفض (يتبع نصًا أطول) لا يُخرج النص عن الثقب', () {
+    test('إخفاء الكلمات المفتاحية يضيّق الهوامش فيكبر النص', () {
+      const legend =
+          LegendBounds(top: 0.833, bottom: 0.919, creditBottom: 0.949);
+      final shown = computeEnlargedLayout(
+        pageWidth: 1440,
+        pageHeight: 2036,
+        legend: legend,
+      );
+      final hidden = computeEnlargedLayout(
+        pageWidth: 1440,
+        pageHeight: 2036,
+        legend: legend,
+        keywordsShown: false,
+      );
+      // بلا صندوق وبلا خطّيه المزدوجين.
+      expect(hidden.showLegend, isFalse);
+      expect(hidden.legendDst.width, 0);
+      expect(hidden.legendBoxDst.width, 0);
+      // الهامش يضيق من 64 إلى 40 (عند شريط 1038) فيصغر
+      // عرض المحتوى ويزيد كسب التكبير على الشاشة.
+      expect(hidden.versesDst.left, closeTo(40, 2));
+      expect(hidden.contentWidth, closeTo(1118, 3));
+      expect(hidden.contentWidth, lessThan(shown.contentWidth));
+      expect(1440 / hidden.contentWidth,
+          greaterThan(1440 / shown.contentWidth));
+      // والهوامش ما زالت متساوية من الجهات الأربع.
+      expect(hidden.headerDst.top, closeTo(hidden.versesDst.left, 2));
+      expect(hidden.contentHeight - hidden.versesDst.bottom,
+          closeTo(hidden.versesDst.left, 2));
+      expect(hidden.creditDst.width, 0);
+    });
+
+    test('صندوق منخفض (يتبع نصًا أطول) يطوّل المحتوى بهوامش متساوية',
+        () {
       // صندوق منخفض افتراضي (صفحات الأسطر الكثيرة): التخطيط
-      // يجب أن يتكيّف فيطول المحتوى ويبقى سطر إسلام ويب
-      // داخل الثقب بفراغ أبيض تحته.
+      // يتكيّف فيطول المحتوى مع الآيات الأطول، ويبقى الهامش
+      // الأسفل مساويًا لبقية الهوامش وبلا سطر إسلام ويب.
       const legend =
           LegendBounds(top: 0.88, bottom: 0.95, creditBottom: 0.965);
       final layout = computeEnlargedLayout(
@@ -321,10 +393,14 @@ void main() {
         pageHeight: 2036,
         legend: legend,
       );
-      // ثقب الإطار السفلي عند نحو 0.977 من ارتفاع المحتوى.
-      expect(layout.creditDst.bottom / layout.contentHeight,
-          lessThan(0.975));
-      expect(layout.contentHeight, greaterThan(1900));
+      // هامش+ترويسة+فجوة+آيات أطول+فجوة+صندوق+هامش ≈ 1916.
+      expect(layout.contentHeight, closeTo(1916, 3));
+      expect(layout.contentHeight - layout.legendDst.bottom,
+          closeTo(layout.versesDst.left, 2));
+      expect(layout.legendBoxDst.bottom,
+          lessThanOrEqualTo(layout.legendDst.bottom));
+      expect(layout.creditDst.width, 0);
+      expect(layout.creditDst.height, 0);
       // والنص ما زال متمركزًا.
       expect(layout.versesDst.left,
           closeTo(layout.contentWidth - layout.versesDst.right, 2));
@@ -362,9 +438,10 @@ void main() {
         profile: profile,
         geo: geo,
       );
-      // الترويسة والآيات والصندوق والتذييل في المواضع نفسها
-      // (بكسلان)؛ وعرض المحتوى نفسه.
+      // الترويسة والآيات والصندوق في المواضع نفسها
+      // (بكسلان)؛ وعرض المحتوى نفسه وارتفاعه تقريبًا.
       expect(general.contentWidth, legacy.contentWidth);
+      expect(general.contentHeight, closeTo(legacy.contentHeight, 2));
       expect(general.headerDst.right,
           closeTo(legacy.headerDst.right, 2));
       expect(general.headerDst.top,
@@ -375,14 +452,32 @@ void main() {
           closeTo(legacy.versesDst.height, 2));
       expect(general.legendDst!.top,
           closeTo(legacy.legendDst.top, 2));
-      expect(general.footerDst!.top,
-          closeTo(legacy.creditDst.top, 2));
-      // النص متمركز والفراغان متساويان.
+      // لا شعار ولا تذييل إسلام ويب في المسارين.
+      expect(general.logoSrc, isNull);
+      expect(general.logoDst, isNull);
+      expect(general.footerSrc, isNull);
+      expect(general.footerDst, isNull);
+      expect(legacy.creditDst.width, 0);
+      // إطار الكلمات المفتاحية موجود للخطّين المزدوجين،
+      // على عرض الآيات وداخل شريط الصندوق.
+      expect(general.showLegend, isTrue);
+      expect(general.legendBoxDst, isNotNull);
+      expect(general.legendBoxDst!.left,
+          closeTo(general.versesDst.left, 2));
+      expect(general.legendBoxDst!.right,
+          closeTo(general.versesDst.right, 2));
+      expect(general.legendBoxDst!.bottom,
+          lessThanOrEqualTo(general.legendDst!.bottom));
+      // النص متمركز والهوامش متساوية من الجهات الأربع.
       expect(general.versesDst.left,
           closeTo(general.contentWidth - general.versesDst.right, 2));
+      expect(general.headerDst.top,
+          closeTo(general.versesDst.left, 2));
+      expect(general.contentHeight - general.legendDst!.bottom,
+          closeTo(general.versesDst.left, 2));
     });
 
-    test('العائلة الزرقاء: شعار يسارًا وترويسة يمينًا في صف واحد',
+    test('العائلة الزرقاء: ترويسة وحدها يمينًا، بلا شعار إسلام ويب',
         () {
       const pageW = 1241;
       const pageH = 1755;
@@ -403,25 +498,33 @@ void main() {
         profile: profile,
         geo: geo,
       );
-      // الصف العلوي (شعار+ترويسة) أوسع من شريط الآيات،
-      // فيتّسع المحتوى له ويبقى شريط الآيات متمركزًا.
-      expect(layout.contentWidth, greaterThan(layout.versesDst.width));
+      // شعار إسلام ويب محذوف: لا شريط شعار ولا تذييل،
+      // فلا يوسّع الصف العلوي المحتوى؛ العرض = شريط
+      // الآيات (نحو 759) + هامشان متساويان ≈ 853.
+      expect(layout.logoSrc, isNull);
+      expect(layout.logoDst, isNull);
+      expect(layout.footerSrc, isNull);
+      expect(layout.footerDst, isNull);
+      expect(layout.contentWidth, closeTo(853, 3));
       expect(layout.versesDst.left,
           closeTo(layout.contentWidth - layout.versesDst.right, 2));
-      // الشعار على الحد الأيسر، والترويسة على الحد الأيمن.
-      expect(layout.logoDst!.left,
-          closeTo(layout.versesDst.left, 80));
+      // الترويسة وحدها في الصف العلوي، يمينًا على حدّ
+      // الآيات الأيمن، وهامشها الأعلى = الهامش الأيسر.
       expect(layout.headerDst.right,
-          closeTo(layout.contentWidth - layout.versesDst.left, 2));
-      // الترويسة والشعار في الصف نفسه (متداخلان رأسيًا).
-      expect(layout.headerDst.top, greaterThanOrEqualTo(0));
+          closeTo(layout.versesDst.right, 2));
+      expect(layout.headerDst.top, closeTo(layout.versesDst.left, 2));
       expect(layout.headerDst.top, lessThan(layout.versesDst.top));
-      expect(layout.logoDst!.top, lessThan(layout.versesDst.top));
-      // الصندوق والتذييل موجودان.
+      // الصندوق موجود بإطاره للخطّين المزدوجين، والهامش
+      // الأسفل مساوٍ لبقية الهوامش.
       expect(layout.legendDst, isNotNull);
-      expect(layout.footerDst, isNotNull);
-      // كسب التكبير ما زال واضحًا (>1.15).
-      expect(pageW / layout.contentWidth, greaterThan(1.15));
+      expect(layout.legendBoxDst, isNotNull);
+      expect(layout.legendBoxDst!.left,
+          closeTo(layout.versesDst.left, 2));
+      expect(layout.contentHeight - layout.legendDst!.bottom,
+          closeTo(layout.versesDst.left, 2));
+      // كسب التكبير أكبر مما كان مع الشعار (>1.4): النص
+      // أضيق من الصفحة ولا صف شعار يوسّع المحتوى.
+      expect(pageW / layout.contentWidth, greaterThan(1.4));
     });
 
     test('العائلة العارية: شريط آيات وحده بلا صف علوي ولا صندوق',
@@ -443,14 +546,23 @@ void main() {
       );
       expect(layout.headerDst.width, 0);
       expect(layout.logoSrc, isNull);
+      expect(layout.logoDst, isNull);
       expect(layout.legendSrc, isNull);
+      expect(layout.legendDst, isNull);
+      expect(layout.legendBoxDst, isNull);
       expect(layout.footerSrc, isNull);
+      expect(layout.footerDst, isNull);
       // العرض = شريط الآيات + فراغان متساويان صغيران.
       const stripW = (0.859 - 0.138) * pageW;
       expect(layout.contentWidth,
           closeTo(stripW + 2 * WarshPageGeometry.padSideFrac * stripW, 2));
       expect(layout.versesDst.left,
           closeTo(layout.contentWidth - layout.versesDst.right, 2));
+      // والهامشان الأعلى والأسفل مساويان للجانبيين (الإطار
+      // الأسود المنحني حول الآيات وحدها).
+      expect(layout.versesDst.top, closeTo(layout.versesDst.left, 2));
+      expect(layout.contentHeight - layout.versesDst.bottom,
+          closeTo(layout.versesDst.left, 2));
       // كسب واضح (>1.2) لأن النص أضيق من الصفحة.
       expect(pageW / layout.contentWidth, greaterThan(1.2));
     });
@@ -488,51 +600,104 @@ void main() {
     });
   });
 
-  group('حلقة الإطار (9 أجزاء)', () {
-    test('ثقب حلقة ورش شفاف والحواف معتمة', () async {
-      final bytes =
-          await File('assets/warsh-frame-ring.png').readAsBytes();
-      final ring = await decodeUiImage(bytes);
-      expect(ring.width, 1520);
-      expect(ring.height, 2207);
+  group('العرض النهائي بالبكسل (التصميم المعتمَد)', () {
+    test('إطار أسود منحني، بلا أخضر، وكلمات مفتاحية بخطّين مزدوجين',
+        () async {
+      SharedPreferences.setMockInitialValues(<String, Object>{});
+      final jpeg =
+          await File('test/testdata/warsh-342.jpg').readAsBytes();
+      // بلا حلقة إطار أصلًا: الإطار الأخضر محذوف من العرض.
+      final out = await enlargeWarshPage(jpeg, null);
+      expect(out, isNotNull);
+      final image = await decodeUiImage(out!);
       final data =
-          await ring.toByteData(format: ui.ImageByteFormat.rawRgba);
+          await image.toByteData(format: ui.ImageByteFormat.rawRgba);
       final rgba = data!.buffer.asUint8List();
-      int alpha(int x, int y) => rgba[(y * ring.width + x) * 4 + 3];
-      // داخل الثقب (x ‏43–1475‏، y ‏44–2161‏): شفاف.
-      expect(alpha(760, 1103), 0);
-      expect(alpha(100, 100), 0);
-      expect(alpha(1400, 2000), 0);
-      // خارج الثقب مباشرة: معتم (الإطار).
-      expect(alpha(760, 40), 255);
-      expect(alpha(40, 1103), 255);
-      expect(alpha(760, 2165), 255);
-      expect(alpha(1480, 1103), 255);
-      ring.dispose();
-    });
+      final w = image.width;
+      final h = image.height;
+      int lum(int x, int y) {
+        final i = (y * w + x) * 4;
+        return (rgba[i] + rgba[i + 1] + rgba[i + 2]) ~/ 3;
+      }
 
-    test('ثقب حلقة النجوم شفاف والنجوم معتمة', () async {
-      final bytes =
-          await File('assets/star-frame-ring.png').readAsBytes();
-      final ring = await decodeUiImage(bytes);
-      expect(ring.width, 1510);
-      expect(ring.height, 2195);
-      final data =
-          await ring.toByteData(format: ui.ImageByteFormat.rawRgba);
-      final rgba = data!.buffer.asUint8List();
-      int alpha(int x, int y) => rgba[(y * ring.width + x) * 4 + 3];
-      // داخل الثقب: شفاف.
-      expect(alpha(755, 1097), 0);
-      expect(alpha(200, 200), 0);
-      expect(alpha(1300, 1900), 0);
-      // النجوم: معتمة زرقاء (أعلى الصف وعلى الجانبين).
-      expect(alpha(755, 20), 255);
-      expect(alpha(20, 1097), 255);
-      expect(alpha(755, 2170), 255);
-      // لون النجوم أزرق فعلًا.
-      int blue(int x, int y) => rgba[(y * ring.width + x) * 4 + 2];
-      expect(blue(755, 20), greaterThan(150));
-      ring.dispose();
+      // الإطار الأسود منحني الزوايا: الركن أبيض (الانحناء)،
+      // ووسط الحواف أسود على بُعد نحو 7 بكسلات، وداخله
+      // وخارجه أبيض (لا شريط إطار مزخرف عريض).
+      expect(lum(2, 2), greaterThan(240), reason: 'الركن منحني');
+      expect(lum(w ~/ 2, 2), greaterThan(240));
+      expect(lum(w ~/ 2, 7), lessThan(40), reason: 'الحد الأعلى أسود');
+      expect(lum(w ~/ 2, 20), greaterThan(240));
+      expect(lum(7, h ~/ 2), lessThan(40), reason: 'الحد الأيسر أسود');
+      expect(lum(w - 8, h ~/ 2), lessThan(40),
+          reason: 'الحد الأيمن أسود');
+      expect(lum(w ~/ 2, h - 8), lessThan(40),
+          reason: 'الحد الأسفل أسود');
+
+      // لا إطار أخضر: البكسلات الخضراء الباقية علامات
+      // تجويد داخل النص فقط (قيس 0.06%؛ كان الإطار الأخضر
+      // وحده نحو 3% من الصورة)، ولا أخضر في الحواف إطلاقًا.
+      var green = 0;
+      var greenBorder = 0;
+      for (var y = 0; y < h; y++) {
+        for (var x = 0; x < w; x++) {
+          final i = (y * w + x) * 4;
+          final r = rgba[i];
+          final g = rgba[i + 1];
+          final b = rgba[i + 2];
+          if (g > 70 && g - r > 30 && g - b > 30) {
+            green++;
+            if (x < 20 || y < 20 || x >= w - 20 || y >= h - 20) {
+              greenBorder++;
+            }
+          }
+        }
+      }
+      expect(green / (w * h), lessThan(0.002));
+      expect(greenBorder, 0);
+
+      // الكلمات المفتاحية بخطّين مزدوجين: على العمود الأوسط
+      // خط خارجي على حدّ الصندوق وخط داخلي بداخله بفاصل
+      // أبيض بينهما، أعلى الصندوق وأسفله على السواء.
+      final smallCodec =
+          await ui.instantiateImageCodec(jpeg, targetWidth: 720);
+      final small = (await smallCodec.getNextFrame()).image;
+      final smallData =
+          await small.toByteData(format: ui.ImageByteFormat.rawRgba);
+      final legend = detectLegendBounds(
+          smallData!.buffer.asUint8List(), small.width, small.height);
+      small.dispose();
+      final inImage = await decodeUiImage(jpeg);
+      final layout = computeEnlargedLayout(
+        pageWidth: inImage.width,
+        pageHeight: inImage.height,
+        legend: legend,
+      );
+      inImage.dispose();
+      expect(w, layout.contentWidth);
+      expect(h, layout.contentHeight);
+      final box = layout.legendBoxDst;
+      final cx = w ~/ 2;
+      // الأعلى: خارجي، فاصل أبيض، داخلي (الفاصل نحو 9).
+      expect(lum(cx, box.top.round()), lessThan(60),
+          reason: 'الخط الخارجي الأعلى');
+      expect(lum(cx, box.top.round() + 5), greaterThan(200),
+          reason: 'الفاصل بين الخطين');
+      expect(lum(cx, box.top.round() + 9), lessThan(60),
+          reason: 'الخط الداخلي الأعلى');
+      // الأسفل: داخلي، فاصل أبيض، خارجي.
+      expect(lum(cx, box.bottom.round() - 9), lessThan(60),
+          reason: 'الخط الداخلي الأسفل');
+      expect(lum(cx, box.bottom.round() - 5), greaterThan(200),
+          reason: 'الفاصل بين الخطين أسفل');
+      expect(lum(cx, box.bottom.round()), lessThan(60),
+          reason: 'الخط الخارجي الأسفل');
+      // وتحت الصندوق الهامش المتساوي فقط: لا سطر إسلام ويب
+      // (العمود الأوسط أبيض من أسفل الصندوق حتى الإطار).
+      for (var y = box.bottom.round() + 6; y < h - 12; y++) {
+        expect(lum(cx, y), greaterThan(200),
+            reason: 'لا سطر تحت الصندوق عند y=$y');
+      }
+      image.dispose();
     });
   });
 
@@ -688,6 +853,7 @@ void main() {
 
   group('خط الأنابيب على صفحات الجزء 18 كله', () {
     test('صفحات 342–361', () async {
+      SharedPreferences.setMockInitialValues(<String, Object>{});
       final outDir = Directory('test/testdata/out');
       await outDir.create(recursive: true);
       final ringBytes =
@@ -700,12 +866,14 @@ void main() {
         expect(out, isNotNull,
             reason: 'فشل خط الأنابيب على الصفحة $page');
         final outImage = await decodeUiImage(out!);
-        // المحتوى مكبَّر العرض (~1166) وأطول من الصفحة الأصلية
-        // (الفراغات الرأسية) — والارتفاع يتفاوت قليلًا بحسب
-        // موضع سطر إسلام ويب المكتشف في كل صفحة.
+        // المحتوى مكبَّر العرض (~1166 عند إدخال 1439).
+        // الارتفاع 1846 هو ارتفاع التخطيط عند 1440 (1848)
+        // بمقياس الإدخال 1439: هامشان متساويان + ترويسة +
+        // آيات كاملة + صندوق، بلا إطار أخضر وبلا سطر
+        // إسلام ويب (كان 1880–1940 بهما)، وثابت في الجزء
+        // كله لأن موضع الصندوق ثابت فيه.
         expect(outImage.width, closeTo(1166, 3));
-        expect(outImage.height, greaterThan(1880));
-        expect(outImage.height, lessThan(1940));
+        expect(outImage.height, closeTo(1846, 6));
         await File('${outDir.path}/warsh-$page-enlarged.png')
             .writeAsBytes(out);
         // ignore: avoid_print
@@ -719,6 +887,7 @@ void main() {
 
   group('خط الأنابيب على كل المصاحف', () {
     test('عيّنة 5 صفحات من كل مصحف', () async {
+      SharedPreferences.setMockInitialValues(<String, Object>{});
       final outDir = Directory('test/testdata/out-all');
       await outDir.create(recursive: true);
       final greenRing =
@@ -793,12 +962,8 @@ void main() {
                 layout.legendDst.right,
                 layout.legendDst.bottom,
               ],
-              'footerDst': <double>[
-                layout.creditDst.left,
-                layout.creditDst.top,
-                layout.creditDst.right,
-                layout.creditDst.bottom,
-              ],
+              // سطر إسلام ويب محذوف: لا تذييل في البيان.
+              'footerDst': null,
               'logoDst': null,
             };
           } else {
@@ -886,30 +1051,68 @@ void main() {
 
   group('الحدة والأداء', () {
     test('صفحة ورش بدقة 2480 حادة وسريعة بما يكفي', () async {
-      final ringBytes =
-          await File('assets/warsh-frame-ring.png').readAsBytes();
-      final ring = await decodeUiImage(ringBytes);
+      SharedPreferences.setMockInitialValues(<String, Object>{});
       final jpeg = await File('test/testdata/warsh-342-2480.jpg')
           .readAsBytes();
       final inImage = await decodeUiImage(jpeg);
       expect(inImage.width, closeTo(2480, 5));
       final stopwatch = Stopwatch()..start();
-      final out = await enlargeWarshPage(jpeg, ring);
+      // بلا حلقة إطار: الإطار الأخضر محذوف من العرض.
+      final out = await enlargeWarshPage(jpeg, null);
       stopwatch.stop();
       expect(out, isNotNull);
       final outImage = await decodeUiImage(out!);
-      // عند 2480 يصبح عرض المحتوى ~2009 (كسب ~1.24).
+      // عند 2481 يصبح عرض المحتوى ~2009 (كسب ~1.24).
       expect(outImage.width, closeTo(2009, 10));
-      expect(outImage.height, greaterThan(3200));
+      expect(inImage.width / outImage.width, greaterThan(1.20));
+      // الارتفاع ~3183 هو ارتفاع التخطيط نفسه عند 1440
+      // (1848) مضروبًا في 2481/1440 ≈ 3184. الحد القديم
+      // (>3200) كان يضمّ الإطار الأخضر وسطر إسلام ويب
+      // المحذوفين؛ قِصَر الارتفاع حذفٌ مقصود لا تصغير
+      // للنص — حدة النص تُقاس بالتدرّج أدناه لا بالارتفاع.
+      expect(outImage.height, closeTo(3183, 10));
+
+      // الحدة الفعلية: شريط الآيات يُنسخ 1:1 من التصيير
+      // الأصلي، فيجب أن يبقى متوسط تدرّجه الأفقي كما هو
+      // تقريبًا (تقوية الألوان وتلوين الخلفية وحدهما
+      // يحرّكانه قليلًا). أي إعادة تحجيم أو ترشيح عالٍ عند
+      // الحجم نفسه يضبّب الحروف فيهبط به بوضوح — قيس
+      // `FilterQuality.high` في المرورين عند 0.92 من
+      // الأصل هنا و0.82 عند 1440، فعتبة 0.95 تكشفه.
+      final smallCodec =
+          await ui.instantiateImageCodec(jpeg, targetWidth: 720);
+      final small = (await smallCodec.getNextFrame()).image;
+      final smallData =
+          await small.toByteData(format: ui.ImageByteFormat.rawRgba);
+      final legend = detectLegendBounds(
+          smallData!.buffer.asUint8List(), small.width, small.height);
+      small.dispose();
+      final layout = computeEnlargedLayout(
+        pageWidth: inImage.width,
+        pageHeight: inImage.height,
+        legend: legend,
+      );
+      final inData =
+          await inImage.toByteData(format: ui.ImageByteFormat.rawRgba);
+      final outData =
+          await outImage.toByteData(format: ui.ImageByteFormat.rawRgba);
+      final inGx = _meanAbsGx(inData!.buffer.asUint8List(),
+          inImage.width, layout.versesSrc);
+      final outGx = _meanAbsGx(outData!.buffer.asUint8List(),
+          outImage.width, layout.versesDst);
       // ignore: avoid_print
       print('2480px warsh-342: ${stopwatch.elapsedMilliseconds}ms '
-          '-> ${outImage.width}x${outImage.height}');
+          '-> ${outImage.width}x${outImage.height} '
+          'meanGx in=${inGx.toStringAsFixed(3)} '
+          'out=${outGx.toStringAsFixed(3)} '
+          'ratio=${(outGx / inGx).toStringAsFixed(3)}');
+      expect(outGx / inGx, greaterThan(0.95),
+          reason: 'حدة الآيات هبطت: النسخ ليس 1:1 حادًا');
       // حدّ أعلى سخي في بيئة الاختبار (JIT)؛ على الهاتف
       // (AOT) أسرع. الغرض كشف التدهور لا قياس الهاتف.
       expect(stopwatch.elapsedMilliseconds, lessThan(15000));
       inImage.dispose();
       outImage.dispose();
-      ring.dispose();
     }, timeout: const Timeout(Duration(minutes: 5)));
   });
 }

@@ -37,8 +37,10 @@ class _SectionHeaderDelegate extends SliverPersistentHeaderDelegate {
     double shrinkOffset,
     bool overlapsContent,
   ) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
     return Container(
-      color: const Color(0xFF0B6B4F),
+      // ليلي: رمادي غامق أفتح قليلًا من الخلفية؛ نهاري: الأخضر.
+      color: dark ? const Color(0xFF232329) : const Color(0xFF0B6B4F),
       alignment: Alignment.centerRight,
       padding: const EdgeInsets.symmetric(horizontal: 16),
       child: Text(
@@ -82,6 +84,14 @@ class _HomeScreenState extends State<HomeScreen>
   /// نص تحذير انتهاء الشهادة (null = لا تحذير).
   String? _certWarning;
   bool _certDismissed = false;
+
+  /// ألوان الواجهة بحسب الثيم (الليلي رمادي غامق، والنهاري
+  /// كما كان) — تخصّ واجهة التطبيق فقط لا الصفحات.
+  bool get _dark => Theme.of(context).brightness == Brightness.dark;
+  Color get _cardColor => _dark ? const Color(0xFF26262C) : Colors.white;
+  Color get _muted => Theme.of(context).colorScheme.onSurfaceVariant;
+  Color get _primary => Theme.of(context).colorScheme.primary;
+  Color get _secondary => Theme.of(context).colorScheme.secondary;
 
   @override
   void initState() {
@@ -237,9 +247,9 @@ class _HomeScreenState extends State<HomeScreen>
             mainAxisSize: MainAxisSize.min,
             children: [
               ListTile(
-                leading: const Icon(
+                leading: Icon(
                   Icons.push_pin,
-                  color: Color(0xFF00897B),
+                  color: _secondary,
                 ),
                 title: Text(isPinned ? 'إلغاء التثبيت' : 'التثبيت'),
                 onTap: () {
@@ -252,9 +262,9 @@ class _HomeScreenState extends State<HomeScreen>
                 },
               ),
               ListTile(
-                leading: const Icon(
+                leading: Icon(
                   Icons.person,
-                  color: Color(0xFF0B6B4F),
+                  color: _primary,
                 ),
                 title: const Text('السيرة الذاتية'),
                 onTap: () {
@@ -302,8 +312,8 @@ class _HomeScreenState extends State<HomeScreen>
 
   @override
   Widget build(BuildContext context) {
-    const green = Color(0xFF0B6B4F);
-    const teal = Color(0xFF00897B);
+    final green = _dark ? const Color(0xFF35B79A) : const Color(0xFF0B6B4F);
+    final teal = _dark ? const Color(0xFF4CC9B0) : const Color(0xFF00897B);
 
     return Scaffold(
       // العنوان في الشريط العلوي (مكان التبويبين القديم)،
@@ -331,7 +341,7 @@ class _HomeScreenState extends State<HomeScreen>
           : FloatingActionButton.extended(
               onPressed: () => _openBookmark(_lastOpened!),
               backgroundColor: green,
-              foregroundColor: Colors.white,
+              foregroundColor: _dark ? const Color(0xFF0B1F1A) : Colors.white,
               icon: const Icon(Icons.play_arrow),
               label: const Text(
                 'أكمل القراءة',
@@ -345,8 +355,8 @@ class _HomeScreenState extends State<HomeScreen>
             currentIndex: _tabController.index,
             onTap: (index) => _tabController.animateTo(index),
             selectedItemColor: teal,
-            unselectedItemColor: Colors.black54,
-            backgroundColor: Colors.white,
+            unselectedItemColor: _muted,
+            backgroundColor: _dark ? const Color(0xFF1E1E22) : Colors.white,
             items: const [
               BottomNavigationBarItem(
                 icon: Icon(Icons.menu_book),
@@ -366,9 +376,10 @@ class _HomeScreenState extends State<HomeScreen>
           Container(
             width: double.infinity,
             padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 16),
-            decoration: const BoxDecoration(
-              color: green,
-              borderRadius: BorderRadius.only(
+            decoration: BoxDecoration(
+              // ليلي: أخضر رمادي غامق هادئ بدل الأخضر الصريح.
+              color: _dark ? const Color(0xFF1C2B26) : green,
+              borderRadius: const BorderRadius.only(
                 bottomLeft: Radius.circular(24),
                 bottomRight: Radius.circular(24),
               ),
@@ -540,7 +551,7 @@ class _HomeScreenState extends State<HomeScreen>
           subtitle: const Text('روايتان'),
           trailing: Icon(
             expanded ? Icons.keyboard_arrow_up : Icons.keyboard_arrow_down,
-            color: const Color(0xFF00897B),
+            color: _secondary,
           ),
           onTap: () {
             setState(() {
@@ -567,7 +578,8 @@ class _HomeScreenState extends State<HomeScreen>
       children: [
         ListTile(
           leading: CircleAvatar(
-            backgroundColor: const Color(0xFF0B6B4F),
+            backgroundColor:
+                _dark ? const Color(0xFF2A3B35) : const Color(0xFF0B6B4F),
             foregroundColor: Colors.white,
             child: Text('${mushafs.indexOf(book) + 1}'),
           ),
@@ -586,10 +598,10 @@ class _HomeScreenState extends State<HomeScreen>
           trailing: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              if (pinned) const Icon(Icons.push_pin, color: Color(0xFF00897B)),
-              const Icon(
+              if (pinned) Icon(Icons.push_pin, color: _secondary),
+              Icon(
                 Icons.chevron_left,
-                color: Color(0xFF00897B),
+                color: _secondary,
               ),
             ],
           ),
@@ -631,7 +643,7 @@ class _HomeScreenState extends State<HomeScreen>
                 borderRadius: BorderRadius.circular(12),
               ),
               filled: true,
-              fillColor: Colors.white,
+              fillColor: _cardColor,
             ),
             onChanged: (v) => setState(() => _query = v),
           ),
@@ -731,17 +743,19 @@ class _HomeScreenState extends State<HomeScreen>
                 vertical: 12,
               ),
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: _cardColor,
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: Colors.black12),
+                border: Border.all(
+                  color: _dark ? const Color(0xFF3A3A42) : Colors.black12,
+                ),
               ),
-              child: const Row(
+              child: Row(
                 children: [
-                  Icon(Icons.search, color: Colors.black54),
-                  SizedBox(width: 8),
+                  Icon(Icons.search, color: _muted),
+                  const SizedBox(width: 8),
                   Text(
                     'ابحث في المتون...',
-                    style: TextStyle(fontSize: 16, color: Colors.black54),
+                    style: TextStyle(fontSize: 16, color: _muted),
                   ),
                 ],
               ),
@@ -762,16 +776,20 @@ class _HomeScreenState extends State<HomeScreen>
                 child: Container(
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
-                    color: Colors.white,
+                    color: _cardColor,
                     borderRadius: BorderRadius.circular(16),
-                    border:
-                        Border.all(color: const Color(0xFF00897B), width: 1.5),
+                    border: Border.all(
+                      color: _dark
+                          ? const Color(0xFF3A3A42)
+                          : const Color(0xFF00897B),
+                      width: 1.5,
+                    ),
                   ),
                   child: Row(
                     children: [
-                      const Icon(
+                      Icon(
                         Icons.auto_stories,
-                        color: Color(0xFF0B6B4F),
+                        color: _primary,
                         size: 32,
                       ),
                       const SizedBox(width: 12),
@@ -781,18 +799,18 @@ class _HomeScreenState extends State<HomeScreen>
                           children: [
                             Text(
                               book.title,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 18,
                                 fontWeight: FontWeight.bold,
-                                color: Color(0xFF0B6B4F),
+                                color: _primary,
                               ),
                             ),
                             const SizedBox(height: 4),
                             Text(
                               book.subtitle,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 13,
-                                color: Colors.black54,
+                                color: _muted,
                               ),
                             ),
                             if (lastPage != null)
@@ -800,9 +818,9 @@ class _HomeScreenState extends State<HomeScreen>
                                 padding: const EdgeInsets.only(top: 4),
                                 child: Text(
                                   'متابعة من صفحة $lastPage',
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 13,
-                                    color: Color(0xFF0B6B4F),
+                                    color: _primary,
                                     fontWeight: FontWeight.bold,
                                   ),
                                 ),
@@ -811,16 +829,16 @@ class _HomeScreenState extends State<HomeScreen>
                               padding: const EdgeInsets.only(top: 4),
                               child: Text(
                                 'فهرس الأبواب: ${book.chapters.length} بابًا',
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 13,
-                                  color: Colors.black54,
+                                  color: _muted,
                                 ),
                               ),
                             ),
                           ],
                         ),
                       ),
-                      const Icon(Icons.chevron_left, color: Color(0xFF00897B)),
+                      Icon(Icons.chevron_left, color: _secondary),
                     ],
                   ),
                 ),

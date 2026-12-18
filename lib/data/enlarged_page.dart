@@ -1,23 +1,26 @@
 // إعادة صياغة صفحة مصحف بخط أكبر — النسخة النهائية لجميع
 // المصاحف الواحد والعشرين.
 //
-// ثلاث عائلات (قيسَت كلها في `tools/measure/<bookId>.json`):
-//  1) إطار أخضر (قالون، ورش، قنبل، هشام، شعبة، خلف، خلاد،
-//     الحارث): نفس قالب ورش — إطار أخضر مزخرف وترويسة يمينًا
-//     وصندوق ألوان وسطر إسلام ويب — مع اختلافات كل مصحف في
-//     موضع الترويسة والصندوق وعرض شريط الآيات (شعبة أوسع،
-//     والحارث ترويسته أطول، وقالون بلا صندوق أصلًا).
-//  2) بلا إطار (البزي، دوري أبي عمرو، السوسي، ذكوان، حفص،
-//     دوري الكسائي): صفحات نصّ عارٍ بلا إطار ولا ترويسة ولا
-//     صندوق — يُكبَّر النص وحده (كشف موضع النص في كل صفحة
-//     على حدة) ولا يُضاف أي إطار لم يطلبه يوسف.
-//  3) إطار نجوم زرقاء (وردان، جماز، رويس، روح، إدريس،
-//     إسحاق، ورش الأصبهاني): إطار نجوم زرقاء (حلقة مستقلة
-//     `assets/star-frame-ring.png`)، وشعار إسلام ويب أعلى
-//     اليسار في شريط الترويسة، والترويسة يمينًا وموضعها
-//     الرأسي يطفو من صفحة لأخرى (كشف في كل صفحة)، وصندوق
-//     ألوان بإطار متهتّر (متقطع) فيروزي، ورقم الصفحة أسفله
-//     بدل سطر إسلام ويب.
+// ثلاث عائلات في المصدر (قيسَت كلها في
+// `tools/measure/<bookId>.json`)، لكن العرض النهائي موحَّد:
+// إطار أسود منحني الزوايا وهوامش متساوية من كل الجهات،
+// وخلفية بيضاء أو درجة الأصفر الفاتح RGB(255, 254, 242)
+// بحسب `page_bg_yellow`، وبلا الإطار الأخضر المزخرف وبلا
+// إطار النجوم وبلا سطر/شعار إسلام ويب وبلا رقم صفحة سفلي.
+// الكلمات المفتاحية (صندوق الألوان) تظهر بإطار مزدوج
+// الخطوط إن كان `keywords_shown` مفعّلًا، وإن أُخفيت
+// ضاقت الهوامش فكبر النص أكثر على الشاشة.
+//  1) عائلة ورش في المصدر (قالون، ورش، قنبل، هشام، شعبة،
+//     خلف، خلاد، الحارث): ترويسة يمينًا وصندوق ألوان —
+//     مع اختلافات كل مصحف في موضعهما وعرض شريط الآيات
+//     (شعبة أوسع، والحارث ترويسته أطول، وقالون بلا صندوق).
+//  2) بلا إطار في المصدر (البزي، دوري أبي عمرو، السوسي،
+//     ذكوان، حفص، دوري الكسائي): نصّ عارٍ بلا ترويسة ولا
+//     صندوق — يُكبَّر النص وحده (كشف موضعه في كل صفحة).
+//  3) عائلة النجوم في المصدر (وردان، جماز، رويس، روح،
+//     إدريس، إسحاق، ورش الأصبهاني): الترويسة يمينًا
+//     وموضعها الرأسي يطفو من صفحة لأخرى (كشف في كل صفحة)
+//     وصندوق ألوان؛ شعار إسلام ويب أعلى اليسار يُحذف.
 //
 // القاعدة الصارمة: أي صفحة لا يستطيع خط الأنابيب معالجتها
 // بثقة يعيد `null` فيستخدم القارئ الصورة الأصلية كما هي —
@@ -27,16 +30,17 @@
 //
 // كل الأبعاد كسور من حجم الصفحة، فتعمل مع أي دقة تصيير.
 // هندسة ورش (`WarshPageGeometry` و`enlargeWarshPage` و
-// `computeEnlargedLayout`) محفوظة كما اعتمدها يوسف في
-// الجزء 18 (فراغان 80/80، الترويسة لازقة فوق، الصندوق
-// متمركز، سطر إسلام ويب قريب) — مسار ورش لا يمرّ بالكشف
-// العام إطلاقًا.
+// `computeEnlargedLayout`) أصلها المعتمَد في الجزء 18،
+// ومسار ورش لا يمرّ بالكشف العام إطلاقًا؛ التغيير في
+// العرض فقط (خلفية وإطار أسود وحذف الأخضر وإسلام ويب).
 
 import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/services.dart';
+
+import 'enlarged_text.dart';
 
 /// حدود صندوق الألوان وسطر إسلام ويب، ككسور من ارتفاع الصفحة.
 class LegendBounds {
@@ -101,24 +105,26 @@ class WarshPageGeometry {
   static const double ringHoleX1 = 0.97039;
   static const double ringHoleY1 = 0.97916;
 
-  /// الهوامش البيضاء ككسور من عرض شريط الآيات — الفاصل الواضح
-  /// بين النص والإطار. الجانبان متساويان صغيران (64 بكسل عند
-  /// تصيير 1440) كما طلب يوسف: اليمين مثل الشمال تمامًا.
-  /// الفراغان الرأسيان أصغر (الترويسة لازقة فوق، وسطر إسلام
-  /// ويب قريب من الإطار السفلي فلا يطفو خطّه وحده).
-  static const double padSideFrac = 64 / 1038;
-  static const double padTopFrac = 48 / 1038;
-  static const double padBottomFrac = 70 / 1038;
+  /// الهوامش ككسور من عرض شريط الآيات — متساوية من الجهات
+  /// الأربع تمامًا (يمين = شمال = أعلى = أسفل) بين النص
+  /// والإطار الأسود المنحني. عند إخفاء الكلمات المفتاحية
+  /// تضيق الهوامش فيكبر النص أكثر على الشاشة.
+  static const double padFracShown = 64 / 1038;
+  static const double padFracHidden = 40 / 1038;
+  static const double padSideFrac = padFracShown;
+  static const double padTopFrac = padFracShown;
+  static const double padBottomFrac = padFracShown;
   static const double gapHeaderVersesFrac = 12 / 1038;
   static const double gapVersesLegendFrac = 26 / 1038;
   static const double gapLegendCreditFrac = 24 / 1038;
 
-  /// تقوية ألوان التجويد: تشبّع ×1.45 وتغميق ×0.93، للبكسلات
-  /// التي فرق ألوانها (الكروما) أكبر من 36 فقط — فلا تُمسّ
-  /// الأسود والأبيض والرمادي.
-  static const double boostSaturation = 1.45;
-  static const double boostDarken = 0.93;
-  static const int boostMinChroma = 36;
+  /// تقوية ألوان علامات التجويد: تشبّع ×1.75 وتغميق ×0.90،
+  /// للبكسلات التي فرق ألوانها (الكروما) أكبر من 24 فقط —
+  /// فلا تُمسّ الأسود والأبيض والرمادي، ولا تُقصّ القنوات
+  /// قصًّا يغيّر درجة اللون (انظر `boostTajwidColors`).
+  static const double boostSaturation = 1.75;
+  static const double boostDarken = 0.90;
+  static const int boostMinChroma = 24;
 
   /// عرض تصيير الصفحات المكبَّرة (نحو 247 نقطة في البوصة على
   /// A4 — أعلى من 1440 في تجربة الجزء 18 ليبقى الخط حادًا
@@ -128,7 +134,7 @@ class WarshPageGeometry {
 
   /// جودة JPEG لتصيير الصفحات المكبَّرة (الأصل يُفكّ ثم
   /// يُعاد إخراجه PNG، فجودة المصدر هي ما يحدّ الحدة).
-  static const int enlargedJpegQuality = 95;
+  static const int enlargedJpegQuality = 97;
 }
 
 /// نوع إطار المصحف.
@@ -512,6 +518,7 @@ class EnlargedLayout {
     required this.legendBoxDst,
     required this.creditSrc,
     required this.creditDst,
+    this.showLegend = true,
   });
 
   final int contentWidth;
@@ -527,24 +534,35 @@ class EnlargedLayout {
   /// (متمركز على شريط الصندوق، لا على موضعه في المصدر).
   final ui.Rect legendBoxDst;
   final ui.Rect creditSrc;
+
+  /// سطر إسلام ويب محذوف من العرض: مستطيل فارغ دائمًا
+  /// (الحقل باقٍ لتوافق الواجهة).
   final ui.Rect creditDst;
+
+  /// هل تُرسم الكلمات المفتاحية في هذا التخطيط.
+  final bool showLegend;
 }
 
 /// يحسب تخطيط الصفحة المكبَّرة من أبعاد الصفحة وحدود الصندوق.
 /// دالة صرفة (بلا دخول/خروج) لتُختبَر وحدها.
+///
+/// هوامش متساوية من الجهات الأربع، ولا سطر إسلام ويب.
+/// عند إخفاء الكلمات المفتاحية (`keywordsShown: false`)
+/// يختفي الصندوق وتضيق الهوامش فيكبر النص على الشاشة.
 EnlargedLayout computeEnlargedLayout({
   required int pageWidth,
   required int pageHeight,
   required LegendBounds legend,
+  bool keywordsShown = true,
 }) {
   final stripW = (WarshPageGeometry.stripX1 - WarshPageGeometry.stripX0) *
       pageWidth;
-  final padSide = WarshPageGeometry.padSideFrac * stripW;
-  final padTop = WarshPageGeometry.padTopFrac * stripW;
-  final padBottom = WarshPageGeometry.padBottomFrac * stripW;
+  final pad = (keywordsShown
+          ? WarshPageGeometry.padFracShown
+          : WarshPageGeometry.padFracHidden) *
+      stripW;
   final gapHdrVer = WarshPageGeometry.gapHeaderVersesFrac * stripW;
   final gapVerLeg = WarshPageGeometry.gapVersesLegendFrac * stripW;
-  final gapLegCred = WarshPageGeometry.gapLegendCreditFrac * stripW;
 
   final headerSrc = ui.Rect.fromLTWH(
     WarshPageGeometry.headerX0 * pageWidth,
@@ -560,11 +578,13 @@ EnlargedLayout computeEnlargedLayout({
   );
   final legendSrcW =
       (WarshPageGeometry.legendX1 - WarshPageGeometry.legendX0) * pageWidth;
+  // هامش رأسي أوسع قليلًا حول الصندوق حتى لا يُقصّ نص
+  // الكلمات المفتاحية الملاصق لحدّه في أي صفحة.
   final legendSrc = ui.Rect.fromLTWH(
     WarshPageGeometry.legendX0 * pageWidth,
-    (legend.top - 0.002) * pageHeight,
+    (legend.top - 0.004) * pageHeight,
     legendSrcW,
-    (legend.bottom + 0.002 - (legend.top - 0.002)) * pageHeight,
+    (legend.bottom + 0.004 - (legend.top - 0.004)) * pageHeight,
   );
   final legendH = legendSrc.height * stripW / legendSrc.width;
   final creditSrc = ui.Rect.fromLTWH(
@@ -574,44 +594,43 @@ EnlargedLayout computeEnlargedLayout({
     (legend.creditBottom + 0.004 - (legend.bottom + 0.002)) * pageHeight,
   );
 
-  final contentWidth = (stripW + 2 * padSide).round();
-  final contentHeight = (padTop +
+  final contentWidth = (stripW + 2 * pad).round();
+  final contentHeight = (pad +
           headerSrc.height +
           gapHdrVer +
           versesSrc.height +
-          gapVerLeg +
-          legendH +
-          gapLegCred +
-          creditSrc.height +
-          padBottom)
+          (keywordsShown ? gapVerLeg + legendH : 0) +
+          pad)
       .round();
 
-  // الترويسة يمينًا على حدّ شريط الآيات الأيمن (لا تلامس الإطار).
+  // الترويسة يمينًا على حدّ شريط الآيات الأيمن، فهامشها
+  // الأيمن يساوي الهامش الأيسر للنص تمامًا.
   final headerDst = ui.Rect.fromLTWH(
-      padSide + stripW - headerSrc.width, padTop,
+      pad + stripW - headerSrc.width, pad,
       headerSrc.width, headerSrc.height);
-  var y = padTop + headerSrc.height + gapHdrVer;
-  final versesDst = ui.Rect.fromLTWH(
-      padSide, y, stripW, versesSrc.height);
+  var y = pad + headerSrc.height + gapHdrVer;
+  final versesDst = ui.Rect.fromLTWH(pad, y, stripW, versesSrc.height);
   y += versesSrc.height + gapVerLeg;
-  final legendDst = ui.Rect.fromLTWH(padSide, y, stripW, legendH);
-  y += legendH + gapLegCred;
-  final creditDst = ui.Rect.fromLTWH(
-      padSide, y, stripW, creditSrc.height);
+  final legendDst = keywordsShown
+      ? ui.Rect.fromLTWH(pad, y, stripW, legendH)
+      : const ui.Rect.fromLTWH(0, 0, 0, 0);
 
   // إطار الصندوق متمركز على شريط الصندوق؛ حدّاه الأفقيان من
   // موضعهما في المصدر، وحدّاه الرأسيان على حدّي الشريط.
-  final legendBoxDst = ui.Rect.fromLTWH(
-    legendDst.left,
-    legendDst.top +
-        (WarshPageGeometry.boxY0 - (legend.top - 0.002)) /
-            (legend.bottom + 0.002 - (legend.top - 0.002)) *
-            legendH,
-    stripW,
-    (WarshPageGeometry.boxY1 - WarshPageGeometry.boxY0) /
-            (legend.bottom + 0.002 - (legend.top - 0.002)) *
-            legendH,
-  );
+  // حوله يُرسم الإطار المزدوج الخطوط للكلمات المفتاحية.
+  final legendBoxDst = keywordsShown
+      ? ui.Rect.fromLTWH(
+          legendDst.left,
+          legendDst.top +
+              (WarshPageGeometry.boxY0 - (legend.top - 0.004)) /
+                  (legend.bottom + 0.004 - (legend.top - 0.004)) *
+                  legendH,
+          stripW,
+          (WarshPageGeometry.boxY1 - WarshPageGeometry.boxY0) /
+                  (legend.bottom + 0.004 - (legend.top - 0.004)) *
+                  legendH,
+        )
+      : const ui.Rect.fromLTWH(0, 0, 0, 0);
 
   return EnlargedLayout(
     contentWidth: contentWidth,
@@ -624,7 +643,9 @@ EnlargedLayout computeEnlargedLayout({
     legendDst: legendDst,
     legendBoxDst: legendBoxDst,
     creditSrc: creditSrc,
-    creditDst: creditDst,
+    // سطر إسلام ويب محذوف من العرض نهائيًا.
+    creditDst: const ui.Rect.fromLTWH(0, 0, 0, 0),
+    showLegend: keywordsShown,
   );
 }
 
@@ -690,6 +711,7 @@ class GeneralLayout {
     this.legendBoxDst,
     this.footerSrc,
     this.footerDst,
+    this.showLegend = true,
   });
 
   final int contentWidth;
@@ -703,39 +725,43 @@ class GeneralLayout {
   final ui.Rect? legendSrc;
   final ui.Rect? legendDst;
 
-  /// إطار الصندوق كما يُرسم (ورش وحده — يُعاد رسمه صراحةً).
+  /// إطار الكلمات المفتاحية كما يُرسم حوله الخطّان
+  /// المزدوجان (عند إظهارها ووجودها في الصفحة).
   final ui.Rect? legendBoxDst;
+
+  /// التذييل (سطر إسلام ويب / رقم الصفحة) محذوف من
+  /// العرض: فارغ دائمًا (الحقلان باقيان لتوافق الواجهة).
   final ui.Rect? footerSrc;
   final ui.Rect? footerDst;
+
+  /// هل تُرسم الكلمات المفتاحية في هذا التخطيط.
+  final bool showLegend;
 }
 
 /// يحسب تخطيط المسار العام من أبعاد الصفحة والهندسة
 /// المكتشفة. دالة صرفة لتُختبَر وحدها.
 ///
-/// الصف العلوي: الشعار يسارًا والترويسة يمينًا في صف واحد
-/// (العائلة الزرقاء) أو الترويسة وحدها (الإطار الأخضر)؛
-/// عرضهما معًا قد يتجاوز شريط الآيات فيتّسع المحتوى لهما
-/// ويبقى شريط الآيات متمركزًا بفراغين متساويين. في غياب
-/// الإطار (العائلة العارية) لا صف علوي ولا صندوق ولا تذييل
-/// — شريط الآيات وحده.
+/// هوامش متساوية من الجهات الأربع، والترويسة وحدها في
+/// الصف العلوي (شعار إسلام ويب محذوف)، ولا تذييل.
+/// الكلمات المفتاحية بإطار مزدوج الخطوط عند إظهارها؛
+/// وعند إخفائها يختفي الصندوق وتضيق الهوامش فيكبر النص.
+/// في غياب الإطار في المصدر (العائلة العارية) لا صف علوي
+/// ولا صندوق — شريط الآيات وحده داخل الإطار الأسود.
 GeneralLayout computeGeneralLayout({
   required int pageWidth,
   required int pageHeight,
   required MushafProfile profile,
   required DetectedPageGeometry geo,
+  bool keywordsShown = true,
 }) {
   final stripW = (geo.verseX1 - geo.verseX0) * pageWidth;
-  final padSide = WarshPageGeometry.padSideFrac * stripW;
-  final padTop = WarshPageGeometry.padTopFrac * stripW;
-  final padBottom = WarshPageGeometry.padBottomFrac * stripW;
+  final pad = (keywordsShown
+          ? WarshPageGeometry.padFracShown
+          : WarshPageGeometry.padFracHidden) *
+      stripW;
   final gapHdrVer = WarshPageGeometry.gapHeaderVersesFrac * stripW;
   final gapVerLeg = WarshPageGeometry.gapVersesLegendFrac * stripW;
-  final gapLegCred = WarshPageGeometry.gapLegendCreditFrac * stripW;
 
-  ui.Rect? logoSrc;
-  ui.Rect? logoDst;
-  var topRowW = 0.0;
-  var topRowH = 0.0;
   double headerW;
   double headerH;
   if (profile.frame == MushafFrameKind.none) {
@@ -745,24 +771,14 @@ GeneralLayout computeGeneralLayout({
   } else {
     headerW = (geo.headerX1 - geo.headerX0) * pageWidth;
     headerH = (geo.headerY1 - geo.headerY0) * pageHeight;
-    topRowW = headerW;
-    topRowH = headerH;
-    if (geo.logoX0 != null) {
-      final logoW = (geo.logoX1! - geo.logoX0!) * pageWidth;
-      final logoH = (geo.logoY1! - geo.logoY0!) * pageHeight;
-      topRowW = logoW + gapHdrVer + headerW;
-      topRowH = math.max(logoH, headerH);
-      logoSrc = ui.Rect.fromLTWH(
-        geo.logoX0! * pageWidth,
-        geo.logoY0! * pageHeight,
-        logoW,
-        logoH,
-      );
-    }
   }
+  final topRowH = headerH;
 
+  // عرض المحتوى: شريط الآيات (أو الترويسة إن فاقته) +
+  // هامشان متساويان؛ وكل شريط متمركز فهامشاه متساويان.
   final contentWidth =
-      (math.max(stripW, topRowW) + 2 * padSide).round();
+      (stripW > headerW ? stripW : headerW) + 2 * pad;
+  final contentWidthPx = contentWidth.round();
 
   final headerSrc = ui.Rect.fromLTWH(
     geo.headerX0 * pageWidth,
@@ -780,65 +796,47 @@ GeneralLayout computeGeneralLayout({
 
   double? legendH;
   ui.Rect? legendSrc;
-  if (geo.legendTop != null && geo.legendBottom != null) {
-    final legendSrcW = (profile.legendX1 - profile.legendX0) * pageWidth;
+  if (keywordsShown && geo.legendTop != null && geo.legendBottom != null) {
+    // توسيع أفقي طفيف داخل ثقب الإطار حتى لا يُقصّ حدّ
+    // الصندوق أو نصّه الملاصق له، دون إدخال بكسلات من
+    // إطار المصدر المزخرف (المحذوف من العرض).
+    final lx0 = (profile.legendX0 - 0.004)
+        .clamp(profile.holeX0 + 0.001, profile.holeX1 - 0.001);
+    final lx1 = (profile.legendX1 + 0.004)
+        .clamp(profile.holeX0 + 0.001, profile.holeX1 - 0.001);
+    final legendSrcW = (lx1 - lx0) * pageWidth;
     legendSrc = ui.Rect.fromLTWH(
-      profile.legendX0 * pageWidth,
-      (geo.legendTop! - 0.002) * pageHeight,
+      lx0 * pageWidth,
+      (geo.legendTop! - 0.004) * pageHeight,
       legendSrcW,
-      (geo.legendBottom! + 0.002 - (geo.legendTop! - 0.002)) * pageHeight,
+      (geo.legendBottom! + 0.004 - (geo.legendTop! - 0.004)) * pageHeight,
     );
+    // الارتفاع بنسبة العرض نفسها: لا تمديد ولا تشويه.
     legendH = legendSrc.height * stripW / legendSrc.width;
   }
 
-  ui.Rect? footerSrc;
-  double footerH = 0;
-  if (geo.footerBottom > 0) {
-    final footerTop =
-        (geo.legendBottom ?? geo.verseBottom) + 0.002;
-    footerSrc = ui.Rect.fromLTWH(
-      geo.verseX0 * pageWidth,
-      footerTop * pageHeight,
-      stripW,
-      (geo.footerBottom + 0.004 - footerTop) * pageHeight,
-    );
-    footerH = footerSrc.height;
-  }
-
-  final contentHeight = (padTop +
+  final contentHeight = (pad +
           topRowH +
           (topRowH > 0 ? gapHdrVer : 0) +
           versesSrc.height +
           (legendH != null ? gapVerLeg + legendH : 0) +
-          (footerSrc != null
-              ? (legendH != null ? gapLegCred : gapVerLeg) + footerH
-              : 0) +
-          padBottom)
+          pad)
       .round();
 
-  // الصف العلوي: الشعار يسارًا، والترويسة يمينًا متمركزة
-  // رأسيًا في الصف (أقصر من الشعار عادةً).
+  // الترويسة يمينًا: هامشها الأيمن يساوي هامش النص الأيسر.
   var headerDst = const ui.Rect.fromLTWH(0, 0, 0, 0);
   if (topRowH > 0) {
     headerDst = ui.Rect.fromLTWH(
-      contentWidth - padSide - headerW,
-      padTop + (topRowH - headerH) / 2,
+      contentWidthPx - pad - headerW,
+      pad,
       headerW,
       headerH,
     );
-    if (logoSrc != null) {
-      logoDst = ui.Rect.fromLTWH(
-        padSide,
-        padTop,
-        logoSrc.width,
-        logoSrc.height,
-      );
-    }
   }
 
-  var y = padTop + topRowH + (topRowH > 0 ? gapHdrVer : 0);
+  var y = pad + topRowH + (topRowH > 0 ? gapHdrVer : 0);
   final versesDst = ui.Rect.fromLTWH(
-    (contentWidth - stripW) / 2,
+    (contentWidthPx - stripW) / 2,
     y,
     stripW,
     versesSrc.height,
@@ -848,41 +846,38 @@ GeneralLayout computeGeneralLayout({
   ui.Rect? legendBoxDst;
   if (legendH != null && legendSrc != null) {
     y += gapVerLeg;
-    legendDst = ui.Rect.fromLTWH(
-      versesDst.left, y, stripW, legendH);
-    y += legendH;
-    if (profile.redrawLegendBox) {
-      // ورش وحده (عبر المسار العام في الاختبارات): إطار
-      // الصندوق متمركز على شريطه.
-      legendBoxDst = ui.Rect.fromLTWH(
-        legendDst.left,
-        legendDst.top,
-        stripW,
-        legendH,
-      );
-    }
-  }
-  ui.Rect? footerDst;
-  if (footerSrc != null) {
-    y += legendH != null ? gapLegCred : gapVerLeg;
-    footerDst = ui.Rect.fromLTWH(
-      versesDst.left, y, stripW, footerH);
+    legendDst = ui.Rect.fromLTWH(versesDst.left, y, stripW, legendH);
+    // موضع حدّي الصندوق الأفقيين داخل الشريط (الشريط
+    // يزيد عن الصندوق بهامش 0.004 من الارتفاع فوق وتحت).
+    final srcFracH =
+        (geo.legendBottom! + 0.004) - (geo.legendTop! - 0.004);
+    final boxTopFrac = 0.004 / srcFracH;
+    final boxHFrac = (geo.legendBottom! - geo.legendTop!) / srcFracH;
+    legendBoxDst = ui.Rect.fromLTWH(
+      legendDst.left,
+      legendDst.top + boxTopFrac * legendH,
+      stripW,
+      boxHFrac * legendH,
+    );
   }
 
   return GeneralLayout(
-    contentWidth: contentWidth,
+    contentWidth: contentWidthPx,
     contentHeight: contentHeight,
     headerSrc: headerSrc,
     headerDst: headerDst,
-    logoSrc: logoSrc,
-    logoDst: logoDst,
+    // شعار إسلام ويب محذوف من العرض نهائيًا.
+    logoSrc: null,
+    logoDst: null,
     versesSrc: versesSrc,
     versesDst: versesDst,
     legendSrc: legendSrc,
     legendDst: legendDst,
     legendBoxDst: legendBoxDst,
-    footerSrc: footerSrc,
-    footerDst: footerDst,
+    // التذييل محذوف من العرض نهائيًا.
+    footerSrc: null,
+    footerDst: null,
+    showLegend: keywordsShown && legendSrc != null,
   );
 }
 
@@ -1327,10 +1322,48 @@ double? detectVerseBottom(
   return (x0, x1);
 }
 
-/// يقوّي ألوان التجويد في بكسلات RGBA خام (في موضعها):
-/// كل بكسل ملوّن (فرق قنواته أكبر من الحدّ) تزداد درجة
-/// تشبّعه وتُغمَّق قليلًا؛ الأسود والأبيض والرمادي (فرق
-/// قنواتها صغير) لا تُمسّ. يعيد القائمة نفسها.
+/// يلوّن خلفية شريط منقول إلى لون خلفية الصفحة المختار
+/// (أبيض أو الأصفر الفاتح RGB(255, 254, 242)) حتى لا
+/// يظهر الشريط مستطيلًا أبيض فوق خلفية ملوّنة، ودون مسّ
+/// النص: البكسلات شبه المحايدة فقط (فرق قنواتها ≤48)
+/// تُعاد تركيبها فوق الخلفية بنسبة قيمتها — الأسود يبقى
+/// أسود، وحواف الحروف المموّهة تحتفظ بدرجتها فلا تنحف
+/// ولا تتسمّك، وشبه الأبيض (ضجيج JPEG) يصبح لون الخلفية
+/// الصافي. البكسلات الملوّنة بوضوح (علامات التجويد)
+/// لا تُمسّ هنا. يعيد القائمة نفسها.
+Uint8List applyPageBackground(
+    Uint8List rgba, int width, int height, PageRenderOptions options) {
+  final bgR = (options.backgroundArgb >> 16) & 0xFF;
+  final bgG = (options.backgroundArgb >> 8) & 0xFF;
+  final bgB = options.backgroundArgb & 0xFF;
+  final n = width * height * 4;
+  final len = rgba.length < n ? rgba.length : n;
+  for (var i = 0; i + 3 < len; i += 4) {
+    final r = rgba[i];
+    final g = rgba[i + 1];
+    final b = rgba[i + 2];
+    final mx = math.max(r, math.max(g, b));
+    final mn = math.min(r, math.min(g, b));
+    if (mx - mn > 48) continue;
+    if (mn >= 240) {
+      rgba[i] = bgR;
+      rgba[i + 1] = bgG;
+      rgba[i + 2] = bgB;
+    } else {
+      rgba[i] = (bgR * r / 255).round();
+      rgba[i + 1] = (bgG * g / 255).round();
+      rgba[i + 2] = (bgB * b / 255).round();
+    }
+  }
+  return rgba;
+}
+
+/// يقوّي ألوان علامات التجويد في بكسلات RGBA خام (في
+/// موضعها): كل بكسل ملوّن (فرق قنواته أكبر من الحدّ)
+/// تزداد درجة تشبّعه ويُغمَّق قليلًا؛ الأسود والأبيض
+/// والرمادي (فرق قنواتها صغير) لا تُمسّ. التشبع يُخفَّف
+/// عند الحاجة حتى لا تتجاوز أي قناة 255 فتُقصّ وتتغيّر
+/// درجة اللون. يعيد القائمة نفسها.
 Uint8List boostTajwidColors(Uint8List rgba, int width, int height) {
   const sat = WarshPageGeometry.boostSaturation;
   const dark = WarshPageGeometry.boostDarken;
@@ -1345,13 +1378,19 @@ Uint8List boostTajwidColors(Uint8List rgba, int width, int height) {
     final mn = math.min(r, math.min(g, b));
     if (mx - mn <= minChroma) continue;
     final mean = (r + g + b) / 3.0;
-    rgba[i] = ((mean + (r - mean) * sat) * dark)
+    var effSat = sat;
+    if (mx > mean) {
+      // أقصى تشبّع لا يدفع أعلى قناة فوق 255 بعد التغميق.
+      final cap = (255 / dark - mean) / (mx - mean);
+      if (cap < effSat) effSat = cap < 1 ? 1 : cap;
+    }
+    rgba[i] = ((mean + (r - mean) * effSat) * dark)
         .clamp(0, 255)
         .round();
-    rgba[i + 1] = ((mean + (g - mean) * sat) * dark)
+    rgba[i + 1] = ((mean + (g - mean) * effSat) * dark)
         .clamp(0, 255)
         .round();
-    rgba[i + 2] = ((mean + (b - mean) * sat) * dark)
+    rgba[i + 2] = ((mean + (b - mean) * effSat) * dark)
         .clamp(0, 255)
         .round();
   }
@@ -1398,26 +1437,60 @@ ui.Rect _pixelRect(ui.Rect r) => ui.Rect.fromLTRB(
       r.bottom.roundToDouble(),
     );
 
-/// يقصّ [src] من [full] ويكبّر ألوان التجويد فيه، ويعيد صورة
-/// بحجم الوجهة. عند أي فشل يعيد الشريط دون تقوية (لا null).
-Future<ui.Image?> _boostedStrip(
-    ui.Image full, ui.Rect src, int dstW, int dstH) async {
+/// يقصّ [src] من [full] بحجم الوجهة، ويلوّن خلفيته
+/// بلون خلفية الصفحة ويقوّي ألوان التجويد فيه (إلا إن
+/// أُلغيت التقوية للترويسة). المصدر يُقصّ داخل حدود
+/// الصورة حتى لا يفشل شريط تجاوز حدًّا ببكسلات قليلة.
+/// عند أي فشل في المعالجة يعيد الشريط كما هو (لا null).
+Future<ui.Image?> _processedStrip(
+  ui.Image full,
+  ui.Rect src,
+  int dstW,
+  int dstH,
+  PageRenderOptions options, {
+  bool boostColors = true,
+}) async {
+  if (dstW <= 0 || dstH <= 0) return null;
+  final clamped = ui.Rect.fromLTRB(
+    src.left.clamp(0, full.width.toDouble()),
+    src.top.clamp(0, full.height.toDouble()),
+    src.right.clamp(0, full.width.toDouble()),
+    src.bottom.clamp(0, full.height.toDouble()),
+  );
+  if (clamped.width <= 0 || clamped.height <= 0) return null;
   final recorder = ui.PictureRecorder();
   final canvas = ui.Canvas(recorder);
   // المصدر والوجهة على حدود بكسل صحيحة لنسخ 1:1 حاد.
-  final rsrc = _pixelRect(src);
+  final rsrc = _pixelRect(clamped);
   // إذا كان حجم الوجهة المطلوب مساويًا لحجم المصدر (±1 بكسل
   // من التقريب) فانسخ 1:1 تمامًا بدل إعادة التحجيم — أي فرق
   // بكسل واحد يجعل Skia يعيد تحجيم الشريط فيضبّب الحروف.
-  // (الصندوق يُضغَط عمدًا: فرقه كبير فلا يمسّه هذا الشرط.)
+  // (الصندوق يُصغَّر عمدًا لعرض النص: فرقه كبير فلا يمسّه
+  // هذا الشرط، وترشيحه عالي الجودة فلا يتكسّر.)
   final w = (dstW - rsrc.width).abs() <= 1 ? rsrc.width.round() : dstW;
   final h = (dstH - rsrc.height).abs() <= 1 ? rsrc.height.round() : dstH;
-  canvas.drawImageRect(full, rsrc,
-      ui.Rect.fromLTWH(0, 0, w.toDouble(), h.toDouble()), ui.Paint());
+  canvas.drawImageRect(
+    full,
+    rsrc,
+    ui.Rect.fromLTWH(0, 0, w.toDouble(), h.toDouble()),
+    // النسخ 1:1 بلا أي ترشيح: `FilterQuality.high` يعيد
+    // أخذ العيّنات حتى عند الحجم نفسه فيضبّب الحروف
+    // (قيس: متوسط تدرّج الآيات يهبط نحو 5% في المرور
+    // الواحد عند 2480، ونحو 18% عند 1440 بعد المرورين).
+    // الترشيح العالي للتحجيم الفعلي وحده (صندوق الألوان
+    // يُصغَّر لعرض النص).
+    ui.Paint()
+      ..filterQuality = (w == rsrc.width.round() &&
+              h == rsrc.height.round())
+          ? ui.FilterQuality.none
+          : ui.FilterQuality.high,
+  );
   final picture = recorder.endRecording();
   ui.Image strip;
   try {
-    strip = await picture.toImage(dstW, dstH);
+    // حجم الصورة هو حجم الرسم الفعلي تمامًا: لا قصّ لبكسل
+    // أخير ولا شريط فارغ.
+    strip = await picture.toImage(w, h);
   } finally {
     picture.dispose();
   }
@@ -1425,16 +1498,79 @@ Future<ui.Image?> _boostedStrip(
     final data = await strip.toByteData(format: ui.ImageByteFormat.rawRgba);
     if (data == null) return strip;
     final bytes = data.buffer.asUint8List();
-    boostTajwidColors(bytes, dstW, dstH);
+    applyPageBackground(bytes, w, h, options);
+    if (boostColors) boostTajwidColors(bytes, w, h);
     final completer = Completer<ui.Image>();
-    ui.decodeImageFromPixels(bytes, dstW, dstH, ui.PixelFormat.rgba8888,
+    ui.decodeImageFromPixels(bytes, w, h, ui.PixelFormat.rgba8888,
         (img) => completer.complete(img));
-    final boosted = await completer.future;
+    final processed = await completer.future;
     strip.dispose();
-    return boosted;
+    return processed;
   } catch (_) {
     return strip;
   }
+}
+
+/// يرسم شريطًا معالَجًا في موضعه بحجمه الفعلي (1:1).
+/// بلا ترشيح: الحجم هو حجم الشريط نفسه تمامًا، وأي
+/// ترشيح عالٍ هنا يعيد أخذ العيّنات فيضبّب الحروف
+/// (انظر `_processedStrip`).
+void _drawStrip(ui.Canvas canvas, ui.Image strip, ui.Rect dst) {
+  final d = _pixelRect(dst);
+  canvas.drawImageRect(
+    strip,
+    ui.Rect.fromLTWH(
+        0, 0, strip.width.toDouble(), strip.height.toDouble()),
+    ui.Rect.fromLTWH(d.left, d.top, strip.width.toDouble(),
+        strip.height.toDouble()),
+    ui.Paint()..filterQuality = ui.FilterQuality.none,
+  );
+}
+
+/// الإطار الأسود منحني الزوايا حول الصفحة كلها، بداخل
+/// الهوامش المتساوية فلا يلامس النص أبدًا.
+void drawBlackCurvedBorder(
+    ui.Canvas canvas, double contentWidth, double contentHeight) {
+  final scale = (contentWidth / 1166).clamp(0.6, 2.0);
+  final inset = 7 * scale;
+  canvas.drawRRect(
+    ui.RRect.fromRectAndRadius(
+      ui.Rect.fromLTWH(inset, inset, contentWidth - 2 * inset,
+          contentHeight - 2 * inset),
+      ui.Radius.circular(30 * scale),
+    ),
+    ui.Paint()
+      ..color = const ui.Color(0xFF000000)
+      ..style = ui.PaintingStyle.stroke
+      ..strokeWidth = 5 * scale
+      ..isAntiAlias = true,
+  );
+}
+
+/// إطار الكلمات المفتاحية مزدوج الخطوط: خطّان أسودان
+/// منحنيان حول الصندوق، الخارجي على حدّ الصندوق الأصلي
+/// فيغطّيه، والداخلي بداخله بفاصل واضح.
+void drawKeywordsDoubleBorder(ui.Canvas canvas, ui.Rect box) {
+  if (box.width <= 0 || box.height <= 0) return;
+  final scale = (box.width / 1038).clamp(0.6, 2.0);
+  final paint = ui.Paint()
+    ..color = const ui.Color(0xFF000000)
+    ..style = ui.PaintingStyle.stroke
+    ..isAntiAlias = true;
+  canvas.drawRRect(
+    ui.RRect.fromRectAndRadius(
+        _pixelRect(box), ui.Radius.circular(14 * scale)),
+    paint..strokeWidth = 4 * scale,
+  );
+  final gap = 9 * scale;
+  canvas.drawRRect(
+    ui.RRect.fromRectAndRadius(
+      ui.Rect.fromLTWH(box.left + gap, box.top + gap,
+          box.width - 2 * gap, box.height - 2 * gap),
+      ui.Radius.circular(8 * scale),
+    ),
+    paint..strokeWidth = 2.5 * scale,
+  );
 }
 
 /// يرسم الإطار بتقطيع 9 أجزاء: الزوايا بحجمها الطبيعي
@@ -1494,14 +1630,26 @@ void drawFrame9Slice(
           contentHeight - topH - botH));
 }
 
-/// يعيد صياغة صورة صفحة ورش (JPEG) بخط أكبر، أو null عند أي
-/// فشل (فيستخدم القارئ الصورة الأصلية).
+/// يعيد صياغة صورة صفحة ورش (JPEG) بخط أكبر، أو null عند
+/// فشل بنيوي (فيستخدم القارئ الصورة الأصلية).
+///
+/// العرض: خلفية بيضاء أو صفراء فاتحة بحسب الخيارات، إطار
+/// أسود منحني، هوامش متساوية، بلا إطار أخضر وبلا سطر
+/// إسلام ويب؛ الكلمات المفتاحية بإطار مزدوج الخطوط عند
+/// إظهارها. `ringImage` لم يعد يُستخدم (الإطار الأخضر
+/// محذوف) وباقٍ في التوقيع لتوافق المستدعين.
+/// الخيارات تُقرأ من SharedPreferences إن لم تُمرَّر.
 Future<Uint8List?> enlargeWarshPage(
-    Uint8List jpegBytes, ui.Image ringImage) async {
+  Uint8List jpegBytes,
+  ui.Image? ringImage, {
+  PageRenderOptions? options,
+}) async {
+  final opts = options ?? await PageRenderOptionsStore.load();
   ui.Image? full;
   ui.Image? small;
   ui.Image? out;
   ui.Picture? picture;
+  ui.Image? headerImage;
   ui.Image? versesImage;
   ui.Image? legendImage;
   try {
@@ -1524,59 +1672,42 @@ Future<Uint8List?> enlargeWarshPage(
       pageWidth: pageW,
       pageHeight: pageH,
       legend: legend,
+      keywordsShown: opts.keywordsShown,
     );
     if (layout.contentWidth <= 0 || layout.contentHeight <= 0) return null;
 
-    // شريطا الآيات والصندوق بألوان تجويد مقوّاة؛ الترويسة
-    // وسطر إسلام ويب بلا تقوية (نص أسود/أزرق كما هو).
-    versesImage = await _boostedStrip(full, layout.versesSrc,
-        layout.versesDst.width.round(), layout.versesDst.height.round());
-    legendImage = await _boostedStrip(full, layout.legendSrc,
-        layout.legendDst.width.round(), layout.legendDst.height.round());
-    if (versesImage == null || legendImage == null) return null;
+    headerImage = await _processedStrip(
+        full,
+        layout.headerSrc,
+        layout.headerDst.width.round(),
+        layout.headerDst.height.round(),
+        opts,
+        boostColors: false);
+    versesImage = await _processedStrip(full, layout.versesSrc,
+        layout.versesDst.width.round(), layout.versesDst.height.round(), opts);
+    if (layout.showLegend) {
+      legendImage = await _processedStrip(full, layout.legendSrc,
+          layout.legendDst.width.round(), layout.legendDst.height.round(), opts);
+    }
+    if (versesImage == null) return null;
 
     final recorder = ui.PictureRecorder();
     final canvas = ui.Canvas(recorder);
     canvas.drawRect(
       ui.Rect.fromLTWH(0, 0, layout.contentWidth.toDouble(),
           layout.contentHeight.toDouble()),
-      ui.Paint()..color = const ui.Color(0xFFFFFFFF),
+      ui.Paint()..color = ui.Color(opts.backgroundArgb),
     );
-    final paint = ui.Paint();
-    // كل المستطيلات على حدود بكسل صحيحة لنسخ 1:1 حاد.
-    canvas.drawImageRect(
-        full, _pixelRect(layout.headerSrc), _pixelRect(layout.headerDst), paint);
-    final versesDst = _pixelRect(layout.versesDst);
-    canvas.drawImageRect(
-        versesImage,
-        ui.Rect.fromLTWH(0, 0, versesImage.width.toDouble(),
-            versesImage.height.toDouble()),
-        ui.Rect.fromLTWH(versesDst.left, versesDst.top,
-            versesImage.width.toDouble(), versesImage.height.toDouble()),
-        paint);
-    final legendDst = _pixelRect(layout.legendDst);
-    canvas.drawImageRect(
-        legendImage,
-        ui.Rect.fromLTWH(0, 0, legendImage.width.toDouble(),
-            legendImage.height.toDouble()),
-        ui.Rect.fromLTWH(legendDst.left, legendDst.top,
-            legendImage.width.toDouble(), legendImage.height.toDouble()),
-        paint);
-    canvas.drawImageRect(
-        full, _pixelRect(layout.creditSrc), _pixelRect(layout.creditDst), paint);
-    // إطار صندوق الألوان كاملًا (حدّه الأيسر مقطوع في أي قصّ).
-    canvas.drawRRect(
-      ui.RRect.fromRectAndRadius(
-          _pixelRect(layout.legendBoxDst), const ui.Radius.circular(10)),
-      ui.Paint()
-        ..color = const ui.Color(0xFFC0C0C0)
-        ..style = ui.PaintingStyle.stroke
-        ..strokeWidth = 2,
-    );
-    // الإطار الأخضر بتقطيع 9 أجزاء.
-    drawFrame9Slice(canvas, ringImage, layout.contentWidth.toDouble(),
-        layout.contentHeight.toDouble(),
-        cornerScale: pageW / 1440);
+    if (headerImage != null) {
+      _drawStrip(canvas, headerImage, layout.headerDst);
+    }
+    _drawStrip(canvas, versesImage, layout.versesDst);
+    if (legendImage != null && layout.showLegend) {
+      _drawStrip(canvas, legendImage, layout.legendDst);
+      drawKeywordsDoubleBorder(canvas, layout.legendBoxDst);
+    }
+    drawBlackCurvedBorder(canvas, layout.contentWidth.toDouble(),
+        layout.contentHeight.toDouble());
     picture = recorder.endRecording();
     out = await picture.toImage(
         layout.contentWidth, layout.contentHeight);
@@ -1590,11 +1721,41 @@ Future<Uint8List?> enlargeWarshPage(
     small?.dispose();
     out?.dispose();
     picture?.dispose();
+    headerImage?.dispose();
     versesImage?.dispose();
     legendImage?.dispose();
   }
 }
 
+/// هل في شريط (كسور من أبعاد الصفحة) حبر معتبر؟ يُستخدم
+/// للتمييز بين صندوق كلمات مفتاحية باهت الحدّ وصفحة بلا
+/// صندوق أصلًا: الأول شريطه مليء بنص الصندوق، والثاني خالٍ.
+bool _bandHasInk(Uint8List rgba, int width, int height, double y0f,
+    double y1f, double x0f, double x1f) {
+  final x0 = (x0f * width).round().clamp(0, width - 1);
+  final x1 = (x1f * width).round().clamp(0, width);
+  final y0 = (y0f * height).round().clamp(0, height - 1);
+  final y1 = (y1f * height).round().clamp(0, height);
+  if (x1 <= x0 || y1 <= y0) return false;
+  var ink = 0;
+  var inkRows = 0;
+  for (var y = y0; y < y1; y++) {
+    var rowInk = 0;
+    var base = (y * width + x0) * 4;
+    for (var x = x0; x < x1; x++) {
+      if (_isInkPixel(rgba[base], rgba[base + 1], rgba[base + 2])) {
+        rowInk++;
+      }
+      base += 4;
+    }
+    ink += rowInk;
+    if (rowInk >= 3) inkRows++;
+  }
+  final area = (x1 - x0) * (y1 - y0);
+  // نص صندوق حقيقي: حبر منتشر على صفوف كثيرة، لا بقع
+  // عابرة من إطار أو زخرفة.
+  return ink > area * 0.002 && inkRows > (y1 - y0) * 0.25;
+}
 
 /// يكشف هندسة صفحة واحدة من نسختها المصغّرة (بكسلات RGBA
 /// خام): الترويسة والصندوق والتذييل وحدود شريط الآيات.
@@ -1645,9 +1806,20 @@ DetectedPageGeometry? detectPageGeometry(
       legTop = detected.top;
       legBottom = detected.bottom;
       footerBottom = detected.footerBottom;
+    } else if (_bandHasInk(rgba, width, height, profile.legendTop,
+        profile.legendBottom, profile.legendX0, profile.legendX1)) {
+      // صفحات الكلمات المفتاحية «المكسورة»: حدّ الصندوق
+      // باهت جدًا عند التصغير فلم يُكتشف، لكن شريطه
+      // القالبي فيه حبر — يُستخدم القالب المقيس بدل
+      // معاملة الصفحة كبلا صندوق (وهو ما كان يُدخل
+      // الصندوق وسطر إسلام ويب في شريط الآيات فيُقصّ
+      // ويتشوّه). الآيات تنتهي فوق الصندوق كما يجب.
+      legTop = profile.legendTop;
+      legBottom = profile.legendBottom;
+      footerBottom = profile.creditBottom;
     } else {
-      // لم يُكتشف الصندوق في هذه الصفحة: عامِلها كبلا
-      // صندوق (الآيات حتى آخر حبر) بدل إسقاطها.
+      // شريط الصندوق القالبي خالٍ فعلًا: صفحة بلا صندوق
+      // (الآيات حتى آخر حبر) بدل إسقاطها.
       legTop = null;
       legBottom = null;
     }
@@ -1685,23 +1857,31 @@ DetectedPageGeometry? detectPageGeometry(
 }
 
 /// يعيد صياغة صورة صفحة أي مصحف (JPEG) بخط أكبر، أو null
-/// عند أي فشل (فيستخدم القارئ الصورة الأصلية).
+/// عند فشل بنيوي (فيستخدم القارئ الصورة الأصلية).
 ///
-/// ورش يمرّ بمساره المعتمَد (`enlargeWarshPage`) دون أي
-/// تغيير؛ باقي المصاحف بالمسار العام (كشف في كل صفحة +
-/// قوالب مقيسة عند الشك). `greenRing` للإطار الأخضر و
-/// `starRing` لإطار النجوم؛ العائلة العارية لا تحتاج حلقة.
+/// العرض موحَّد لكل المصاحف: خلفية بيضاء أو صفراء فاتحة
+/// RGB(255, 254, 242) بحسب `page_bg_yellow`، إطار أسود
+/// منحني الزوايا، هوامش متساوية، بلا إطار أخضر/نجوم
+/// وبلا سطر/شعار إسلام ويب؛ الكلمات المفتاحية بإطار
+/// مزدوج الخطوط عند إظهارها (`keywords_shown`)، وإن
+/// أُخفيت كبر النص بهوامش أضيق. ورش يمرّ بمساره الخاص
+/// (`enlargeWarshPage`) وباقي المصاحف بالمسار العام.
+/// `greenRing`/`starRing` لم يعودا يُستخدمان (الإطارات
+/// المزخرفة محذوفة) وباقيان في التوقيع لتوافق المستدعين؛
+/// غيابهما لم يعد يُفشل الصفحة. الخيارات تُقرأ من
+/// SharedPreferences إن لم تُمرَّر.
 Future<Uint8List?> enlargeMushafPage(
   String bookId,
   Uint8List jpegBytes, {
   required ui.Image? greenRing,
   required ui.Image? starRing,
+  PageRenderOptions? options,
 }) async {
   final profile = mushafProfileFor(bookId);
   if (profile == null) return null;
+  final opts = options ?? await PageRenderOptionsStore.load();
   if (bookId == 'warsh') {
-    if (greenRing == null) return null;
-    return enlargeWarshPage(jpegBytes, greenRing);
+    return enlargeWarshPage(jpegBytes, greenRing, options: opts);
   }
   ui.Image? full;
   ui.Image? small;
@@ -1727,8 +1907,8 @@ Future<Uint8List?> enlargeMushafPage(
     // يُنتظَر التركيب هنا لا يُرجَع مستقبله مباشرةً: إرجاع
     // مستقبل دون await كان يشغّل finally (والتخلص من full)
     // قبل انتهاء التركيب.
-    final result = await _composeGeneral(
-        full, pageW, pageH, profile, geo, greenRing, starRing);
+    final result =
+        await _composeGeneral(full, pageW, pageH, profile, geo, opts);
     return result;
   } catch (_) {
     return null;
@@ -1746,11 +1926,11 @@ Future<Uint8List?> _composeGeneral(
   int pageH,
   MushafProfile profile,
   DetectedPageGeometry geo,
-  ui.Image? greenRing,
-  ui.Image? starRing,
+  PageRenderOptions options,
 ) async {
   ui.Image? out;
   ui.Picture? picture;
+  ui.Image? headerImage;
   ui.Image? versesImage;
   ui.Image? legendImage;
   try {
@@ -1759,6 +1939,7 @@ Future<Uint8List?> _composeGeneral(
       pageHeight: pageH,
       profile: profile,
       geo: geo,
+      keywordsShown: options.keywordsShown,
     );
     if (layout.contentWidth <= 0 ||
         layout.contentHeight <= 0 ||
@@ -1767,84 +1948,47 @@ Future<Uint8List?> _composeGeneral(
         layout.versesDst.height <= 0) {
       return null;
     }
-    final ui.Image? ring = profile.frame == MushafFrameKind.green
-        ? greenRing
-        : profile.frame == MushafFrameKind.blueStar
-            ? starRing
-            : null;
-    if (profile.frame != MushafFrameKind.none && ring == null) {
-      return null;
-    }
 
-    versesImage = await _boostedStrip(full, layout.versesSrc,
-        layout.versesDst.width.round(), layout.versesDst.height.round());
-    if (layout.legendSrc != null && layout.legendDst != null) {
-      legendImage = await _boostedStrip(full, layout.legendSrc!,
-          layout.legendDst!.width.round(), layout.legendDst!.height.round());
+    if (profile.frame != MushafFrameKind.none) {
+      headerImage = await _processedStrip(
+          full,
+          layout.headerSrc,
+          layout.headerDst.width.round(),
+          layout.headerDst.height.round(),
+          options,
+          boostColors: false);
     }
+    versesImage = await _processedStrip(full, layout.versesSrc,
+        layout.versesDst.width.round(), layout.versesDst.height.round(),
+        options);
+    if (layout.legendSrc != null && layout.legendDst != null) {
+      legendImage = await _processedStrip(full, layout.legendSrc!,
+          layout.legendDst!.width.round(), layout.legendDst!.height.round(),
+          options);
+    }
+    // فشل شريط الآيات وحده يُسقط الصفحة؛ فشل الترويسة أو
+    // الصندوق لا يكسر الصفحة كلها.
     if (versesImage == null) return null;
-    if (layout.legendSrc != null && legendImage == null) return null;
 
     final recorder = ui.PictureRecorder();
     final canvas = ui.Canvas(recorder);
     canvas.drawRect(
       ui.Rect.fromLTWH(0, 0, layout.contentWidth.toDouble(),
           layout.contentHeight.toDouble()),
-      ui.Paint()..color = const ui.Color(0xFFFFFFFF),
+      ui.Paint()..color = ui.Color(options.backgroundArgb),
     );
-    final paint = ui.Paint();
-    // كل المستطيلات على حدود بكسل صحيحة لنسخ 1:1 حاد.
-    if (layout.logoSrc != null && layout.logoDst != null) {
-      canvas.drawImageRect(
-          full, _pixelRect(layout.logoSrc!), _pixelRect(layout.logoDst!), paint);
+    if (headerImage != null) {
+      _drawStrip(canvas, headerImage, layout.headerDst);
     }
-    if (profile.frame != MushafFrameKind.none) {
-      canvas.drawImageRect(
-          full, _pixelRect(layout.headerSrc), _pixelRect(layout.headerDst), paint);
+    _drawStrip(canvas, versesImage, layout.versesDst);
+    if (legendImage != null && layout.legendDst != null) {
+      _drawStrip(canvas, legendImage, layout.legendDst!);
+      if (layout.legendBoxDst != null) {
+        drawKeywordsDoubleBorder(canvas, layout.legendBoxDst!);
+      }
     }
-    final versesDst = _pixelRect(layout.versesDst);
-    canvas.drawImageRect(
-        versesImage,
-        ui.Rect.fromLTWH(0, 0, versesImage.width.toDouble(),
-            versesImage.height.toDouble()),
-        ui.Rect.fromLTWH(versesDst.left, versesDst.top,
-            versesImage.width.toDouble(), versesImage.height.toDouble()),
-        paint);
-    if (legendImage != null &&
-        layout.legendSrc != null &&
-        layout.legendDst != null) {
-      final legendDst = _pixelRect(layout.legendDst!);
-      canvas.drawImageRect(
-          legendImage,
-          ui.Rect.fromLTWH(0, 0, legendImage.width.toDouble(),
-              legendImage.height.toDouble()),
-          ui.Rect.fromLTWH(legendDst.left, legendDst.top,
-              legendImage.width.toDouble(), legendImage.height.toDouble()),
-          paint);
-    }
-    if (layout.footerSrc != null && layout.footerDst != null) {
-      canvas.drawImageRect(full, _pixelRect(layout.footerSrc!),
-          _pixelRect(layout.footerDst!), paint);
-    }
-    if (layout.legendBoxDst != null) {
-      canvas.drawRRect(
-        ui.RRect.fromRectAndRadius(
-            _pixelRect(layout.legendBoxDst!), const ui.Radius.circular(10)),
-        ui.Paint()
-          ..color = const ui.Color(0xFFC0C0C0)
-          ..style = ui.PaintingStyle.stroke
-          ..strokeWidth = 2,
-      );
-    }
-    if (ring != null) {
-      drawFrame9Slice(canvas, ring, layout.contentWidth.toDouble(),
-          layout.contentHeight.toDouble(),
-          holeX0: profile.ringHoleX0,
-          holeY0: profile.ringHoleY0,
-          holeX1: profile.ringHoleX1,
-          holeY1: profile.ringHoleY1,
-          cornerScale: pageW / profile.ringReferenceWidth);
-    }
+    drawBlackCurvedBorder(canvas, layout.contentWidth.toDouble(),
+        layout.contentHeight.toDouble());
     picture = recorder.endRecording();
     out = await picture.toImage(
         layout.contentWidth, layout.contentHeight);
@@ -1856,6 +2000,7 @@ Future<Uint8List?> _composeGeneral(
   } finally {
     out?.dispose();
     picture?.dispose();
+    headerImage?.dispose();
     versesImage?.dispose();
     legendImage?.dispose();
   }

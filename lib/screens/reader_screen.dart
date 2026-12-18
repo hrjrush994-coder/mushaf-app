@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io' show Platform;
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -13,6 +14,7 @@ import '../data/page_cache.dart';
 import '../data/surahs.dart';
 import '../data/widget_sync.dart';
 import 'listen_button.dart';
+import 'settings_screen.dart';
 import 'mutun_search_screen.dart';
 import 'sharh_sheet.dart';
 
@@ -201,8 +203,23 @@ class _ReaderScreenState extends State<ReaderScreen> {
   /// الجانبي القديم).
   Offset _menuButtonPos = const Offset(0.92, 0.42);
 
-  /// ملء الشاشة: إخفاء الشريط العلوي والسفلي.
+  /// ملء الشاشة (أشرطة النظام مخفية): لا يدخله ولا يخرج منه
+  /// إلا زرار ملء الشاشة أسفل الشاشة؛ الضغطة على الصفحة لا
+  /// تفعّله ولا تلغيه أبدًا.
   bool _fullScreen = false;
+
+  /// ظهور أشرطة الواجهة (العلوي والسفلي والدايرة العائمة):
+  /// الضغطة الواحدة على الصفحة تُظهرها وتخفيها بالتناوب، دون
+  /// مساس بوضع ملء الشاشة نفسه.
+  bool _chromeVisible = true;
+
+  /// متحكما التمرير الرأسي لنصفي المقارنة العمودية (فوق/تحت):
+  /// تمرير أيّ نصف يحرّك الآخر لنفس الموضع لحظيًا.
+  final ScrollController _compareScrollPrimary = ScrollController();
+  final ScrollController _compareScrollSecondary = ScrollController();
+
+  /// حارس منع حلقة المزامنة بين متحكمي المقارنة.
+  bool _syncingCompareScroll = false;
 
   int get _firstPage => _primary.book.firstPage;
   int get _lastPage => _primary.book.lastPage;
@@ -230,11 +247,26 @@ class _ReaderScreenState extends State<ReaderScreen> {
     _enlargedReady = EnlargedTextStore.get().then((value) {
       _enlargedText = value;
     });
+    // لون الصفحة والكلمات المفتاحية من الإعدادات: تُحمَّل عند
+    // الفتح، وأي تبديل لاحق من الإعدادات ينعكس هنا فورًا.
+    keywordsShownNotifier.addListener(_onUiPrefsChanged);
+    pageBgYellowNotifier.addListener(_onUiPrefsChanged);
+    UiPrefsStore.load();
+    _compareScrollPrimary.addListener(
+      () => _syncCompareScroll(_compareScrollPrimary, _compareScrollSecondary),
+    );
+    _compareScrollSecondary.addListener(
+      () => _syncCompareScroll(_compareScrollSecondary, _compareScrollPrimary),
+    );
     _openSession(_primary);
   }
 
   @override
   void dispose() {
+    keywordsShownNotifier.removeListener(_onUiPrefsChanged);
+    pageBgYellowNotifier.removeListener(_onUiPrefsChanged);
+    _compareScrollPrimary.dispose();
+    _compareScrollSecondary.dispose();
     _isZoomed.dispose();
     _zoomScale.dispose();
     _primary.dispose();
@@ -290,6 +322,56 @@ class _ReaderScreenState extends State<ReaderScreen> {
     await BookmarkStore.saveLastPage(bookId, page);
   }
 
+  /// تبديل لون الصفحة/الكلمات المفتاحية من الإعدادات أثناء
+  /// بقاء القارئ في مكدس التنقّل: إعادة بناء فورية.
+  void _onUiPrefsChanged() {
+    if (!mounted) return;
+    // الصفحات المصيَّرة في الذاكرة تحمل لون الخلفية وحالة
+    // الكلمات المفتاحية القديمين؛ تُفرَّغ وتُصيَّر من جديد
+    // بالخيار الجديد (ذاكرة القرص مفهرسة بالخيارين أصلًا).
+    for (final session in <_BookSession>[
+      _primary,
+      if (_secondary != null) _secondary!,
+    ]) {
+      session.cache.clear();
+      session.cacheTick.value++;
+      _precacheAround(session, _currentPage);
+    }
+    setState(() {});
+  }
+
+  /// مزامنة التمرير الرأسي بين نصفي المقارنة العمودية: النصف
+  /// الذي يحرّكه المستخدم يقود الآخر لنفس الإزاحة (مقصوصة
+  /// إلى نطاق تمريره).
+  void _syncCompareScroll(ScrollController from, ScrollController to) {
+    if (_syncingCompareScroll || !from.hasClients || !to.hasClients) {
+      return;
+    }
+    final target = from.offset
+        .clamp(to.position.minScrollExtent, to.position.maxScrollExtent)
+        .toDouble();
+    if ((to.offset - target).abs() < 0.5) return;
+    _syncingCompareScroll = true;
+    to.jumpTo(target);
+    _syncingCompareScroll = false;
+  }
+
+  /// إعادة تمرير المقارنة العمودية لأعلى الصفحة (عند تقليب
+  /// الصفحة أو بدء المقارنة أو تبديل أحد طرفيها).
+  void _resetCompareScroll() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _syncingCompareScroll = true;
+      if (_compareScrollPrimary.hasClients) {
+        _compareScrollPrimary.jumpTo(0);
+      }
+      if (_compareScrollSecondary.hasClients) {
+        _compareScrollSecondary.jumpTo(0);
+      }
+      _syncingCompareScroll = false;
+    });
+  }
+
   /// يصيّر صفحة إلى صورة ويحفظها في ذاكرة الجلسة، ثم يُشعِر واجهتها.
   ///
   /// الترتيب: ذاكرة الجلسة، ثم ذاكرة القرص (صفحة صُيّرت في
@@ -311,6 +393,8 @@ class _ReaderScreenState extends State<ReaderScreen> {
         session.book.id,
         pageNumber,
         enlarged: enlarge,
+        yellowBackground: pageBgYellowNotifier.value,
+        keywordsShown: keywordsShownNotifier.value,
       );
       if (cached != null) {
         if (mounted) {
@@ -354,6 +438,10 @@ class _ReaderScreenState extends State<ReaderScreen> {
               bytes,
               greenRing: greenRing,
               starRing: starRing,
+              options: PageRenderOptions(
+                yellowBackground: pageBgYellowNotifier.value,
+                keywordsShown: keywordsShownNotifier.value,
+              ),
             );
             if (enlarged != null) bytes = enlarged;
           } catch (_) {
@@ -369,6 +457,8 @@ class _ReaderScreenState extends State<ReaderScreen> {
           pageNumber,
           bytes,
           enlarged: enlarge,
+          yellowBackground: pageBgYellowNotifier.value,
+          keywordsShown: keywordsShownNotifier.value,
         ));
       }
     } catch (_) {
@@ -439,6 +529,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
     }
     _precacheAround(_primary, page);
     if (secondary != null) _precacheAround(secondary, page);
+    _resetCompareScroll();
   }
 
   void _goToPage(int page) {
@@ -470,6 +561,8 @@ class _ReaderScreenState extends State<ReaderScreen> {
     if (secondary != null && secondary.controller.hasClients) {
       secondary.controller.jumpToPage(target - secondary.book.firstPage);
     }
+    // المقارنة العمودية: الصفحة الجديدة تبدأ من أعلاها للطرفين.
+    if (secondary != null) _resetCompareScroll();
   }
 
   /// حوار "الانتقال إلى صفحة" من الدايرة العائمة: حقل رقم
@@ -557,27 +650,49 @@ class _ReaderScreenState extends State<ReaderScreen> {
 
   // ---------- وضع ملء الشاشة ----------
 
+  /// دخول ملء الشاشة: من زراره أسفل الشاشة فقط. يُخفي أشرطة
+  /// النظام وأشرطة الواجهة معًا.
   void _enterFullScreen() {
-    // إخفاء الأشرطة نفسه يتم في build عبر _applyUiMode.
     setState(() {
       _fullScreen = true;
+      _chromeVisible = false;
       _pickerOpen = false;
     });
   }
 
+  /// الخروج من ملء الشاشة: من زراره أسفل الشاشة فقط (يظهر
+  /// أسفل الشاشة أثناء ملء الشاشة، أو في الشريط السفلي بعد
+  /// إظهاره بضغطة على الصفحة). الضغطة نفسها لا تخرج منه.
   void _exitFullScreen() {
     if (!_fullScreen) return;
-    setState(() => _fullScreen = false);
+    setState(() {
+      _fullScreen = false;
+      _chromeVisible = true;
+    });
   }
 
-  /// يطبّق وضع أشرطة النظام المناسب (مخفي عند ملء الشاشة أو
-  /// عند المقارنة الأفقية)، ولا يستدعي النظام إلا عند التغيّر.
-  void _applyUiMode(bool hideChrome) {
+  /// ضغطة واحدة على الصفحة: إظهار أشرطة الواجهة أو إخفاؤها
+  /// بالتناوب. لا تدخل ملء الشاشة ولا تخرج منه؛ وإن كانت
+  /// قائمة اختيار الرواية مفتوحة أغلقتها فقط.
+  void _toggleChrome() {
+    setState(() {
+      if (_pickerOpen) {
+        _pickerOpen = false;
+        return;
+      }
+      _chromeVisible = !_chromeVisible;
+    });
+  }
+
+  /// يطبّق وضع أشرطة النظام: مخفية في ملء الشاشة وحده (من
+  /// زراره فقط — لا التدوير ولا المقارنة يخفيانها)، ولا
+  /// يستدعي النظام إلا عند التغيّر.
+  void _applyUiMode() {
     final mode =
-        hideChrome ? SystemUiMode.immersiveSticky : SystemUiMode.manual;
+        _fullScreen ? SystemUiMode.immersiveSticky : SystemUiMode.manual;
     if (_appliedUiMode == mode) return;
     _appliedUiMode = mode;
-    if (hideChrome) {
+    if (_fullScreen) {
       SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
     } else {
       SystemChrome.setEnabledSystemUIMode(
@@ -886,6 +1001,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
     _openSession(session);
     // المقارنة تبدأ من نفس الصفحة الواقف عليها، للطرفين.
     _syncCompareToCurrentPage();
+    _resetCompareScroll();
   }
 
   /// يبدّل الجانبين: الرواية الثانية تصبح الأساسية يمينًا والعكس.
@@ -896,6 +1012,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
       _secondary = _primary;
       _primary = secondary;
     });
+    _resetCompareScroll();
   }
 
   void _exitCompare() {
@@ -964,11 +1081,12 @@ class _ReaderScreenState extends State<ReaderScreen> {
   Widget build(BuildContext context) {
     final secondary = _secondary;
     final orientation = MediaQuery.of(context).orientation;
-    // في المقارنة الأفقية: الصفحتان تملآن الشاشة كلها بلا أشرطة،
-    // وتكبران تلقائيًا لملء الارتفاع (بلا فراغ فوق أو تحت).
-    final hideChrome = _fullScreen ||
-        (secondary != null && orientation == Orientation.landscape);
-    _applyUiMode(hideChrome);
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    // أشرطة الواجهة تظهر وتختفي بضغطة على الصفحة وحدها؛
+    // ملء الشاشة (أشرطة النظام) من زراره أسفل الشاشة فقط،
+    // فلا التدوير ولا المقارنة الأفقية يدخلانه تلقائيًا.
+    final hideChrome = !_chromeVisible;
+    _applyUiMode();
     // عند التدوير أثناء المقارنة: ثبّت الصفحتين على الصفحة الحالية.
     if (_lastOrientation != null &&
         _lastOrientation != orientation &&
@@ -991,6 +1109,15 @@ class _ReaderScreenState extends State<ReaderScreen> {
                 _primary.book.title);
 
     return Scaffold(
+      // إطار الواجهة حول الصفحة: رمادي غامق في الليلي (الصفحة
+      // نفسها لا تتغير)، ولون الصفحة المختار في النهاري للمصحف.
+      backgroundColor: dark
+          ? const Color(0xFF17171A)
+          : _primary.book.isMushaf
+              ? (pageBgYellowNotifier.value
+                  ? UiPrefsStore.pageYellow
+                  : UiPrefsStore.pageWhite)
+              : const Color(0xFFF2F3F5),
       appBar: hideChrome
           ? null
           : AppBar(
@@ -1071,13 +1198,13 @@ class _ReaderScreenState extends State<ReaderScreen> {
                     if (BookmarkKind.values
                         .any((kind) => _bookmarkOf(kind) != null)) ...[
                       const PopupMenuDivider(),
-                      const PopupMenuItem<String>(
+                      PopupMenuItem<String>(
                         enabled: false,
                         child: Text(
                           'المتابعة:',
                           style: TextStyle(
                             fontWeight: FontWeight.bold,
-                            color: Color(0xFF0B6B4F),
+                            color: Theme.of(context).colorScheme.primary,
                           ),
                         ),
                       ),
@@ -1104,12 +1231,15 @@ class _ReaderScreenState extends State<ReaderScreen> {
               if (!hideChrome) _buildBottomControls(),
             ],
           ),
-          // زرار الخروج من ملء الشاشة (الضغطة على الصفحة تخرج أيضًا).
-          if (_fullScreen)
+          // زرار الخروج من ملء الشاشة أسفل الشاشة (يظهر ما دامت
+          // الأشرطة مخفية؛ والضغطة على الصفحة تُظهر الأشرطة
+          // وفيها نفس الزرار أسفلها — الخروج بالزرار وحده).
+          if (_fullScreen && hideChrome)
             Positioned(
-              top: 12,
-              right: 12,
+              bottom: 16,
+              right: 16,
               child: SafeArea(
+                top: false,
                 child: Material(
                   color: Colors.black45,
                   shape: const CircleBorder(),
@@ -1124,63 +1254,9 @@ class _ReaderScreenState extends State<ReaderScreen> {
                 ),
               ),
             ),
-          // أزرار المقارنة الأفقية (الشاشة بلا أشرطة): قائمة مضغوطة.
-          if (secondary != null &&
-              orientation == Orientation.landscape &&
-              !_fullScreen)
-            Positioned(
-              top: 12,
-              right: 12,
-              child: SafeArea(
-                child: Material(
-                  color: Colors.black45,
-                  shape: const CircleBorder(),
-                  child: PopupMenuButton<String>(
-                    icon: const Icon(Icons.more_vert, color: Colors.white),
-                    tooltip: 'خيارات المقارنة',
-                    padding: EdgeInsets.zero,
-                    onSelected: (value) {
-                      switch (value) {
-                        case 'swap':
-                          _swapCompare();
-                        case 'change':
-                          _togglePicker(forMain: false);
-                        case 'exit':
-                          _exitCompare();
-                      }
-                    },
-                    itemBuilder: (context) => const [
-                      PopupMenuItem<String>(
-                        value: 'swap',
-                        child: Text('تبديل الجانبين'),
-                      ),
-                      PopupMenuItem<String>(
-                        value: 'change',
-                        child: Text('تغيير الرواية الثانية'),
-                      ),
-                      PopupMenuItem<String>(
-                        value: 'exit',
-                        child: Text('إنهاء المقارنة'),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
           // دايرة التنقّل السريع العائمة: يوسف يسحبها لأي مكان
           // يعوزه؛ الضغطة تفتح نفس القائمة الجانبية.
           if (!hideChrome) _buildFloatingMenuButton(),
-          // قائمة اختيار الرواية في المقارنة الأفقية (منسدلة عائمة).
-          if (_pickerOpen &&
-              secondary != null &&
-              orientation == Orientation.landscape &&
-              !_fullScreen)
-            Positioned(
-              top: 56,
-              left: 16,
-              right: 16,
-              child: _buildComparePicker(),
-            ),
         ],
       ),
     );
@@ -1202,9 +1278,11 @@ class _ReaderScreenState extends State<ReaderScreen> {
   /// الآن السحب مستمر، وتغيير التكبير يُكبّر حول مركز الشاشة
   /// مع الحفاظ على موضع التحريك (انظر _onExternalZoom).
   Widget _buildBottomControls() {
-    const green = Color(0xFF0B6B4F);
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final green = Theme.of(context).colorScheme.primary;
     return Container(
-      color: const Color(0xFFF5F5F0),
+      // ليلي: سطح رمادي غامق؛ نهاري كما كان.
+      color: dark ? const Color(0xFF1E1E22) : const Color(0xFFF5F5F0),
       padding: const EdgeInsets.symmetric(horizontal: 4),
       child: SafeArea(
         top: false,
@@ -1244,11 +1322,16 @@ class _ReaderScreenState extends State<ReaderScreen> {
               flex: 3,
               child: Row(
                 children: [
+                  // زرار ملء الشاشة أسفل الشاشة: الدخول والخروج
+                  // منه به وحده (الضغطة على الصفحة للأشرطة فقط).
                   IconButton(
-                    icon: const Icon(Icons.fullscreen),
-                    tooltip: 'ملء الشاشة',
+                    icon: Icon(
+                      _fullScreen ? Icons.fullscreen_exit : Icons.fullscreen,
+                    ),
+                    tooltip:
+                        _fullScreen ? 'الخروج من ملء الشاشة' : 'ملء الشاشة',
                     color: green,
-                    onPressed: _enterFullScreen,
+                    onPressed: _fullScreen ? _exitFullScreen : _enterFullScreen,
                   ),
                   IconButton(
                     icon: const Icon(Icons.zoom_in),
@@ -1322,7 +1405,10 @@ class _ReaderScreenState extends State<ReaderScreen> {
         },
         onPanEnd: (_) => FloatingMenuStore.savePosition(_menuButtonPos),
         child: Material(
-          color: const Color(0xFF0B6B4F).withValues(alpha: 0.9),
+          color: (Theme.of(context).brightness == Brightness.dark
+                  ? const Color(0xFF2A3B35)
+                  : const Color(0xFF0B6B4F))
+              .withValues(alpha: 0.92),
           shape: const CircleBorder(),
           elevation: 4,
           child: const SizedBox(
@@ -1362,21 +1448,97 @@ class _ReaderScreenState extends State<ReaderScreen> {
       return _buildBookView(_primary);
     }
     // وضع المقارنة: شريط موحّد فوق (سورة ← الروايتان ← الأزرار)
-    // ملاصق للمحتوى تحته بلا رفع، ثم الصفحتان جنبًا إلى جنب.
-    // في ملء الشاشة أو الوضع الأفقي يُخفى الشريط فتملأ الصفحتان
-    // الشاشة (وتكبران تلقائيًا عند التدوير).
+    // ملاصق للمحتوى تحته بلا رفع.
+    // - عموديًا: الصفحتان فوق/تحت (الأساسية فوق والثانية تحت)،
+    //   كل صفحة مكبَّرة لعرض الشاشة كاملًا ويُمرَّر رأسيًا داخل
+    //   نصفها، والتمرير متزامن بين النصفين.
+    // - أفقيًا: الصفحتان جنبًا إلى جنب كما كانتا.
+    final portrait = MediaQuery.of(context).orientation == Orientation.portrait;
+    final dark = Theme.of(context).brightness == Brightness.dark;
     return Column(
       children: [
         if (!hideChrome) _buildCompareHeader(),
         Expanded(
-          child: Row(
-            children: [
-              Expanded(child: _buildCompareHalf(_primary, isMain: true)),
-              Expanded(child: _buildCompareHalf(secondary, isMain: false)),
-            ],
-          ),
+          child: portrait
+              ? Column(
+                  children: [
+                    Expanded(
+                      child: _buildComparePortraitPane(
+                        _primary,
+                        isMain: true,
+                      ),
+                    ),
+                    Divider(
+                      height: 2,
+                      thickness: 2,
+                      color: dark
+                          ? const Color(0xFF3A3A42)
+                          : const Color(0xFF0B6B4F),
+                    ),
+                    Expanded(
+                      child: _buildComparePortraitPane(
+                        secondary,
+                        isMain: false,
+                      ),
+                    ),
+                  ],
+                )
+              : Row(
+                  children: [
+                    Expanded(
+                      child: _buildCompareHalf(_primary, isMain: true),
+                    ),
+                    Expanded(
+                      child: _buildCompareHalf(secondary, isMain: false),
+                    ),
+                  ],
+                ),
         ),
       ],
+    );
+  }
+
+  /// نصف المقارنة العمودية (فوق أو تحت): الصفحة الحالية
+  /// مكبَّرة لعرض الشاشة كاملًا داخل تمرير رأسي متزامن مع
+  /// النصف الآخر؛ السحب الأفقي السريع يقلّب الصفحة للطرفين
+  /// (للشمال = التالية، لليمين = السابقة)، والضغطة تُظهر
+  /// الأشرطة وتخفيها.
+  Widget _buildComparePortraitPane(
+    _BookSession session, {
+    required bool isMain,
+  }) {
+    return GestureDetector(
+      behavior: HitTestBehavior.translucent,
+      onHorizontalDragEnd: (details) {
+        final velocity = details.primaryVelocity ?? 0;
+        if (velocity < -250) {
+          _goToPage(_currentPage + 1);
+        } else if (velocity > 250) {
+          _goToPage(_currentPage - 1);
+        }
+      },
+      child: _BookPage(
+        key: ValueKey<String>(
+          'compare-${isMain ? 'main' : 'second'}-${session.book.id}-$_currentPage',
+        ),
+        pageNumber: _currentPage,
+        cache: session.cache,
+        cacheTick: session.cacheTick,
+        zoomScale: _zoomScale,
+        onRequestRender: () => _renderPage(session, _currentPage),
+        onZoomChanged: (_) {},
+        onZoomScaleChanged: (_) {},
+        onSingleTap: _toggleChrome,
+        pageBgYellow: session.book.isMushaf && pageBgYellowNotifier.value,
+        keywordsShown: keywordsShownNotifier.value,
+        bookId: session.book.id,
+        isMushaf: session.book.isMushaf,
+        enlarged:
+            _enlargedText && isEnlargedPage(session.book.id, _currentPage),
+        widthZoom: true,
+        scrollController:
+            isMain ? _compareScrollPrimary : _compareScrollSecondary,
+      ),
     );
   }
 
@@ -1386,10 +1548,11 @@ class _ReaderScreenState extends State<ReaderScreen> {
   Widget _buildCompareHeader() {
     final secondary = _secondary;
     if (secondary == null) return const SizedBox.shrink();
-    const green = Color(0xFF0B6B4F);
+    final dark = Theme.of(context).brightness == Brightness.dark;
     return Container(
       width: double.infinity,
-      color: green,
+      // ليلي: أخضر رمادي غامق؛ نهاري: الأخضر.
+      color: dark ? const Color(0xFF1C2B26) : const Color(0xFF0B6B4F),
       padding: const EdgeInsets.only(top: 6, bottom: 4),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -1409,30 +1572,59 @@ class _ReaderScreenState extends State<ReaderScreen> {
               Expanded(
                 child: InkWell(
                   onTap: () => _togglePicker(forMain: true),
-                  child: Text(
-                    _primary.book.title,
-                    textAlign: TextAlign.center,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 14,
-                      fontWeight: FontWeight.bold,
-                    ),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      // عموديًا: الأساسية فوق والثانية تحت.
+                      if (MediaQuery.of(context).orientation ==
+                          Orientation.portrait)
+                        const Icon(
+                          Icons.arrow_upward,
+                          color: Colors.white70,
+                          size: 14,
+                        ),
+                      Flexible(
+                        child: Text(
+                          _primary.book.title,
+                          textAlign: TextAlign.center,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 14,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ),
               Expanded(
                 child: InkWell(
                   onTap: () => _togglePicker(forMain: false),
-                  child: Text(
-                    secondary.book.title,
-                    textAlign: TextAlign.center,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 14,
-                      fontWeight: FontWeight.bold,
-                    ),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      if (MediaQuery.of(context).orientation ==
+                          Orientation.portrait)
+                        const Icon(
+                          Icons.arrow_downward,
+                          color: Colors.white70,
+                          size: 14,
+                        ),
+                      Flexible(
+                        child: Text(
+                          secondary.book.title,
+                          textAlign: TextAlign.center,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 14,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ),
@@ -1489,7 +1681,9 @@ class _ReaderScreenState extends State<ReaderScreen> {
       constraints: const BoxConstraints(maxHeight: 320),
       margin: const EdgeInsets.fromLTRB(8, 4, 8, 8),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: Theme.of(context).brightness == Brightness.dark
+            ? const Color(0xFF26262C)
+            : Colors.white,
         borderRadius: BorderRadius.circular(12),
         boxShadow: const [
           BoxShadow(color: Colors.black26, blurRadius: 8),
@@ -1541,9 +1735,9 @@ class _ReaderScreenState extends State<ReaderScreen> {
                   ),
                   subtitle: Text(book.subtitle),
                   trailing: selected
-                      ? const Icon(
+                      ? Icon(
                           Icons.check,
-                          color: Color(0xFF0B6B4F),
+                          color: Theme.of(context).colorScheme.primary,
                         )
                       : null,
                   onTap: () {
@@ -1636,8 +1830,15 @@ class _ReaderScreenState extends State<ReaderScreen> {
                   _zoomScale.value = scale;
                 }
               },
-              // في ملء الشاشة: ضغطة واحدة على الصفحة تعيد الأشرطة.
-              onSingleTap: _fullScreen ? _exitFullScreen : null,
+              // ضغطة واحدة على الصفحة تُظهر الأشرطة وتخفيها
+              // بالتناوب (لا تدخل ملء الشاشة ولا تخرج منه).
+              onSingleTap: _toggleChrome,
+              pageBgYellow: session.book.isMushaf && pageBgYellowNotifier.value,
+              keywordsShown: keywordsShownNotifier.value,
+              bookId: session.book.id,
+              isMushaf: session.book.isMushaf,
+              enlarged:
+                  _enlargedText && isEnlargedPage(session.book.id, pageNumber),
               // السحب حتى الحافة أثناء الزوم يقلّب الصفحة؛
               // الصفحة الجديدة تفتح بنفس مستوى الزوم
               // (انظر _BookPageState.initState).
@@ -1743,8 +1944,14 @@ class _GoToPageDialogState extends State<_GoToPageDialog> {
 
 /// صفحة واحدة من الكتاب: صورة مصيَّرة مع تكبير باللمس (قرص/نقر مزدوج)
 /// أو بشريط الزوم السفلي (يُشارك مستوى التكبير مع كل الصفحات).
+///
+/// الصورة نفسها لا تُعدَّل أبدًا (لا حرف ولا كلمة): لون الصفحة
+/// الأصفر طبقة ضرب لونية فوقها (الأبيض يصفرّ والأسود يبقى
+/// أسود)، وإغلاق الكلمات المفتاحية غطاء بلون خلفية الصفحة
+/// فوق شريطها أسفل الصفحة فقط، والوضع الليلي لا يمسّها.
 class _BookPage extends StatefulWidget {
   const _BookPage({
+    super.key,
     required this.pageNumber,
     required this.cache,
     required this.cacheTick,
@@ -1755,6 +1962,13 @@ class _BookPage extends StatefulWidget {
     this.onSingleTap,
     this.onFlipNext,
     this.onFlipPrevious,
+    this.pageBgYellow = false,
+    this.keywordsShown = true,
+    this.bookId = '',
+    this.isMushaf = false,
+    this.enlarged = false,
+    this.widthZoom = false,
+    this.scrollController,
   });
 
   final int pageNumber;
@@ -1769,8 +1983,26 @@ class _BookPage extends StatefulWidget {
   /// يُستدعى عند تغيّر مستوى التكبير بالقرص/النقر المزدوج.
   final ValueChanged<double> onZoomScaleChanged;
 
-  /// يُستدعى عند ضغطة واحدة (يُستخدم للخروج من ملء الشاشة).
+  /// يُستدعى عند ضغطة واحدة (إظهار الأشرطة وإخفاؤها).
   final VoidCallback? onSingleTap;
+
+  /// لون خلفية الصفحة أصفر (للمصحف فقط، من الإعدادات).
+  final bool pageBgYellow;
+
+  /// الكلمات المفتاحية مفتوحة (من الإعدادات)؛ إغلاقها يخفي
+  /// شريطها أسفل صفحة المصحف.
+  final bool keywordsShown;
+
+  /// معرّف الكتاب وهل هو مصحف وهل الصفحة معروضة مكبَّرة النص
+  /// (لتحديد موضع شريط الكلمات المفتاحية عند إغلاقها).
+  final String bookId;
+  final bool isMushaf;
+  final bool enlarged;
+
+  /// وضع المقارنة العمودية: الصفحة مكبَّرة لعرض النصف كاملًا
+  /// داخل تمرير رأسي (بدل الاحتواء والتكبير بالقرص).
+  final bool widthZoom;
+  final ScrollController? scrollController;
 
   /// يُستدعى عند السحب الأفقي أثناء الزوم حتى حافة الصفحة
   /// ثم مواصلة السحب للخارج: التالي/السابق.
@@ -1796,6 +2028,12 @@ class _BookPageState extends State<_BookPage> {
   /// المكبَّرة (سالب = سحب للشمال/التالي، موجب = سحب لليمين/
   /// السابق)؛ عند انتهاء اللمسة تُقلَّب الصفحة إن تجاوز حدًا.
   double _edgeExcess = 0.0;
+
+  /// نسبة عرض الصورة المصيَّرة إلى ارتفاعها (تُفكّ مرة لكل
+  /// صورة) حتى يجلس غطاء الكلمات المفتاحية على موضعه من
+  /// الصفحة نفسها لا من الشاشة.
+  double _aspect = 0.62;
+  Uint8List? _aspectBytes;
 
   @override
   void initState() {
@@ -1913,6 +2151,86 @@ class _BookPageState extends State<_BookPage> {
     }
   }
 
+  /// لون إطار الواجهة حول الصفحة: رمادي غامق في الليلي
+  /// (الصفحة نفسها كما هي)، ولون الصفحة المختار في النهاري
+  /// للمصحف، ورمادي فاتح للمتون.
+  Color _frameColor(BuildContext context) {
+    if (Theme.of(context).brightness == Brightness.dark) {
+      return const Color(0xFF17171A);
+    }
+    if (!widget.isMushaf) return const Color(0xFFF2F3F5);
+    return widget.pageBgYellow
+        ? UiPrefsStore.pageYellow
+        : UiPrefsStore.pageWhite;
+  }
+
+  /// موضع شريط الكلمات المفتاحية ككسور من أبعاد الصورة
+  /// المعروضة، أو null إن لم يكن لهذا المصحف شريط أصلًا
+  /// (قالون) أو لم يكن مصحفًا.
+  ///
+  /// حدود الشريط المقيسة في ملف المصحف نفسه (للصفحة الأصلية؛
+  /// الصفحة المكبَّرة يخفي خطُّ التصيير شريطها ويكبّر نصها).
+  ({double left, double top, double width, double height})? _keywordsBand() {
+    if (!widget.isMushaf) return null;
+    final profile = mushafProfileFor(widget.bookId);
+    if (profile == null || !profile.hasLegend) return null;
+    return (
+      left: (profile.legendX0 - 0.01).clamp(0.0, 1.0),
+      top: (profile.legendTop - 0.004).clamp(0.0, 1.0),
+      width: (profile.legendX1 - profile.legendX0 + 0.02).clamp(0.0, 1.0),
+      height:
+          (profile.legendBottom - profile.legendTop + 0.008).clamp(0.0, 1.0),
+    );
+  }
+
+  /// صورة الصفحة كما هي، وفوقها عند الحاجة: طبقة اللون
+  /// الأصفر (ضرب لوني: الأبيض يصفرّ والأسود يبقى أسود فلا
+  /// يتغير حرف) وغطاء الكلمات المفتاحية بلون خلفية الصفحة.
+  Widget _pageImage(Uint8List bytes) {
+    Widget image = Image.memory(
+      bytes,
+      fit: BoxFit.fill,
+      gaplessPlayback: true,
+    );
+    // الصفحة المكبَّرة تحمل لون الخلفية وحالة الكلمات
+    // المفتاحية مخبوزين في صورتها من خط التصيير؛ الطبقة
+    // والغطاء هنا للصفحة الأصلية فقط (تكبير النص مغلق)
+    // حتى لا يتضاعف الأثر.
+    if (widget.pageBgYellow && !widget.enlarged) {
+      image = ColorFiltered(
+        colorFilter: const ColorFilter.mode(
+          UiPrefsStore.pageYellow,
+          BlendMode.multiply,
+        ),
+        child: image,
+      );
+    }
+    final band =
+        widget.keywordsShown || widget.enlarged ? null : _keywordsBand();
+    if (band == null) return image;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        return Stack(
+          fit: StackFit.expand,
+          children: [
+            image,
+            Positioned(
+              left: constraints.maxWidth * band.left,
+              top: constraints.maxHeight * band.top,
+              width: constraints.maxWidth * band.width,
+              height: constraints.maxHeight * band.height,
+              child: ColoredBox(
+                color: widget.pageBgYellow
+                    ? UiPrefsStore.pageYellow
+                    : UiPrefsStore.pageWhite,
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return AnimatedBuilder(
@@ -1920,30 +2238,91 @@ class _BookPageState extends State<_BookPage> {
       builder: (context, _) {
         final bytes = widget.cache[widget.pageNumber];
         if (bytes == null) {
-          return const Center(
-            child: CircularProgressIndicator(color: Color(0xFF0B6B4F)),
+          // حتى أثناء التصيير: الضغطة تُظهر الأشرطة وتخفيها.
+          return GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: widget.onSingleTap,
+            child: ColoredBox(
+              color: _frameColor(context),
+              child: Center(
+                child: CircularProgressIndicator(
+                  color: Theme.of(context).colorScheme.primary,
+                ),
+              ),
+            ),
           );
         }
-        return InteractiveViewer(
-          transformationController: _zoomController,
-          minScale: 1.0,
-          maxScale: 4.0,
-          // بدون زوم: لا تحريك حر للصفحة إطلاقًا (السحب يقلّب الصفحات).
-          // بعد التكبير: التحريك مسموح للتنقل داخل الصفحة المكبَّرة،
-          // والسحب حتى الحافة ثم مواصلته يقلّب الصفحة.
-          panEnabled: _zoomed,
-          scaleEnabled: true,
-          boundaryMargin: const EdgeInsets.all(40),
-          onInteractionStart: _onInteractionStart,
-          onInteractionUpdate: _onInteractionUpdate,
-          onInteractionEnd: _onInteractionEnd,
-          child: GestureDetector(
-            onTap: widget.onSingleTap,
-            onDoubleTap: _toggleZoom,
-            child: Image.memory(
-              bytes,
-              fit: BoxFit.contain,
-              gaplessPlayback: true,
+        if (!identical(bytes, _aspectBytes)) {
+          _aspectBytes = bytes;
+          ui.decodeImageFromList(bytes, (image) {
+            final aspect = image.width / image.height;
+            image.dispose();
+            if (mounted && (aspect - _aspect).abs() > 0.001) {
+              setState(() => _aspect = aspect);
+            }
+          });
+        }
+        if (widget.widthZoom) {
+          // المقارنة العمودية: الصفحة بعرض النصف كاملًا
+          // (تكبير للعرض) وتُمرَّر رأسيًا بمتحكم متزامن مع
+          // النصف الآخر؛ الضغطة للأشرطة.
+          return ColoredBox(
+            color: _frameColor(context),
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final width = constraints.maxWidth;
+                final height = width / _aspect;
+                return SingleChildScrollView(
+                  controller: widget.scrollController,
+                  physics: const ClampingScrollPhysics(),
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: widget.onSingleTap,
+                    child: SizedBox(
+                      width: width,
+                      height: height > constraints.maxHeight
+                          ? height
+                          : constraints.maxHeight,
+                      child: Align(
+                        alignment: Alignment.topCenter,
+                        child: SizedBox(
+                          width: width,
+                          height: height,
+                          child: _pageImage(bytes),
+                        ),
+                      ),
+                    ),
+                  ),
+                );
+              },
+            ),
+          );
+        }
+        return GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: widget.onSingleTap,
+          onDoubleTap: _toggleZoom,
+          child: ColoredBox(
+            color: _frameColor(context),
+            child: InteractiveViewer(
+              transformationController: _zoomController,
+              minScale: 1.0,
+              maxScale: 4.0,
+              // بدون زوم: لا تحريك حر للصفحة إطلاقًا (السحب يقلّب الصفحات).
+              // بعد التكبير: التحريك مسموح للتنقل داخل الصفحة المكبَّرة،
+              // والسحب حتى الحافة ثم مواصلته يقلّب الصفحة.
+              panEnabled: _zoomed,
+              scaleEnabled: true,
+              boundaryMargin: const EdgeInsets.all(40),
+              onInteractionStart: _onInteractionStart,
+              onInteractionUpdate: _onInteractionUpdate,
+              onInteractionEnd: _onInteractionEnd,
+              child: Center(
+                child: AspectRatio(
+                  aspectRatio: _aspect,
+                  child: _pageImage(bytes),
+                ),
+              ),
             ),
           ),
         );

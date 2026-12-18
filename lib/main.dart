@@ -9,14 +9,20 @@ import 'data/bookmarks.dart';
 import 'data/launch_mode.dart';
 import 'screens/home_screen.dart';
 import 'screens/reader_screen.dart';
+import 'screens/settings_screen.dart';
 
 /// مفتاح التنقل العام: يسمح بفتح قارئ من رابط الودجت حتى بعد
 /// تشغيل التطبيق من خارج واجهته.
 final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
 
 void main() {
-  runApp(const MushafApp());
-  _listenForWidgetTaps();
+  WidgetsFlutterBinding.ensureInitialized();
+  // حمّل تفضيلات المظهر قبل أول إطار حتى لا يومض الثيم النهاري
+  // لحظة عند من فعّل الوضع الليلي.
+  UiPrefsStore.load().whenComplete(() {
+    runApp(const MushafApp());
+    _listenForWidgetTaps();
+  });
 }
 
 /// يستمع لنقرات الودجت (أثناء التشغيل وعند الإطلاق منه) ويفتح
@@ -60,6 +66,7 @@ class _MushafAppState extends State<MushafApp> {
   @override
   void initState() {
     super.initState();
+    UiPrefsStore.load();
     _maybeOpenLastPosition();
   }
 
@@ -98,34 +105,171 @@ class _MushafAppState extends State<MushafApp> {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'مصاحف القراءات العشر',
-      navigatorKey: navigatorKey,
-      debugShowCheckedModeBanner: false,
-      locale: const Locale('ar'),
-      supportedLocales: const [Locale('ar'), Locale('en')],
-      localizationsDelegates: const [
-        GlobalMaterialLocalizations.delegate,
-        GlobalWidgetsLocalizations.delegate,
-        GlobalCupertinoLocalizations.delegate,
-      ],
-      theme: ThemeData(
-        useMaterial3: true,
-        brightness: Brightness.light,
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: const Color(0xFF0B6B4F),
-          primary: const Color(0xFF0B6B4F),
-          secondary: const Color(0xFF00897B),
-        ),
-        scaffoldBackgroundColor: const Color(0xFFF2F3F5),
-        appBarTheme: const AppBarTheme(
-          backgroundColor: Color(0xFF0B6B4F),
-          foregroundColor: Colors.white,
-          centerTitle: true,
-        ),
-        fontFamily: null,
-      ),
-      home: const HomeScreen(),
+    return ValueListenableBuilder<bool>(
+      valueListenable: darkModeNotifier,
+      builder: (context, dark, _) {
+        return MaterialApp(
+          title: 'مصاحف القراءات العشر',
+          navigatorKey: navigatorKey,
+          debugShowCheckedModeBanner: false,
+          locale: const Locale('ar'),
+          supportedLocales: const [Locale('ar'), Locale('en')],
+          localizationsDelegates: const [
+            GlobalMaterialLocalizations.delegate,
+            GlobalWidgetsLocalizations.delegate,
+            GlobalCupertinoLocalizations.delegate,
+          ],
+          theme: _lightTheme(),
+          darkTheme: _darkTheme(),
+          // الوضع الليلي من الإعدادات (dark_mode): رمادي غامق
+          // لواجهة التطبيق فقط؛ صفحات المصاحف والمتون صور كما هي
+          // لا يمسّها الثيم.
+          themeMode: dark ? ThemeMode.dark : ThemeMode.light,
+          home: const HomeScreen(),
+        );
+      },
     );
   }
+}
+
+/// الثيم النهاري كما كان: أخضر على رمادي فاتح.
+ThemeData _lightTheme() {
+  const green = Color(0xFF0B6B4F);
+  return ThemeData(
+    useMaterial3: true,
+    brightness: Brightness.light,
+    colorScheme: ColorScheme.fromSeed(
+      seedColor: green,
+      primary: green,
+      secondary: const Color(0xFF00897B),
+    ),
+    scaffoldBackgroundColor: const Color(0xFFF2F3F5),
+    appBarTheme: const AppBarTheme(
+      backgroundColor: green,
+      foregroundColor: Colors.white,
+      centerTitle: true,
+    ),
+  );
+}
+
+/// الوضع الليلي: رمادي غامق فاخر لواجهة التطبيق فقط — خلفية
+/// فحمية، وبطاقات رمادية أفتح قليلًا بحدود هادئة، وتمييز أخضر
+/// مزرقّ ناعم. لا يُطبَّق على صفحات المصاحف ولا المتون (صور
+/// تُعرض كما هي داخل إطار الواجهة).
+ThemeData _darkTheme() {
+  const bg = Color(0xFF17171A);
+  const surface = Color(0xFF1E1E22);
+  const card = Color(0xFF26262C);
+  const outline = Color(0xFF3A3A42);
+  const accent = Color(0xFF35B79A);
+  const onSurface = Color(0xFFF2F2F0);
+  const muted = Color(0xFFB8B8BE);
+  final scheme = ColorScheme.fromSeed(
+    seedColor: accent,
+    brightness: Brightness.dark,
+    primary: accent,
+    secondary: const Color(0xFF4CC9B0),
+    surface: surface,
+    onSurface: onSurface,
+    onSurfaceVariant: muted,
+    outline: outline,
+    outlineVariant: outline,
+  );
+  return ThemeData(
+    useMaterial3: true,
+    brightness: Brightness.dark,
+    colorScheme: scheme,
+    scaffoldBackgroundColor: bg,
+    appBarTheme: const AppBarTheme(
+      backgroundColor: surface,
+      foregroundColor: onSurface,
+      centerTitle: true,
+      elevation: 0,
+      scrolledUnderElevation: 0,
+    ),
+    cardTheme: CardThemeData(
+      color: card,
+      elevation: 0,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: const BorderSide(color: outline),
+      ),
+    ),
+    dividerTheme: const DividerThemeData(color: outline),
+    bottomNavigationBarTheme: const BottomNavigationBarThemeData(
+      backgroundColor: surface,
+      selectedItemColor: accent,
+      unselectedItemColor: muted,
+      elevation: 0,
+    ),
+    inputDecorationTheme: InputDecorationTheme(
+      filled: true,
+      fillColor: card,
+      hintStyle: const TextStyle(color: muted),
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: const BorderSide(color: outline),
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: const BorderSide(color: outline),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: const BorderSide(color: accent),
+      ),
+    ),
+    dialogTheme: const DialogThemeData(
+      backgroundColor: card,
+      surfaceTintColor: Colors.transparent,
+    ),
+    popupMenuTheme: const PopupMenuThemeData(
+      color: card,
+      surfaceTintColor: Colors.transparent,
+    ),
+    bottomSheetTheme: const BottomSheetThemeData(
+      backgroundColor: surface,
+      surfaceTintColor: Colors.transparent,
+    ),
+    snackBarTheme: const SnackBarThemeData(
+      backgroundColor: card,
+      contentTextStyle: TextStyle(color: onSurface),
+    ),
+    listTileTheme: const ListTileThemeData(
+      textColor: onSurface,
+      iconColor: muted,
+    ),
+    sliderTheme: const SliderThemeData(
+      activeTrackColor: accent,
+      thumbColor: accent,
+      inactiveTrackColor: outline,
+    ),
+    switchTheme: SwitchThemeData(
+      thumbColor: WidgetStateProperty.resolveWith(
+        (states) =>
+            states.contains(WidgetState.selected) ? Colors.white : muted,
+      ),
+      trackColor: WidgetStateProperty.resolveWith(
+        (states) => states.contains(WidgetState.selected) ? accent : outline,
+      ),
+    ),
+    segmentedButtonTheme: SegmentedButtonThemeData(
+      style: ButtonStyle(
+        backgroundColor: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.selected) ? accent : card,
+        ),
+        foregroundColor: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.selected)
+              ? const Color(0xFF0B1F1A)
+              : onSurface,
+        ),
+        side: const WidgetStatePropertyAll(BorderSide(color: outline)),
+      ),
+    ),
+    floatingActionButtonTheme: const FloatingActionButtonThemeData(
+      backgroundColor: accent,
+      foregroundColor: Color(0xFF0B1F1A),
+    ),
+    progressIndicatorTheme: const ProgressIndicatorThemeData(color: accent),
+  );
 }
