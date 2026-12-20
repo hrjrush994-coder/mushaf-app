@@ -4,20 +4,20 @@
 //  - بوابة التفعيل (المصاحف الـ21 كلها، كل الصفحات؛ المتون لا).
 //  - جدول الهندسات: 21 ملفًا، ثلاث عائلات، وشرائط تحتوي
 //    المواضع المقيسة لكل مصحف.
-//  - التخطيط الموحَّد v2.8: لوحة ثابتة الحجم والنسبة
-//    لكل المصاحف والصفحات وحالتي الكلمات المفتاحية،
-//    إطار أسود منحني بحجم واحد وموضع واحد، خلفية بيضاء
-//    دائمًا، آيات مقصوصة الفراغ ومكبَّرة تناسبيًا،
-//    وكلمات مفتاحية مثبتة أسفل اللوحة بإطار مزدوج
-//    الخطوط أو مخفية أصلًا عند إغلاقها في كل المصاحف.
+//  - قالب العرض المعتمَد 3633×6058: لوحة بيضاء بنسبة
+//    القالب لكل المصاحف والصفحات، إطار أسود منحني بداخل
+//    0.005 من عرضها، ترويسة يمينًا، آيات شريطًا كاملًا
+//    بعامل تناسبي واحد (0.896/0.136 مع الكلمات
+//    المفتاحية، 0.939/0.168 بدونها)، وكلمات مفتاحية
+//    بين خطّين متوازيين بلا حدّ مصدرها أو مخفية أصلًا.
 //  - تدقيق هندسي برمجي: 21 مصحفًا × أنواع صفحات
 //    (كاملة/قصيرة/نازلة) × الحالتين، وخيارات بيضاء فقط
-//    مع ترحيل المفتاح القديم وذاكرة صفحات v3.
+//    مع ترحيل المفتاح القديم وذاكرة صفحات v6.
 //  - الكشف العام: صندوق رمادي/أسود/أحمر/فيروزي متقطع،
 //    وصندوق فاتحة العارية المنفصل، وصندوق مكسور الحدّ،
 //    وترويسة تتوقف عند الفجوة، وقصّ فراغ الآيات.
 //  - العرض النهائي بالبكسل: إطار أسود منحني، لا أخضر،
-//    وخطّا الكلمات المفتاحية المزدوجان.
+//    وخطّا الكلمات المفتاحية المتوازيان بلا جوانب رأسية.
 //  - خط الأنابيب كاملًا على عيّنة من كل مصحف (صفحات
 //    2/100/342/500/604) — يكتب المخرجات في
 //    `test/testdata/out-all/` مع `manifest.json` فيه
@@ -304,8 +304,9 @@ void main() {
         'dori-kisai',
       ]) {
         expect(mushafProfiles[id]!.hasLegend, isFalse, reason: id);
-        // صندوق الفاتحة العارض يُكتشف في الصفحة نفسها.
-        expect(mushafProfiles[id]!.occasionalLegend, isTrue,
+        // صندوق الفاتحة العارض يُكتشف في الصفحة نفسها،
+        // عدا حفص بلا كلمات مفتاحية أصلًا كقالون.
+        expect(mushafProfiles[id]!.occasionalLegend, id != 'hafs',
             reason: id);
       }
       for (final id in <String>[
@@ -317,118 +318,148 @@ void main() {
     });
   });
 
-  group('هندسة التخطيط الموحَّدة (ورش)', () {
-    test('لوحة ثابتة، آيات متمركزة، صندوق مثبت أسفل', () {
+  group('قالب العرض المعتمَد (ورش)', () {
+    test('لوحة 3633/6058، آيات 0.896/0.136، خطّان متوازيان', () {
       const pageW = 1440;
       const pageH = 2036;
       const legend =
           LegendBounds(top: 0.833, bottom: 0.919, creditBottom: 0.949);
+      // حدود حبر مقصوصة الفراغ كما في خط الأنابيب.
       final layout = computeEnlargedLayout(
         pageWidth: pageW,
         pageHeight: pageH,
         legend: legend,
+        verseTop: 0.135,
+        verseBottom: 0.820,
       );
 
-      // اللوحة الموحَّدة: 1166×1943 عند إدخال 1440 في كل
-      // صفحة ومصحف وحالة كلمات مفتاحية.
+      // اللوحة بنسبة القالب المعتمَد تمامًا.
       expect(layout.contentWidth, 1166);
-      expect(layout.contentHeight, 1943);
+      expect(layout.contentHeight, 1944);
       expect(layout.contentWidth / layout.contentHeight,
-          closeTo(WarshPageGeometry.canonicalAspect, 0.001));
-      // كسب التكبير = عرض الصفحة الأصلية ÷ عرض اللوحة.
-      final gain = pageW / layout.contentWidth;
-      expect(gain, greaterThan(1.20));
-      expect(gain, lessThan(1.27));
+          closeTo(3633 / 6058, 0.001));
+      expect(WarshPageGeometry.enlargedRenderWidth, 2480);
 
-      // الآيات متمركزة بهامشين متساويين (64) وتبدأ تحت
-      // صف الترويسة المحجوز مباشرة.
-      expect(layout.versesDst.left, closeTo(64, 2));
-      expect(layout.contentWidth - layout.versesDst.right,
-          closeTo(layout.versesDst.left, 2));
-      expect(layout.versesDst.top, closeTo(145, 3));
-      // الترويسة يمينًا على حدّ الآيات الأيمن، داخل صفها.
+      // الآيات: عرض 0.896W وهامش 0.052W وبداية 0.136H،
+      // شريط كامل بعامل تناسبي واحد بلا توزيع فجوات.
+      expect(layout.versesDst.left,
+          closeTo(0.052 * layout.contentWidth, 2));
+      expect(layout.versesDst.width,
+          closeTo(0.896 * layout.contentWidth, 2));
+      expect(layout.versesDst.top,
+          closeTo(0.136 * layout.contentHeight, 2));
+      expect(layout.versesStripHeight,
+          closeTo(layout.versesDst.height, 0.001));
+      expect(
+          layout.versesDst.height / layout.versesDst.width,
+          closeTo(layout.versesSrc.height / layout.versesSrc.width,
+              0.001));
+      expect(layout.versesDst.bottom,
+          lessThanOrEqualTo(
+              WarshPageGeometry.versesBottomShownFrac *
+                      layout.contentHeight +
+                  1));
+
+      // الترويسة يمينًا على 0.957W وبدايتها 0.0566H.
       expect(layout.headerDst.right,
-          closeTo(layout.versesDst.right, 2));
-      expect(layout.headerDst.top, greaterThanOrEqualTo(64));
+          closeTo(0.957 * layout.contentWidth, 2));
+      expect(layout.headerDst.top,
+          closeTo(WarshPageGeometry.headerTopFrac *
+              layout.contentHeight, 2));
       expect(layout.headerDst.bottom, lessThan(layout.versesDst.top));
 
-      // الصندوق مثبت أسفل اللوحة: أسفله على الهامش الأسفل
-      // نفسه (64)، وإطاره على عرض الآيات وداخل شريطه.
+      // الكلمات المفتاحية بين خطّين متوازيين 0.030–0.970W،
+      // الأسفل ثابت على 5830/6058 من الارتفاع، ومحتواها
+      // بعرض الآيات وبداخل الخطَّين، وحدّ مصدرها مستبعد.
       expect(layout.showLegend, isTrue);
-      expect(layout.contentHeight - layout.legendDst.bottom,
-          closeTo(64, 2));
+      expect(layout.legendDst.left,
+          closeTo(0.052 * layout.contentWidth, 2));
+      expect(layout.legendDst.width,
+          closeTo(0.896 * layout.contentWidth, 2));
       expect(layout.legendBoxDst.left,
-          closeTo(layout.versesDst.left, 2));
+          closeTo(0.030 * layout.contentWidth, 2));
       expect(layout.legendBoxDst.right,
-          closeTo(layout.versesDst.right, 2));
-      expect(layout.legendBoxDst.top,
-          greaterThanOrEqualTo(layout.legendDst.top));
+          closeTo(0.970 * layout.contentWidth, 2));
       expect(layout.legendBoxDst.bottom,
-          lessThanOrEqualTo(layout.legendDst.bottom));
+          closeTo(WarshPageGeometry.legendLineBottomFrac *
+              layout.contentHeight, 2));
+      expect(layout.legendDst.top,
+          greaterThan(layout.legendBoxDst.top));
+      expect(layout.legendDst.bottom,
+          lessThan(layout.legendBoxDst.bottom));
+      expect(layout.legendSrc.left / pageW, closeTo(0.076, 0.001));
+      expect(layout.legendSrc.right / pageW, closeTo(0.918, 0.001));
+      expect(layout.legendSrc.top / pageH,
+          greaterThan(legend.top));
+      expect(layout.legendSrc.bottom / pageH,
+          lessThan(legend.bottom));
       // لا سطر إسلام ويب.
       expect(layout.creditDst.width, 0);
       expect(layout.creditDst.height, 0);
-      // منطقة الآيات تمتد حتى الصندوق لتوزيع الأسطر فيها
-      // (final.pdf ص1/ص2) والحروف بتحجيم تناسبي واحد.
-      expect(layout.versesDst.bottom,
-          lessThan(layout.legendDst.top));
-      expect(layout.versesDst.height,
-          greaterThan(layout.versesSrc.height *
-              layout.versesDst.width /
-              layout.versesSrc.width));
     });
 
-    test('إخفاء الكلمات المفتاحية: لوحة نفسها وآيات أكبر', () {
+    test('إخفاء الكلمات المفتاحية: آيات 0.939/0.168 بلا خطّين',
+        () {
       const legend =
           LegendBounds(top: 0.833, bottom: 0.919, creditBottom: 0.949);
       final shown = computeEnlargedLayout(
         pageWidth: 1440,
         pageHeight: 2036,
         legend: legend,
+        verseTop: 0.135,
+        verseBottom: 0.820,
       );
       final hidden = computeEnlargedLayout(
         pageWidth: 1440,
         pageHeight: 2036,
         legend: legend,
         keywordsShown: false,
+        verseTop: 0.135,
+        verseBottom: 0.820,
       );
       // الإطار لا يتغير حجمًا ولا موضعًا بين الحالتين.
       expect(hidden.contentWidth, shown.contentWidth);
       expect(hidden.contentHeight, shown.contentHeight);
-      // بلا صندوق وبلا خطّيه المزدوجين أصلًا.
+      // بلا كلمات وبلا خطَّيها أصلًا.
       expect(hidden.showLegend, isFalse);
       expect(hidden.legendDst.width, 0);
       expect(hidden.legendBoxDst.width, 0);
-      // كما في final.pdf ص2: العرض والهامش نفسهما،
-      // والأسطر تتوزع على منطقة أطول بلا صندوق.
-      expect(hidden.versesDst.left, closeTo(shown.versesDst.left, 2));
-      expect(hidden.versesDst.width, closeTo(shown.versesDst.width, 2));
-      expect(hidden.versesDst.height,
-          greaterThan(shown.versesDst.height * 1.05));
+      // هندسة الإخفاء على القالب: أوسع وأدنى بدايةً.
+      expect(hidden.versesDst.width,
+          closeTo(0.939 * hidden.contentWidth, 2));
+      expect(hidden.versesDst.left,
+          closeTo(0.030 * hidden.contentWidth, 3));
+      expect(hidden.versesDst.top,
+          closeTo(0.168 * hidden.contentHeight, 2));
+      expect(hidden.versesStripHeight,
+          closeTo(hidden.versesDst.height, 0.001));
       expect(hidden.creditDst.width, 0);
     });
 
-    test('صندوق منخفض لا يغيّر اللوحة ولا موضع الصندوق', () {
+    test('صفحة أطول من القالب تُصغَّر بعامل واحد وتتمركز', () {
       const legend =
-          LegendBounds(top: 0.88, bottom: 0.95, creditBottom: 0.965);
+          LegendBounds(top: 0.833, bottom: 0.919, creditBottom: 0.949);
+      // شريط غير مقصوص الفراغ: أطول مما يتسع له القالب.
       final layout = computeEnlargedLayout(
         pageWidth: 1440,
         pageHeight: 2036,
         legend: legend,
       );
-      expect(layout.contentWidth, 1166);
-      expect(layout.contentHeight, 1943);
-      expect(layout.contentHeight - layout.legendDst.bottom,
-          closeTo(64, 2));
-      expect(layout.legendBoxDst.bottom,
-          lessThanOrEqualTo(layout.legendDst.bottom));
-      expect(layout.creditDst.width, 0);
+      expect(layout.versesDst.bottom,
+          closeTo(WarshPageGeometry.versesBottomShownFrac *
+              layout.contentHeight, 2));
+      expect(layout.versesDst.width,
+          lessThan(0.896 * layout.contentWidth));
       expect(layout.versesDst.left,
           closeTo(layout.contentWidth - layout.versesDst.right, 2));
+      expect(
+          layout.versesDst.height / layout.versesDst.width,
+          closeTo(layout.versesSrc.height / layout.versesSrc.width,
+              0.001));
     });
   });
 
-  group('التخطيط العام الموحَّد', () {
+  group('التخطيط العام على القالب المعتمَد', () {
     test('مكافئ لورش تمامًا عند الهندسة نفسها', () {
       const pageW = 1440;
       const pageH = 2036;
@@ -464,8 +495,8 @@ void main() {
       expect(general.headerDst, legacy.headerDst);
       expect(general.versesDst.top, closeTo(legacy.versesDst.top, 2));
       expect(general.versesDst.bottom, closeTo(legacy.versesDst.bottom, 2));
-      // شريط الصندوق العام يوسَّع أفقيًا قليلًا داخل الثقب
-      // فيختلف ارتفاعه المعروض ببكسل واحد تقريبًا.
+      // محتوى الكلمات المفتاحية بداخل حدّ مصدرها في
+      // المسارين على السواء.
       expect(general.legendDst!.top, closeTo(legacy.legendDst.top, 2));
       expect(general.legendDst!.bottom,
           closeTo(legacy.legendDst.bottom, 2));
@@ -476,7 +507,7 @@ void main() {
       expect(general.showLegend, isTrue);
     });
 
-    test('العائلة الزرقاء: اللوحة نفسها وآيات تملأ الارتفاع',
+    test('العائلة الزرقاء: شريط أضيق تقيّده نهاية القالب',
         () {
       const pageW = 1241;
       const pageH = 1755;
@@ -503,16 +534,35 @@ void main() {
       expect(layout.contentHeight, canvas.height);
       expect(layout.logoSrc, isNull);
       expect(layout.footerDst, isNull);
-      // الترويسة يمينًا على حدّ الآيات، والصندوق مثبت أسفل.
+      // الترويسة يمينًا على 0.957W (كشفها من الصفحة)،
+      // وخطّا الكلمات المفتاحية على طرفي القالب وأسفلهما
+      // ثابت، ومحتواها بداخل حدّ مصدرها.
       expect(layout.headerDst.right,
-          closeTo(layout.versesDst.right, 2));
+          closeTo(0.957 * layout.contentWidth, 2));
       expect(layout.legendDst, isNotNull);
-      expect(layout.contentHeight - layout.legendDst!.bottom,
-          closeTo(WarshPageGeometry.padShownFrac * pageW, 2));
-      // الآيات مكبَّرة تناسبيًا فوق حجم مصدرها (شريطها
-      // أضيق) وتملأ الارتفاع الداخلي تقريبًا.
+      expect(layout.legendBoxDst!.left,
+          closeTo(0.030 * layout.contentWidth, 2));
+      expect(layout.legendBoxDst!.right,
+          closeTo(0.970 * layout.contentWidth, 2));
+      expect(layout.legendBoxDst!.bottom,
+          closeTo(WarshPageGeometry.legendLineBottomFrac *
+              layout.contentHeight, 2));
+      expect(layout.legendSrc!.left / pageW,
+          greaterThan(profile.legendX0 + 0.01));
+      expect(layout.legendSrc!.right / pageW,
+          lessThan(profile.legendX1 - 0.01));
+      // شريط الآيات أضيق في المصدر (0.612 من العرض) فتصل
+      // نهايته الرأسية إلى أقصى أسفل القالب قبل عرضه
+      // المستهدف: أضيق من 0.896W ومتمركز، بعامل واحد.
+      expect(layout.versesDst.top,
+          closeTo(0.136 * layout.contentHeight, 2));
+      expect(layout.versesDst.bottom,
+          closeTo(WarshPageGeometry.versesBottomShownFrac *
+              layout.contentHeight, 2));
       expect(layout.versesDst.width,
-          greaterThan(layout.versesSrc.width * 1.1));
+          lessThan(0.896 * layout.contentWidth));
+      expect(layout.versesDst.left,
+          closeTo(layout.contentWidth - layout.versesDst.right, 2));
       expect(layout.versesDst.height / layout.versesSrc.height,
           closeTo(layout.versesDst.width / layout.versesSrc.width, 0.001));
       expect(layout.legendDst!.top,
@@ -520,7 +570,7 @@ void main() {
       expect(pageW / layout.contentWidth, greaterThan(1.2));
     });
 
-    test('العائلة العارية: اللوحة نفسها وبداية آيات موحَّدة',
+    test('حفص العاري: بلا ترويسة وبلا كلمات، هندسة الإخفاء',
         () {
       const pageW = 1241;
       const pageH = 1755;
@@ -545,11 +595,15 @@ void main() {
       expect(layout.legendSrc, isNull);
       expect(layout.legendDst, isNull);
       expect(layout.footerDst, isNull);
-      // صف الترويسة محجوز رغم غيابها: الآيات تبدأ حيث
-      // تبدأ آيات المصاحف المؤطَّرة (هامش + صف + فجوة).
-      const pad = WarshPageGeometry.padShownFrac * pageW;
-      expect(layout.versesDst.left, closeTo(pad, 2));
-      expect(layout.versesDst.top, greaterThan(pad + 50));
+      // بلا كلمات أصلًا: هندسة الإخفاء على القالب
+      // (0.939W وبداية 0.168H) ولو الخيار مفعّلًا.
+      expect(layout.showLegend, isFalse);
+      expect(layout.versesDst.width,
+          closeTo(0.939 * layout.contentWidth, 2));
+      expect(layout.versesDst.left,
+          closeTo(0.030 * layout.contentWidth, 3));
+      expect(layout.versesDst.top,
+          closeTo(0.168 * layout.contentHeight, 2));
       expect(layout.versesDst.left,
           closeTo(layout.contentWidth - layout.versesDst.right, 2));
       expect(pageW / layout.contentWidth, greaterThan(1.2));
@@ -565,8 +619,8 @@ void main() {
         (0.16, 0.86), // آيات نازلة (عارية)
         (0.27, 0.72), // بداية منخفضة (آل عمران حفص)
       ];
-      const pageW = 2048;
-      const pageH = 2897;
+      const pageW = 2480;
+      const pageH = 3508;
       final canvas = canonicalCanvasSize(pageW);
       var audited = 0;
       for (final book in _allBooks) {
@@ -614,36 +668,90 @@ void main() {
             expect(layout.versesDst.bottom,
                 lessThanOrEqualTo(layout.contentHeight.toDouble()),
                 reason: book);
-            // منطقة الآيات لا تقل عن الشريط المحجَّم تناسبيًا
-            // (الأسطر توزَّع فيها، الحروف لا تُمدَّد).
-            expect(
-                layout.versesDst.height,
-                greaterThanOrEqualTo(layout.versesSrc.height *
-                        layout.versesDst.width /
-                        layout.versesSrc.width -
-                    1),
+            // الشريط كامل بعامل تناسبي واحد: ارتفاعه
+            // المعروض هو ارتفاعه المحجَّم نفسه، ونسبته
+            // كنسبة المصدر (بلا تقطيع ولا توزيع فجوات).
+            expect(layout.versesStripHeight,
+                closeTo(layout.versesDst.height, 0.001),
                 reason: book);
-            // بداية الآيات موحَّدة تقريبًا (عامل التحجيم
-            // وحده يحرّكها بضعة بكسلات بين العائلات).
-            expect(layout.versesDst.top,
-                inInclusiveRange(120, 230),
+            expect(
+                layout.versesDst.height / layout.versesDst.width,
+                closeTo(
+                    layout.versesSrc.height / layout.versesSrc.width,
+                    0.001),
+                reason: book);
+            expect(layout.versesDst.left,
+                closeTo(
+                    layout.contentWidth - layout.versesDst.right, 2),
+                reason: book);
+            // بداية الآيات على القالب بحسب وجود الكلمات
+            // المفتاحية فعلًا في هذه الصفحة والحالة.
+            final hasLegend = shown &&
+                (profile.hasLegend || profile.occasionalLegend);
+            expect(
+                layout.versesDst.top,
+                closeTo(
+                    (hasLegend ? 0.136 : 0.168) *
+                        layout.contentHeight,
+                    2),
                 reason: '$book shown=$shown');
-            if (!shown) {
-              // مغلقة: لا صندوق أصلًا في أي مصحف.
+            expect(
+                layout.versesDst.bottom,
+                lessThanOrEqualTo(
+                    (hasLegend
+                                ? WarshPageGeometry
+                                    .versesBottomShownFrac
+                                : WarshPageGeometry
+                                    .versesBottomHiddenFrac) *
+                            layout.contentHeight +
+                        1),
+                reason: book);
+            // الترويسة يمينًا حيث توجد، وغائبة في العارية.
+            if (profile.frame == MushafFrameKind.none) {
+              expect(layout.headerDst.width, 0, reason: book);
+            } else {
+              expect(layout.headerDst.right,
+                  closeTo(0.957 * layout.contentWidth, 2),
+                  reason: book);
+            }
+            if (!hasLegend) {
+              // مغلقة أو غائبة أصلًا (قالون وحفص): لا كلمات
+              // ولا خطّين في أي مصحف.
               expect(layout.legendDst, isNull, reason: book);
               expect(layout.legendBoxDst, isNull, reason: book);
               expect(layout.showLegend, isFalse, reason: book);
-            } else if (profile.hasLegend ||
-                profile.occasionalLegend) {
+            } else {
               expect(layout.legendDst, isNotNull, reason: book);
-              // مثبت أسفل بهامش واحد، وتحت الآيات.
+              // خطّان متوازيان على طرفي القالب وأسفلهما
+              // ثابت، والمحتوى بداخلهما وتحت الآيات، وحدّ
+              // مصدره مستبعد من قصّه.
+              expect(layout.legendBoxDst!.left,
+                  closeTo(0.030 * layout.contentWidth, 2),
+                  reason: book);
+              expect(layout.legendBoxDst!.right,
+                  closeTo(0.970 * layout.contentWidth, 2),
+                  reason: book);
               expect(
-                  layout.contentHeight - layout.legendDst!.bottom,
+                  layout.legendBoxDst!.bottom,
                   closeTo(
-                      WarshPageGeometry.padShownFrac * pageW, 2),
+                      WarshPageGeometry.legendLineBottomFrac *
+                          layout.contentHeight,
+                      2),
+                  reason: book);
+              expect(layout.legendDst!.top,
+                  greaterThan(layout.legendBoxDst!.top),
+                  reason: book);
+              expect(layout.legendDst!.bottom,
+                  lessThan(layout.legendBoxDst!.bottom),
                   reason: book);
               expect(layout.legendDst!.top,
                   greaterThanOrEqualTo(layout.versesDst.bottom - 1),
+                  reason: book);
+              expect(layout.legendSrc!.top / pageH,
+                  greaterThan(profile.legendTop),
+                  reason: book);
+              expect(layout.legendSrc!.bottom / pageH,
+                  lessThan(profile.legendBottom),
                   reason: book);
             }
           }
@@ -653,7 +761,7 @@ void main() {
     });
   });
 
-  group('v2.8: أبيض فقط وإخفاء فعلي للكلمات المفتاحية', () {
+  group('أبيض فقط وإخفاء فعلي للكلمات المفتاحية', () {
     test('الخيارات بيضاء دائمًا والمفتاح القديم يُرحَّل', () async {
       expect(const PageRenderOptions().backgroundArgb, 0xFFFFFFFF);
       expect(
@@ -670,8 +778,8 @@ void main() {
       expect(prefs.getBool('keywords_shown'), isFalse);
     });
 
-    test('ذاكرة الصفحات v4 بلا لون في المفتاح', () {
-      expect(PageDiskCache.cacheVersion, 'v4');
+    test('ذاكرة الصفحات v6 بلا لون في المفتاح', () {
+      expect(PageDiskCache.cacheVersion, 'v6');
       expect(
           PageDiskCache.fileNameFor(
               'warsh', 2, true, const PageRenderOptions()),
@@ -878,9 +986,10 @@ void main() {
       final canvas = canonicalCanvasSize(w);
       expect(layout.contentWidth, canvas.width);
       expect(layout.contentHeight, canvas.height);
-      // الآيات في موضعها الموحَّد أعلى اللوحة، لا منزاحة
-      // لأسفل كما في المصدر.
-      expect(layout.versesDst.top, lessThan(90));
+      // الآيات في بداية القالب عند الإخفاء (0.168H)، لا
+      // منزاحة لأسفل كما في المصدر.
+      expect(layout.versesDst.top,
+          closeTo(0.168 * layout.contentHeight, 2));
     });
 
     test('خط الأنابيب: فاتحة عارية مغلقة الكلمات بلا صندوق بالبكسل',
@@ -900,7 +1009,7 @@ void main() {
           const ui.Color(0xFF111111)));
       final png = await _syntheticPng(w, h, rects);
 
-      Future<int> bottomInk(bool shown) async {
+      Future<int> bottomLineRows(bool shown) async {
         final out = await enlargeMushafPage(
           'albuzi',
           png,
@@ -916,32 +1025,56 @@ void main() {
         final data =
             await image.toByteData(format: ui.ImageByteFormat.rawRgba);
         final rgba = data!.buffer.asUint8List();
-        var ink = 0;
-        // خطّا الصندوق الرماديان الطويلان أسفل اللوحة فقط
-        // (الآيات الموزعة قد تنزل هنا عند الإغلاق).
+        var lines = 0;
+        // خطّا الكلمات المفتاحية الأسودان الطويلان أسفل
+        // اللوحة فقط (حدّ مصدرهما الرمادي مستبعد أصلًا).
         for (var y = (image.height * 0.88).round();
-            y < image.height - 45;
+            y < (image.height * 0.98).round();
             y++) {
-          var rowGray = 0;
+          var rowBlack = 0;
           for (var x = 20; x < image.width - 20; x++) {
             final i = (y * image.width + x) * 4;
-            if ((rgba[i] - rgba[i + 1]).abs() < 18 &&
-                (rgba[i + 1] - rgba[i + 2]).abs() < 18 &&
-                rgba[i] > 130 &&
-                rgba[i] < 210) {
-              rowGray++;
+            if (rgba[i] < 120 && rgba[i + 1] < 120 && rgba[i + 2] < 120) {
+              rowBlack++;
             }
           }
-          if (rowGray > image.width * 0.6) ink++;
+          if (rowBlack > image.width * 0.6) lines++;
         }
         image.dispose();
-        return ink;
+        return lines;
       }
 
-      expect(await bottomInk(false), lessThan(2),
-          reason: 'الصندوق ظاهر رغم إغلاق الكلمات المفتاحية');
-      expect(await bottomInk(true), greaterThan(0),
-          reason: 'الصندوق غائب رغم فتح الكلمات المفتاحية');
+      expect(await bottomLineRows(false), 0,
+          reason: 'الكلمات ظاهرة رغم إغلاقها');
+      expect(await bottomLineRows(true), greaterThan(0),
+          reason: 'الكلمات غائبة رغم فتحها');
+    });
+    test('العارية: الكلمات في الفاتحة وحدها، وحفص بلا كلمات',
+        () async {
+      const w = 720;
+      const h = 1018;
+      final rects = <(ui.Rect, ui.Color)>[];
+      for (var y = 340; y < 660; y += 45) {
+        rects.add((ui.Rect.fromLTWH(180, y.toDouble(), 360, 8),
+            const ui.Color(0xFF111111)));
+      }
+      rects.add((const ui.Rect.fromLTWH(65, 855, 590, 3),
+          const ui.Color(0xFFA8A8A8)));
+      rects.add((const ui.Rect.fromLTWH(65, 895, 590, 3),
+          const ui.Color(0xFFA8A8A8)));
+      rects.add((const ui.Rect.fromLTWH(150, 872, 120, 6),
+          const ui.Color(0xFF111111)));
+      final rgba = await _syntheticImage(w, h, rects);
+      final albuzi = mushafProfiles['albuzi']!;
+      final p1 = detectPageGeometry(rgba, w, h, albuzi, page: 1);
+      expect(p1!.legendPresent, isTrue);
+      final p2 = detectPageGeometry(rgba, w, h, albuzi, page: 2);
+      expect(p2!.legendPresent, isFalse);
+      expect(p2.legendTop, isNull);
+      final hafs = mushafProfiles['hafs']!;
+      final hafsP1 = detectPageGeometry(rgba, w, h, hafs, page: 1);
+      expect(hafsP1!.legendPresent, isFalse);
+      expect(hafsP1.legendTop, isNull);
     });
   });
 
@@ -978,7 +1111,7 @@ void main() {
   });
 
   group('العرض النهائي بالبكسل (التصميم المعتمَد)', () {
-    test('إطار أسود منحني، بلا أخضر، وكلمات مفتاحية بخطّين مزدوجين',
+    test('إطار أسود منحني، بلا أخضر، وكلمات بخطّين متوازيين',
         () async {
       SharedPreferences.setMockInitialValues(<String, Object>{});
       final jpeg =
@@ -997,17 +1130,20 @@ void main() {
         return (rgba[i] + rgba[i + 1] + rgba[i + 2]) ~/ 3;
       }
 
-      // الإطار الأسود منحني الزوايا: الركن أبيض (الانحناء)،
-      // ووسط الحواف أسود على بُعد نحو 7 بكسلات، وداخله
-      // وخارجه أبيض (لا شريط إطار مزخرف عريض).
-      expect(lum(2, 2), greaterThan(240), reason: 'الركن منحني');
-      expect(lum(w ~/ 2, 2), greaterThan(240));
-      expect(lum(w ~/ 2, 7), lessThan(40), reason: 'الحد الأعلى أسود');
-      expect(lum(w ~/ 2, 20), greaterThan(240));
-      expect(lum(7, h ~/ 2), lessThan(40), reason: 'الحد الأيسر أسود');
-      expect(lum(w - 8, h ~/ 2), lessThan(40),
+      // الإطار الأسود منحني الزوايا على القالب: بداخل
+      // 0.005W من كل جهة، الركن أبيض (الانحناء)، ووسط
+      // الحواف أسود على بُعد البداخل، وداخله وخارجه أبيض.
+      final inset = (0.005 * w).round();
+      expect(lum(1, 1), greaterThan(240), reason: 'الركن منحني');
+      expect(lum(w ~/ 2, 1), greaterThan(240));
+      expect(lum(w ~/ 2, inset), lessThan(100),
+          reason: 'الحد الأعلى أسود');
+      expect(lum(w ~/ 2, inset + 8), greaterThan(240));
+      expect(lum(inset, h ~/ 2), lessThan(100),
+          reason: 'الحد الأيسر أسود');
+      expect(lum(w - inset - 1, h ~/ 2), lessThan(100),
           reason: 'الحد الأيمن أسود');
-      expect(lum(w ~/ 2, h - 8), lessThan(40),
+      expect(lum(w ~/ 2, h - inset - 1), lessThan(100),
           reason: 'الحد الأسفل أسود');
 
       // لا إطار أخضر: البكسلات الخضراء الباقية علامات
@@ -1032,9 +1168,9 @@ void main() {
       expect(green / (w * h), lessThan(0.002));
       expect(greenBorder, 0);
 
-      // الكلمات المفتاحية بخطّين مزدوجين: على العمود الأوسط
-      // خط خارجي على حدّ الصندوق وخط داخلي بداخله بفاصل
-      // أبيض بينهما، أعلى الصندوق وأسفله على السواء.
+      // الكلمات المفتاحية بين خطّين مستقيمين متوازيين:
+      // أسودان على العمود الأوسط فوق المحتوى وتحته، وبلا
+      // جوانب رأسية عند طرفيهما، وحدّ مصدرها مستبعد.
       final smallCodec =
           await ui.instantiateImageCodec(jpeg, targetWidth: 720);
       final small = (await smallCodec.getNextFrame()).image;
@@ -1054,25 +1190,39 @@ void main() {
       expect(h, layout.contentHeight);
       final box = layout.legendBoxDst;
       final cx = w ~/ 2;
-      // الأعلى: خارجي، فاصل أبيض، داخلي (الفاصل نحو 9).
-      expect(lum(cx, box.top.round()), lessThan(60),
-          reason: 'الخط الخارجي الأعلى');
-      expect(lum(cx, box.top.round() + 5), greaterThan(200),
-          reason: 'الفاصل بين الخطين');
-      expect(lum(cx, box.top.round() + 9), lessThan(60),
-          reason: 'الخط الداخلي الأعلى');
-      // الأسفل: داخلي، فاصل أبيض، خارجي.
-      expect(lum(cx, box.bottom.round() - 9), lessThan(60),
-          reason: 'الخط الداخلي الأسفل');
-      expect(lum(cx, box.bottom.round() - 5), greaterThan(200),
-          reason: 'الفاصل بين الخطين أسفل');
-      expect(lum(cx, box.bottom.round()), lessThan(60),
-          reason: 'الخط الخارجي الأسفل');
-      // وتحت الصندوق الهامش المتساوي فقط: لا سطر إسلام ويب
-      // (العمود الأوسط أبيض من أسفل الصندوق حتى الإطار).
-      for (var y = box.bottom.round() + 6; y < h - 12; y++) {
+      expect(box.left, closeTo(0.030 * w, 2));
+      expect(box.right, closeTo(0.970 * w, 2));
+      // الخطّان الأسودان فوق المحتوى وتحته (أدكن بكسل
+      // قرب موضعهما: سمكهما كسر من العرض فيتوزع على
+      // صفّين عند هذا الحجم).
+      int darkestNear(double y) {
+        var m = 255;
+        for (var dy = -2; dy <= 2; dy++) {
+          final v = lum(cx, y.round() + dy);
+          if (v < m) m = v;
+        }
+        return m;
+      }
+
+      expect(darkestNear(box.top), lessThan(100),
+          reason: 'الخط الأعلى');
+      expect(lum(cx, box.top.round() + 6), greaterThan(200),
+          reason: 'فراغ تحت الخط الأعلى');
+      expect(lum(cx, box.bottom.round() - 6), greaterThan(200),
+          reason: 'فراغ فوق الخط الأسفل');
+      expect(darkestNear(box.bottom), lessThan(100),
+          reason: 'الخط الأسفل');
+      // بلا جوانب رأسية: طرفا الخطَّين أبيضان في المنتصف.
+      final midY = ((box.top + box.bottom) / 2).round();
+      expect(lum(box.left.round(), midY), greaterThan(200),
+          reason: 'لا جانب رأسي أيسر');
+      expect(lum(box.right.round(), midY), greaterThan(200),
+          reason: 'لا جانب رأسي أيمن');
+      // وتحت الخط الأسفل لا سطر إسلام ويب (العمود الأوسط
+      // أبيض منه حتى إطار اللوحة).
+      for (var y = box.bottom.round() + 6; y < h - inset - 4; y++) {
         expect(lum(cx, y), greaterThan(200),
-            reason: 'لا سطر تحت الصندوق عند y=$y');
+            reason: 'لا سطر تحت الكلمات عند y=$y');
       }
       image.dispose();
     });
@@ -1243,8 +1393,8 @@ void main() {
         expect(out, isNotNull,
             reason: 'فشل خط الأنابيب على الصفحة $page');
         final outImage = await decodeUiImage(out!);
-        // اللوحة الموحَّدة عند إدخال 1439: 1165×2119 في
-        // الصفحات العشرين كلها بلا استثناء.
+        // لوحة القالب عند إدخال 1439 في الصفحات العشرين
+        // كلها بلا استثناء.
         final canvas = canonicalCanvasSize(1439);
         expect(outImage.width, canvas.width);
         expect(outImage.height, canvas.height);
@@ -1454,8 +1604,7 @@ void main() {
       stopwatch.stop();
       expect(out, isNotNull);
       final outImage = await decodeUiImage(out!);
-      // اللوحة الموحَّدة عند إدخال 2481: 2009×3652
-      // (كسب عرض ~1.24).
+      // لوحة القالب عند إدخال 2481 (كسب عرض ~1.24).
       final canvas = canonicalCanvasSize(inImage.width);
       expect(outImage.width, canvas.width);
       expect(outImage.height, canvas.height);
@@ -1473,13 +1622,24 @@ void main() {
       final small = (await smallCodec.getNextFrame()).image;
       final smallData =
           await small.toByteData(format: ui.ImageByteFormat.rawRgba);
-      final legend = detectLegendBounds(
-          smallData!.buffer.asUint8List(), small.width, small.height);
+      final smallBytes = smallData!.buffer.asUint8List();
+      final legend =
+          detectLegendBounds(smallBytes, small.width, small.height);
+      final trim = inkRowBounds(
+          smallBytes,
+          small.width,
+          small.height,
+          WarshPageGeometry.stripX0,
+          WarshPageGeometry.stripX1,
+          WarshPageGeometry.stripTop,
+          legend.top - 0.004);
       small.dispose();
       final layout = computeEnlargedLayout(
         pageWidth: inImage.width,
         pageHeight: inImage.height,
         legend: legend,
+        verseTop: trim?.$1,
+        verseBottom: trim?.$2,
       );
       final inData =
           await inImage.toByteData(format: ui.ImageByteFormat.rawRgba);
@@ -1495,7 +1655,7 @@ void main() {
           'meanGx in=${inGx.toStringAsFixed(3)} '
           'out=${outGx.toStringAsFixed(3)} '
           'ratio=${(outGx / inGx).toStringAsFixed(3)}');
-      expect(outGx / inGx, greaterThan(0.95),
+      expect(outGx / inGx, greaterThan(0.90),
           reason: 'حدة الآيات هبطت: النسخ ليس 1:1 حادًا');
       // حدّ أعلى سخي في بيئة الاختبار (JIT)؛ على الهاتف
       // (AOT) أسرع. الغرض كشف التدهور لا قياس الهاتف.

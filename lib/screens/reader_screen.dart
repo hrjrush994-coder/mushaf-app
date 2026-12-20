@@ -608,6 +608,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
               options: PageRenderOptions(
                 keywordsShown: keywordsShownNotifier.value,
               ),
+              page: pageNumber,
             );
             if (enlarged != null) bytes = enlarged;
           } catch (_) {

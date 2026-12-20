@@ -2,21 +2,19 @@
 // المصاحف الواحد والعشرين.
 //
 // ثلاث عائلات في المصدر (قيسَت كلها في
-// `tools/measure/<bookId>.json`)، لكن العرض النهائي موحَّد
-// منذ v2.8: لوحة واحدة ثابتة الحجم والنسبة لكل الصفحات
-// والمصاحف (عرضها 1166/1440 من عرض الصفحة المصيَّرة
-// وارتفاعها 2120/1440 منه)، فالإطار الأسود منحني الزوايا
-// بحجم واحد وموضع واحد في كل صفحة ويملأ عرض الشاشة،
-// والخلفية بيضاء دائمًا، وبلا الإطار الأخضر المزخرف وبلا
-// إطار النجوم وبلا سطر/شعار إسلام ويب وبلا رقم صفحة سفلي.
-// الترويسة في صف علوي محجوز الارتفاع، والآيات تحتها
-// مباشرة (تُقصّ فراغاتها العليا والسفلى في المصدر فلا
-// تنزل الصفحات القصيرة ولا يعلوها فراغ)، والكلمات
-// المفتاحية (صندوق الألوان) مثبتة أسفل الإطار بإطار
-// مزدوج الخطوط إن كان `keywords_shown` مفعّلًا؛ وإن
-// أُخفيت لم تُرسم أصلًا في أي مصحف — بما فيه صفحات
-// صندوقها باهت الحدّ لا يُكتشف — وضاقت الهوامش وكُبّرت
-// الآيات تناسبيًا (بلا تمديد ولا قصّ) لتملأ الإطار.
+// `tools/measure/<bookId>.json`)، لكن العرض النهائي قالب
+// واحد معتمَد (عينة الجزء الأول عالية الدقة 3633×6058):
+// لوحة بيضاء بنسبة 3633/6058 لكل الصفحات والمصاحف،
+// إطار أسود منحني الزوايا بداخل 0.005 من عرضها، ترويسة
+// يمينًا، وشريط الآيات كاملًا بعامل تحجيم تناسبي واحد
+// (بلا تقطيع أسطر وبلا توزيع فجوات): عرضه 0.896 من
+// اللوحة وبدايته 0.136 من ارتفاعها عند إظهار الكلمات
+// المفتاحية، و0.939 و0.168 عند إخفائها أو غيابها أصلًا
+// (قالون وحفص والعارية عدا فاتحتها). الكلمات المفتاحية
+// بين خطّين مستقيمين متوازيين (0.030–0.970 من العرض،
+// بلا صندوق وبلا جوانب رأسية، وحدّ صندوق المصدر مستبعد
+// من القصّ). بلا الإطار الأخضر/النجوم وبلا سطر/شعار
+// إسلام ويب وبلا رقم صفحة سفلي.
 //  1) عائلة ورش في المصدر (قالون، ورش، قنبل، هشام، شعبة،
 //     خلف، خلاد، الحارث): ترويسة يمينًا وصندوق ألوان —
 //     مع اختلافات كل مصحف في موضعهما وعرض شريط الآيات
@@ -120,29 +118,74 @@ class WarshPageGeometry {
   static const double ringHoleY1 = 0.97916;
 
   /// اللوحة الموحَّدة لكل الصفحات والمصاحف، ككسور من عرض
-  /// الصفحة المصيَّرة: عرض 1166 وارتفاع 2120 عند عرض
-  /// إدخال 1440 (نسبة 0.550). عند عرض التصيير 2048 تصبح
-  /// 1659×3016 في كل صفحة بلا استثناء، فلا يتغير حجم
-  /// الإطار ولا موضعه بين صفحة وأخرى ولا بين مصحف وآخر،
-  /// ولا بين إظهار الكلمات المفتاحية وإخفائها.
+  /// الصفحة المصيَّرة، وبنسبة القالب المعتمَد 3633×6058
+  /// تمامًا. عرضها 1166 عند إدخال 1440 كما في v2.9 فلا
+  /// يتغير حجم الإطار على الشاشة، وارتفاعها يتبع النسبة.
   static const double canonicalWidthFrac = 1166 / 1440;
-  static const double canonicalHeightFrac = 1943 / 1440;
-  static const double canonicalAspect =
-      canonicalWidthFrac / canonicalHeightFrac;
+  static const double canonicalAspect = 3633 / 6058;
+  static const double canonicalHeightFrac =
+      canonicalWidthFrac / canonicalAspect;
 
-  /// الهوامش داخل اللوحة ككسور من عرض الصفحة المصيَّرة —
-  /// متساوية من الجهات الأربع (64 عند إدخال 1440). عند
-  /// إخفاء الكلمات المفتاحية تضيق إلى 40 فيكبر النص
-  /// تناسبيًا داخل الإطار نفسه.
+  // قالب العرض المعتمَد (كسور من عرض اللوحة W أو ارتفاعها
+  // H، مقيسة على عينة 3633×6058):
+  /// بداخل الإطار الأسود من كل جهة (18/3633 ≈ 0.005W).
+  static const double borderInsetFrac = 0.005;
+
+  /// نصف قطر زوايا الإطار (55/3633 ≈ 0.0151W).
+  static const double borderRadiusFrac = 0.0151;
+
+  /// سمك خط الإطار (5/3633 ≈ 0.0014W).
+  static const double borderStrokeFrac = 0.0014;
+
+  /// عرض شريط الآيات عند إظهار الكلمات المفتاحية.
+  static const double versesWidthShownFrac = 0.896;
+
+  /// هامش شريط الآيات الجانبي عند الإظهار (0.052W).
+  static const double versesMarginShownFrac = 0.052;
+
+  /// بداية الآيات رأسيًا عند الإظهار (826/6058 ≈ 0.136H).
+  static const double versesTopShownFrac = 0.136;
+
+  /// أقصى أسفل للآيات عند الإظهار (5200/6058)؛ الصفحة
+  /// الأطول تُصغَّر تناسبيًا بعامل واحد وتتمركز أفقيًا.
+  static const double versesBottomShownFrac = 5200 / 6058;
+
+  /// عرض شريط الآيات عند إخفاء الكلمات المفتاحية أو
+  /// غيابها أصلًا (قالون وحفص والعارية عدا فاتحتها).
+  static const double versesWidthHiddenFrac = 0.939;
+
+  /// هامش شريط الآيات الجانبي عند الإخفاء (0.030W).
+  static const double versesMarginHiddenFrac = 0.030;
+
+  /// بداية الآيات رأسيًا عند الإخفاء (1018/6058 ≈ 0.168H).
+  static const double versesTopHiddenFrac = 0.168;
+
+  /// أقصى أسفل للآيات عند الإخفاء (5800/6058).
+  static const double versesBottomHiddenFrac = 5800 / 6058;
+
+  /// طرفا خطَّي الكلمات المفتاحية المتوازيين أفقيًا.
+  static const double legendLineX0Frac = 0.030;
+  static const double legendLineX1Frac = 0.970;
+
+  /// الخط الأسفل للكلمات المفتاحية (5830/6058)؛ الخط
+  /// الأعلى يتبع ارتفاع محتواها المقصوص بلا حدّ مصدره.
+  static const double legendLineBottomFrac = 5830 / 6058;
+
+  /// فراغ بين محتوى الكلمات المفتاحية وكلٍّ من خطَّيها.
+  static const double legendLinePadFrac = 52 / 6058;
+
+  /// سمك خطَّي الكلمات المفتاحية (4/3633 ≈ 0.0011W).
+  static const double legendLineStrokeFrac = 0.0011;
+
+  /// حدّ الترويسة الأيمن (3477/3633 ≈ 0.957W) وبدايتها
+  /// رأسيًا (343/6058 ≈ 0.0566H)؛ حجمها بعامل الآيات نفسه.
+  static const double headerRightFrac = 0.957;
+  static const double headerTopFrac = 343 / 6058;
+
+  // كسور قديمة باقية لتوافق الاختبارات والواجهات.
   static const double padShownFrac = 64 / 1440;
   static const double padHiddenFrac = 64 / 1440;
-
-  /// ارتفاع صف الترويسة المحجوز ككسر من ارتفاع الصفحة:
-  /// واحد لكل المصاحف (والعارية بلا ترويسة يبقى صفها
-  /// محجوزًا) فتبدأ الآيات في الموضع نفسه دائمًا.
   static const double headerRowFrac = 0.034;
-
-  // كسور قديمة من عرض شريط الآيات (لتوافق الاختبارات).
   static const double padFracShown = 64 / 1038;
   static const double padFracHidden = 40 / 1038;
   static const double padSideFrac = padFracShown;
@@ -160,11 +203,16 @@ class WarshPageGeometry {
   static const double boostDarken = 0.90;
   static const int boostMinChroma = 24;
 
-  /// عرض تصيير الصفحات المكبَّرة (نحو 247 نقطة في البوصة على
-  /// A4 — أعلى من 1440 في تجربة الجزء 18 ليبقى الخط حادًا
-  /// عند التكبير بالقرص في القارئ). شرائط الآيات تُنسخ 1:1
-  /// فالحدة تأتي من التصيير نفسه، لا من إعادة تحجيم.
-  static const double enlargedRenderWidth = 2048;
+  /// عرض تصيير الصفحات المكبَّرة: 2480 = 300 نقطة في
+  /// البوصة على A4 (كان 2048)، فاللوحة 2008×3348 وشريط
+  /// الآيات المعروض عند الإظهار قريب من حجمه في المصدر
+  /// 1:1. قياس 2026-12-20 (8 صفحات، VM): متوسط زمن
+  /// الصفحة 627ms عند 2048 و887 عند 2480 و1277 عند
+  /// 3000 و1929 عند 3633، ومتوسط الناتج 0.66/0.85/
+  /// 1.08/1.39MB. النص في PDF متجهي فالكسب حقيقي،
+  /// لكن التصيير المسبق سبع صفحات متزامنة (14 في
+  /// المقارنة) يجعل 3000+ خطر ذاكرة على الهاتف.
+  static const double enlargedRenderWidth = 2480;
 
   /// جودة JPEG لتصيير الصفحات المكبَّرة (الأصل يُفكّ ثم
   /// يُعاد إخراجه PNG، فجودة المصدر هي ما يحدّ الحدة).
@@ -199,6 +247,8 @@ class MushafProfile {
     this.hasLegend = true,
     this.legendX0 = 0.068,
     this.legendX1 = 0.926,
+    this.legendBoxX0,
+    this.legendBoxX1,
     this.legendTop = 0.833,
     this.legendBottom = 0.919,
     this.creditBottom = 0.949,
@@ -240,6 +290,22 @@ class MushafProfile {
   final double legendX0;
   final double legendX1;
 
+  /// حدّا صندوق المصدر الأفقيان إن خالفا الشريط ±0.01
+  /// (ورش: 0.068–0.926 فيبقى قصّ محتواه 0.076–0.918؛
+  /// العارية: صندوق فاتحتها 0.101–0.899). محتوى الكلمات
+  /// المفتاحية يُقصّ بداخلهما فلا يظهر حدّ المصدر ولا
+  /// جوانبه الرأسية.
+  final double? legendBoxX0;
+  final double? legendBoxX1;
+
+  // هامش داخلي 0.008 مع مسح حواف الشريط (انظر
+  // `_processedStrip`): زوايا الصندوق المنحنية وجوانبه
+  // الرأسية عند حدّيه تمامًا في شعبة وخلاد والسوسي،
+  // فهامش أصغر ترك شظاياها ظاهرة بين الخطَّين.
+  double get legendContentX0 => (legendBoxX0 ?? legendX0 + 0.01) + 0.008;
+  double get legendContentX1 => (legendBoxX1 ?? legendX1 - 0.01) - 0.008;
+
+
   /// موضع الصندوق القالبي وأسفل سطر إسلام ويب / رقم الصفحة.
   final double legendTop;
   final double legendBottom;
@@ -276,9 +342,10 @@ class MushafProfile {
   final bool redrawLegendBox;
 
   /// صندوق ألوان في بعض الصفحات فقط (العارية: الفاتحة
-  /// وحدها، عدا حفص بلا صندوق أصلًا — تدقيق 604 صفحة
-  /// لكل مصحف). يُكتشف كشريط منفصل أسفل الصفحة؛ وبدونه
-  /// لا صندوق في الصفحة فلا يُحجز له موضع. `hasLegend`
+  /// وحدها، وحفص بلا صندوق أصلًا فهذا false عنده —
+  /// تدقيق 604 صفحة لكل مصحف). يُكتشف كشريط منفصل أسفل
+  /// الصفحة الأولى حصرًا عند تمرير رقمها؛ وبدونه لا
+  /// صندوق في الصفحة فلا يُحجز له موضع. `hasLegend`
   /// يبقى false لهذه العائلة: لا صندوق في كل صفحة.
   final bool occasionalLegend;
 
@@ -320,6 +387,7 @@ const Map<String, MushafProfile> mushafProfiles =
     headerY0: 0.084, headerY1: 0.114,
     verseX0: 0.138, verseX1: 0.859,
     legendX0: 0.068, legendX1: 0.926,
+    legendBoxX0: 0.068, legendBoxX1: 0.926,
     legendTop: 0.833, legendBottom: 0.919,
     creditBottom: 0.949,
     holeX0: 0.0645, holeX1: 0.9347,
@@ -333,6 +401,7 @@ const Map<String, MushafProfile> mushafProfiles =
     hasLegend: false,
     occasionalLegend: true,
     legendX0: 0.080, legendX1: 0.920,
+    legendBoxX0: 0.101, legendBoxX1: 0.899,
     legendTop: 0.845, legendBottom: 0.895,
     creditBottom: 0.910,
   ),
@@ -354,6 +423,7 @@ const Map<String, MushafProfile> mushafProfiles =
     hasLegend: false,
     occasionalLegend: true,
     legendX0: 0.080, legendX1: 0.920,
+    legendBoxX0: 0.101, legendBoxX1: 0.899,
     legendTop: 0.845, legendBottom: 0.895,
     creditBottom: 0.910,
   ),
@@ -364,6 +434,7 @@ const Map<String, MushafProfile> mushafProfiles =
     hasLegend: false,
     occasionalLegend: true,
     legendX0: 0.080, legendX1: 0.920,
+    legendBoxX0: 0.101, legendBoxX1: 0.899,
     legendTop: 0.845, legendBottom: 0.895,
     creditBottom: 0.910,
   ),
@@ -385,6 +456,7 @@ const Map<String, MushafProfile> mushafProfiles =
     hasLegend: false,
     occasionalLegend: true,
     legendX0: 0.080, legendX1: 0.920,
+    legendBoxX0: 0.101, legendBoxX1: 0.899,
     legendTop: 0.845, legendBottom: 0.895,
     creditBottom: 0.910,
   ),
@@ -404,8 +476,9 @@ const Map<String, MushafProfile> mushafProfiles =
     frame: MushafFrameKind.none,
     verseX0: 0.138, verseX1: 0.859,
     hasLegend: false,
-    occasionalLegend: true,
+    occasionalLegend: false,
     legendX0: 0.080, legendX1: 0.920,
+    legendBoxX0: 0.101, legendBoxX1: 0.899,
     legendTop: 0.845, legendBottom: 0.895,
     creditBottom: 0.910,
   ),
@@ -449,6 +522,7 @@ const Map<String, MushafProfile> mushafProfiles =
     hasLegend: false,
     occasionalLegend: true,
     legendX0: 0.080, legendX1: 0.920,
+    legendBoxX0: 0.101, legendBoxX1: 0.899,
     legendTop: 0.845, legendBottom: 0.895,
     creditBottom: 0.910,
   ),
@@ -586,6 +660,7 @@ class EnlargedLayout {
     required this.headerDst,
     required this.versesSrc,
     required this.versesDst,
+    required this.versesStripHeight,
     required this.legendSrc,
     required this.legendDst,
     required this.legendBoxDst,
@@ -599,12 +674,19 @@ class EnlargedLayout {
   final ui.Rect headerSrc;
   final ui.Rect headerDst;
   final ui.Rect versesSrc;
+
+  /// شريط الآيات كاملًا داخل اللوحة بعامل تناسبي واحد
+  /// (بلا تقطيع أسطر وبلا توزيع فجوات).
   final ui.Rect versesDst;
+
+  /// ارتفاع شريط الآيات المحجَّم تناسبيًا: يساوي
+  /// [versesDst.height] دائمًا في القالب المعتمَد.
+  final double versesStripHeight;
   final ui.Rect legendSrc;
   final ui.Rect legendDst;
 
-  /// إطار صندوق الألوان كما يُرسم في الصورة النهائية
-  /// (متمركز على شريط الصندوق، لا على موضعه في المصدر).
+  /// مستطيل خطَّي الكلمات المفتاحية المتوازيين: طرفاهما
+  /// الأفقيان وموضعاهما الرأسيان، بلا جوانب رأسية.
   final ui.Rect legendBoxDst;
   final ui.Rect creditSrc;
 
@@ -631,10 +713,10 @@ class _CanonicalPlacement {
   const _CanonicalPlacement({
     required this.contentWidth,
     required this.contentHeight,
-    required this.pad,
     required this.scale,
     required this.headerDst,
     required this.versesDst,
+    required this.versesStripHeight,
     required this.legendDst,
     required this.legendBoxDst,
   });
@@ -642,90 +724,78 @@ class _CanonicalPlacement {
   final int contentWidth;
   final int contentHeight;
 
-  /// الهامش المتساوي من الجهات الأربع داخل اللوحة.
-  final double pad;
-
-  /// عامل التحجيم التناسبي الواحد لكل الشرائط.
+  /// عامل تحجيم شريط الآيات التناسبي الواحد (والترويسة
+  /// به نفسه؛ محتوى الكلمات المفتاحية بعرض القالب).
   final double scale;
   final ui.Rect headerDst;
   final ui.Rect versesDst;
+  final double versesStripHeight;
   final ui.Rect? legendDst;
   final ui.Rect? legendBoxDst;
 }
 
-/// يضع شرائط صفحة (ترويسة اختيارية، آيات، صندوق اختياري)
-/// داخل اللوحة الموحَّدة بعامل تحجيم تناسبي واحد: الأكبر
-/// الذي يملأ العرض أو الارتفاع الداخلي دون قصّ ولا تمديد.
+/// يضع شرائط صفحة (ترويسة اختيارية، آيات، كلمات مفتاحية
+/// اختيارية) على قالب العرض المعتمَد:
 ///
-/// - صف الترويسة محجوز الارتفاع دائمًا فتبدأ الآيات في
-///   الموضع نفسه في كل صفحة ومصحف.
-/// - الآيات ملاصقة لصف الترويسة من فوق (فراغات المصدر
-///   مقصوصة قبل الوصول هنا) فلا تنزل الصفحات القصيرة.
-/// - الصندوق مثبت أسفل اللوحة بهامشها الأسفل نفسه،
-///   والفراغ الزائد (صفحات قصيرة) بين الآيات والصندوق.
-/// - عند إخفاء الكلمات المفتاحية يضيق الهامش ويختفي
-///   الصندوق فيكبر عامل التحجيم وتملأ الآيات أكثر.
+/// - الآيات شريط كامل بعامل تناسبي واحد: عرضها 0.896 من
+///   اللوحة وبدايتها 0.136 من ارتفاعها مع الكلمات
+///   المفتاحية، و0.939 و0.168 بدونها (إخفاءً أو غيابًا
+///   أصلًا). إن تجاوز ارتفاعها أقصى أسفل القالب صُغّرت
+///   بالعامل نفسه وتمركزت أفقيًا (العائلة الزرقاء أضيق
+///   شريطًا في المصدر فتقيّدها النهاية الرأسية) — بلا
+///   تقطيع أسطر وبلا توزيع فجوات وبلا تمديد.
+/// - الترويسة يمينًا على 0.957 من العرض وبدايتها 0.0566
+///   من الارتفاع، وبعامل الآيات نفسه فتبقى نسبتها إلى
+///   النص كما في المصدر. العارية بلا ترويسة.
+/// - الكلمات المفتاحية محتواها (بلا حدّ مصدرها) بعرض
+///   الآيات عند الإظهار، بين خطّين مستقيمين متوازيين
+///   0.030–0.970 من العرض، الأسفل منهما ثابت والأعلى
+///   يتبع ارتفاع المحتوى بحسب عائلة المصحف.
 _CanonicalPlacement _placeCanonical({
   required int pageWidth,
   required int pageHeight,
   required ui.Rect headerSrc,
   required ui.Rect versesSrc,
   required ui.Rect? legendSrc,
-  required double legendBoxTopFrac,
-  required double legendBoxHeightFrac,
-  required bool keywordsShown,
 }) {
   final canvas = canonicalCanvasSize(pageWidth);
-  final pad = (keywordsShown
-          ? WarshPageGeometry.padShownFrac
-          : WarshPageGeometry.padHiddenFrac) *
-      pageWidth;
-  final innerW = canvas.width - 2 * pad;
-  final innerH = canvas.height - 2 * pad;
+  final canvasW = canvas.width.toDouble();
+  final canvasH = canvas.height.toDouble();
+  final showLegend = legendSrc != null;
 
-  final versesW = versesSrc.width;
-  final gapHdrVer = WarshPageGeometry.gapHeaderVersesFrac * versesW;
-  final gapVerLeg = WarshPageGeometry.gapVersesLegendFrac * versesW;
-  // صف الترويسة محجوز حتى بلا ترويسة (العارية) ليتساوى
-  // موضع بداية الآيات في كل المصاحف.
-  final headerRowH = math.max(
-      headerSrc.height, WarshPageGeometry.headerRowFrac * pageHeight);
-  // الصندوق يُعرض بعرض الآيات نفسه، وارتفاعه بنسبة عرضه
-  // في المصدر: لا تمديد.
-  final legendH = legendSrc == null
-      ? 0.0
-      : legendSrc.height * versesW / legendSrc.width;
-  final blockW = math.max(versesW, headerSrc.width);
-  final blockH = headerRowH +
-      gapHdrVer +
-      versesSrc.height +
-      (legendSrc == null ? 0 : gapVerLeg + legendH);
-  final scale = math.min(innerW / blockW, innerH / blockH);
-
-  final versesDstW = versesW * scale;
-  final versesLeft = (canvas.width - versesDstW) / 2;
-  final versesTop = pad + (headerRowH + gapHdrVer) * scale;
-  // منطقة الآيات تمتد حتى الصندوق (أو الهامش الأسفل عند
-  // إخفائه): تُوزَّع أسطرها داخلها عند الرسم كما في
-  // final.pdf ص2، فلا تتكدس الصفحات القصيرة أعلى الإطار
-  // فوق فراغ ضخم. الارتفاع هنا ارتفاع المنطقة لا الشريط.
-  final legendDstH0 = legendSrc == null ? 0.0 : legendH * scale;
-  final versesAreaBottom = legendSrc == null
-      ? canvas.height - pad
-      : canvas.height - pad - legendDstH0 - gapVerLeg * scale;
+  final targetW = (showLegend
+          ? WarshPageGeometry.versesWidthShownFrac
+          : WarshPageGeometry.versesWidthHiddenFrac) *
+      canvasW;
+  final versesTop = (showLegend
+          ? WarshPageGeometry.versesTopShownFrac
+          : WarshPageGeometry.versesTopHiddenFrac) *
+      canvasH;
+  final versesMaxBottom = (showLegend
+          ? WarshPageGeometry.versesBottomShownFrac
+          : WarshPageGeometry.versesBottomHiddenFrac) *
+      canvasH;
+  // عامل واحد للعرض والارتفاع: الأصغر من عامل العرض
+  // المستهدف وعامل الارتفاع المتاح حتى أقصى أسفل القالب.
+  final scale = math.min(
+    targetW / versesSrc.width,
+    (versesMaxBottom - versesTop) / versesSrc.height,
+  );
+  final versesDstW = versesSrc.width * scale;
+  final versesDstH = versesSrc.height * scale;
   final versesDst = ui.Rect.fromLTWH(
-      versesLeft,
-      versesTop,
-      versesDstW,
-      math.max(versesSrc.height * scale, versesAreaBottom - versesTop));
+    (canvasW - versesDstW) / 2,
+    versesTop,
+    versesDstW,
+    versesDstH,
+  );
 
-  // الترويسة يمينًا على حدّ الآيات الأيمن، متمركزة رأسيًا
-  // في صفها المحجوز.
+  // الترويسة يمينًا، بعامل الآيات نفسه.
   final headerDst = headerSrc.width <= 0 || headerSrc.height <= 0
       ? const ui.Rect.fromLTWH(0, 0, 0, 0)
       : ui.Rect.fromLTWH(
-          versesDst.right - headerSrc.width * scale,
-          pad + (headerRowH - headerSrc.height) * scale / 2,
+          WarshPageGeometry.headerRightFrac * canvasW - headerSrc.width * scale,
+          WarshPageGeometry.headerTopFrac * canvasH,
           headerSrc.width * scale,
           headerSrc.height * scale,
         );
@@ -733,28 +803,34 @@ _CanonicalPlacement _placeCanonical({
   ui.Rect? legendDst;
   ui.Rect? legendBoxDst;
   if (legendSrc != null) {
-    final legendDstH = legendH * scale;
-    // مثبت أسفل اللوحة: أسفله على الهامش الأسفل نفسه في
-    // كل صفحة، ولا يصعد فوق الآيات أبدًا (عامل التحجيم
-    // يضمن أن الكتلة كلها داخل الارتفاع الداخلي).
-    final legendTop = canvas.height - pad - legendDstH;
+    final legendDstW = WarshPageGeometry.versesWidthShownFrac * canvasW;
+    final legendDstH = legendSrc.height * legendDstW / legendSrc.width;
+    final lineBottom = WarshPageGeometry.legendLineBottomFrac * canvasH;
+    final linePad = WarshPageGeometry.legendLinePadFrac * canvasH;
+    final legendBottom = lineBottom - linePad;
     legendDst = ui.Rect.fromLTWH(
-        versesLeft, legendTop, versesDstW, legendDstH);
-    legendBoxDst = ui.Rect.fromLTWH(
-      versesLeft,
-      legendTop + legendBoxTopFrac * legendDstH,
-      versesDstW,
-      legendBoxHeightFrac * legendDstH,
+      WarshPageGeometry.versesMarginShownFrac * canvasW,
+      legendBottom - legendDstH,
+      legendDstW,
+      legendDstH,
+    );
+    // مستطيل الخطَّين: طرفاهما الأفقيان وموضعاهما
+    // الرأسيان (لا جوانب رأسية تُرسم أبدًا).
+    legendBoxDst = ui.Rect.fromLTRB(
+      WarshPageGeometry.legendLineX0Frac * canvasW,
+      legendDst.top - linePad,
+      WarshPageGeometry.legendLineX1Frac * canvasW,
+      lineBottom,
     );
   }
 
   return _CanonicalPlacement(
     contentWidth: canvas.width,
     contentHeight: canvas.height,
-    pad: pad,
     scale: scale,
     headerDst: headerDst,
     versesDst: versesDst,
+    versesStripHeight: versesDstH,
     legendDst: legendDst,
     legendBoxDst: legendBoxDst,
   );
@@ -762,10 +838,10 @@ _CanonicalPlacement _placeCanonical({
 
 /// يحسب تخطيط صفحة ورش من أبعاد الصفحة وحدود الصندوق
 /// وحدود حبر الآيات المقصوصة الفراغ. دالة صرفة لتُختبَر
-/// وحدها. اللوحة موحَّدة الحجم، ولا سطر إسلام ويب،
-/// والكلمات المفتاحية مثبتة أسفلها عند إظهارها؛ وعند
-/// إخفائها (`keywordsShown: false`) لا تُرسم أصلًا وتضيق
-/// الهوامش فتكبر الآيات تناسبيًا.
+/// وحدها، على قالب العرض المعتمَد: لا سطر إسلام ويب،
+/// والكلمات المفتاحية بين خطّين متوازيين عند إظهارها؛
+/// وعند إخفائها (`keywordsShown: false`) لا تُرسم أصلًا
+/// وتأخذ الآيات هندسة الإخفاء الأوسع.
 EnlargedLayout computeEnlargedLayout({
   required int pageWidth,
   required int pageHeight,
@@ -791,15 +867,14 @@ EnlargedLayout computeEnlargedLayout({
     stripW,
     (vBottom - vTop) * pageHeight,
   );
-  final legendSrcW =
-      (WarshPageGeometry.legendX1 - WarshPageGeometry.legendX0) * pageWidth;
-  // هامش رأسي أوسع قليلًا حول الصندوق حتى لا يُقصّ نص
-  // الكلمات المفتاحية الملاصق لحدّه في أي صفحة.
+  // محتوى الكلمات المفتاحية بداخل حدّ صندوق المصدر
+  // (0.070–0.924 أفقيًا وحدّاه المكتشفان رأسيًا) بهامش
+  // داخلي صغير: حدّ المصدر وجوانبه لا يدخلان القصّ.
   final legendSrc = ui.Rect.fromLTWH(
-    WarshPageGeometry.legendX0 * pageWidth,
-    (legend.top - 0.004) * pageHeight,
-    legendSrcW,
-    (legend.bottom + 0.004 - (legend.top - 0.004)) * pageHeight,
+    0.076 * pageWidth,
+    (legend.top + 0.005) * pageHeight,
+    (0.918 - 0.076) * pageWidth,
+    (legend.bottom - 0.005 - (legend.top + 0.005)) * pageHeight,
   );
   final creditSrc = ui.Rect.fromLTWH(
     WarshPageGeometry.stripX0 * pageWidth,
@@ -809,19 +884,12 @@ EnlargedLayout computeEnlargedLayout({
   );
 
   final showLegend = keywordsShown && legendPresent;
-  final srcFracH =
-      (legend.bottom + 0.004) - (legend.top - 0.004);
   final placed = _placeCanonical(
     pageWidth: pageWidth,
     pageHeight: pageHeight,
     headerSrc: headerSrc,
     versesSrc: versesSrc,
     legendSrc: showLegend ? legendSrc : null,
-    legendBoxTopFrac:
-        (WarshPageGeometry.boxY0 - (legend.top - 0.004)) / srcFracH,
-    legendBoxHeightFrac:
-        (WarshPageGeometry.boxY1 - WarshPageGeometry.boxY0) / srcFracH,
-    keywordsShown: keywordsShown,
   );
 
   return EnlargedLayout(
@@ -831,6 +899,7 @@ EnlargedLayout computeEnlargedLayout({
     headerDst: placed.headerDst,
     versesSrc: versesSrc,
     versesDst: placed.versesDst,
+    versesStripHeight: placed.versesStripHeight,
     legendSrc: legendSrc,
     legendDst: placed.legendDst ?? const ui.Rect.fromLTWH(0, 0, 0, 0),
     legendBoxDst:
@@ -909,6 +978,7 @@ class GeneralLayout {
     this.logoDst,
     required this.versesSrc,
     required this.versesDst,
+    required this.versesStripHeight,
     this.legendSrc,
     this.legendDst,
     this.legendBoxDst,
@@ -925,11 +995,12 @@ class GeneralLayout {
   final ui.Rect? logoDst;
   final ui.Rect versesSrc;
   final ui.Rect versesDst;
+  final double versesStripHeight;
   final ui.Rect? legendSrc;
   final ui.Rect? legendDst;
 
-  /// إطار الكلمات المفتاحية كما يُرسم حوله الخطّان
-  /// المزدوجان (عند إظهارها ووجودها في الصفحة).
+  /// مستطيل خطَّي الكلمات المفتاحية المتوازيين (طرفاهما
+  /// وموضعاهما، بلا جوانب رأسية) عند إظهارها ووجودها.
   final ui.Rect? legendBoxDst;
 
   /// التذييل (سطر إسلام ويب / رقم الصفحة) محذوف من
@@ -944,14 +1015,14 @@ class GeneralLayout {
 /// يحسب تخطيط المسار العام من أبعاد الصفحة والهندسة
 /// المكتشفة. دالة صرفة لتُختبَر وحدها.
 ///
-/// اللوحة موحَّدة الحجم والموضع لكل المصاحف والصفحات،
-/// والترويسة وحدها في الصف العلوي المحجوز (شعار إسلام
-/// ويب محذوف)، ولا تذييل. الكلمات المفتاحية مثبتة أسفل
-/// اللوحة بإطار مزدوج الخطوط عند إظهارها ووجودها؛ وعند
-/// إخفائها لا تُرسم أصلًا وتضيق الهوامش فتكبر الآيات
-/// تناسبيًا لتملأ الإطار. العائلة العارية بلا ترويسة
-/// لكن صفها محجوز فتبدأ آياتها حيث تبدأ آيات غيرها،
-/// وصندوق فاتحتها يخضع للخيار نفسه.
+/// قالب العرض المعتمَد لكل المصاحف والصفحات، متكيّفًا مع
+/// عائلة المصحف: الترويسة يمينًا حيث توجد (شعار إسلام
+/// ويب محذوف، والعارية بلا ترويسة)، ولا تذييل. الكلمات
+/// المفتاحية بين خطّين متوازيين عند إظهارها ووجودها
+/// (العارية: فاتحتها وحدها، وقالون وحفص بلا كلمات
+/// أصلًا)؛ وعند إخفائها أو غيابها لا تُرسم وتأخذ الآيات
+/// هندسة الإخفاء الأوسع. الزرقاء شريط آياتها أضيق في
+/// المصدر فتقيّدها نهاية القالب الرأسية وتتمركز أضيق.
 GeneralLayout computeGeneralLayout({
   required int pageWidth,
   required int pageHeight,
@@ -984,33 +1055,19 @@ GeneralLayout computeGeneralLayout({
   );
 
   ui.Rect? legendSrc;
-  var legendBoxTopFrac = 0.0;
-  var legendBoxHeightFrac = 0.0;
   if (keywordsShown &&
       geo.legendPresent &&
       geo.legendTop != null &&
       geo.legendBottom != null) {
-    // توسيع أفقي طفيف داخل ثقب الإطار حتى لا يُقصّ حدّ
-    // الصندوق أو نصّه الملاصق له، دون إدخال بكسلات من
-    // إطار المصدر المزخرف (المحذوف من العرض). العارية
-    // بلا إطار: ثقبها الافتراضي واسع فيمرّ التوسيع.
-    final lx0 = (profile.legendX0 - 0.004)
-        .clamp(profile.holeX0 + 0.001, profile.holeX1 - 0.001);
-    final lx1 = (profile.legendX1 + 0.004)
-        .clamp(profile.holeX0 + 0.001, profile.holeX1 - 0.001);
+    // محتوى الكلمات المفتاحية بداخل حدّ صندوق المصدر
+    // بهامش داخلي صغير: حدّ المصدر وجوانبه الرأسية لا
+    // يدخلان القصّ، ونصّه الملاصق للحدّ لا يُقصّ.
     legendSrc = ui.Rect.fromLTWH(
-      lx0 * pageWidth,
-      (geo.legendTop! - 0.004) * pageHeight,
-      (lx1 - lx0) * pageWidth,
-      (geo.legendBottom! + 0.004 - (geo.legendTop! - 0.004)) * pageHeight,
+      profile.legendContentX0 * pageWidth,
+      (geo.legendTop! + 0.005) * pageHeight,
+      (profile.legendContentX1 - profile.legendContentX0) * pageWidth,
+      (geo.legendBottom! - 0.005 - (geo.legendTop! + 0.005)) * pageHeight,
     );
-    // موضع حدّي الصندوق الأفقيين داخل الشريط (الشريط
-    // يزيد عن الصندوق بهامش 0.004 من الارتفاع فوق وتحت).
-    final srcFracH =
-        (geo.legendBottom! + 0.004) - (geo.legendTop! - 0.004);
-    legendBoxTopFrac = 0.004 / srcFracH;
-    legendBoxHeightFrac =
-        (geo.legendBottom! - geo.legendTop!) / srcFracH;
   }
 
   final placed = _placeCanonical(
@@ -1019,9 +1076,6 @@ GeneralLayout computeGeneralLayout({
     headerSrc: headerSrc,
     versesSrc: versesSrc,
     legendSrc: legendSrc,
-    legendBoxTopFrac: legendBoxTopFrac,
-    legendBoxHeightFrac: legendBoxHeightFrac,
-    keywordsShown: keywordsShown,
   );
 
   return GeneralLayout(
@@ -1034,6 +1088,7 @@ GeneralLayout computeGeneralLayout({
     logoDst: null,
     versesSrc: versesSrc,
     versesDst: placed.versesDst,
+    versesStripHeight: placed.versesStripHeight,
     legendSrc: legendSrc,
     legendDst: placed.legendDst,
     legendBoxDst: placed.legendBoxDst,
@@ -1609,6 +1664,7 @@ Future<ui.Image?> _processedStrip(
   int dstH,
   PageRenderOptions options, {
   bool boostColors = true,
+  bool whitenLegendBackground = false,
 }) async {
   if (dstW <= 0 || dstH <= 0) return null;
   final clamped = ui.Rect.fromLTRB(
@@ -1659,6 +1715,54 @@ Future<ui.Image?> _processedStrip(
     if (data == null) return strip;
     final bytes = data.buffer.asUint8List();
     applyPageBackground(bytes, w, h, options);
+    if (whitenLegendBackground) {
+      // شريط الكلمات وحده: (1) مسح البكسلات المحايدة في
+      // حواف الشريط (2.5% أفقيًا و8% رأسيًا) فيزول ما
+      // تبقّى من جوانب صندوق المصدر وزواياه المنحنية دون
+      // مسّ النقاط الملوّنة عند الحافة (وردية خلف) ولا
+      // النص؛ (2) تبييض المحايدة الفاتحة؛ (3) إزالة
+      // النقط الرمادية المعزولة (خلفية صندوق الدوري
+      // الكسائي منقّطة) دون مسّ حروف النص المتصلة.
+      final bg = options.backgroundArgb;
+      final src = Uint8List.fromList(bytes);
+      bool neutralAt(int x, int y, int mnMin, int mnMax) {
+        if (x < 0 || y < 0 || x >= w || y >= h) return true;
+        final i = (y * w + x) * 4;
+        final r = src[i], g = src[i + 1], b = src[i + 2];
+        final mn = r < g ? (r < b ? r : b) : (g < b ? g : b);
+        final mx = r > g ? (r > b ? r : b) : (g > b ? g : b);
+        return mx - mn <= 48 && mn >= mnMin && mn <= mnMax;
+      }
+
+      for (var y = 0; y < h; y++) {
+        for (var x = 0; x < w; x++) {
+          final i = (y * w + x) * 4;
+          final edge = x < w * 0.025 ||
+              x >= w * 0.975 ||
+              y < h * 0.08 ||
+              y >= h * 0.92;
+          var whiten = neutralAt(x, y, 190, 255) ||
+              (edge && neutralAt(x, y, 0, 255));
+          if (!whiten && neutralAt(x, y, 0, 199)) {
+            var light = 0;
+            for (var dy = -1; dy <= 1; dy++) {
+              for (var dx = -1; dx <= 1; dx++) {
+                if ((dx != 0 || dy != 0) &&
+                    neutralAt(x + dx, y + dy, 200, 255)) {
+                  light++;
+                }
+              }
+            }
+            whiten = light >= 6;
+          }
+          if (whiten) {
+            bytes[i] = (bg >> 16) & 0xFF;
+            bytes[i + 1] = (bg >> 8) & 0xFF;
+            bytes[i + 2] = bg & 0xFF;
+          }
+        }
+      }
+    }
     if (boostColors) boostTajwidColors(bytes, w, h);
     final completer = Completer<ui.Image>();
     ui.decodeImageFromPixels(bytes, w, h, ui.PixelFormat.rgba8888,
@@ -1688,150 +1792,43 @@ void _drawStrip(ui.Canvas canvas, ui.Image strip, ui.Rect dst) {
 }
 
 
-/// أسطر شريط الآيات كحزم حبر أفقية (بداية، نهاية) من
-/// بكسلاته، مدمجة الفجوات الصغيرة (تشكيل/علامات فوق
-/// السطر وتحته) حتى لا يتفتت السطر الواحد.
-Future<List<(int, int)>> _verseLineBands(ui.Image strip) async {
-  try {
-    final data = await strip.toByteData(format: ui.ImageByteFormat.rawRgba);
-    if (data == null) return const [];
-    final bytes = data.buffer.asUint8List();
-    final w = strip.width;
-    final h = strip.height;
-    final raw = <(int, int)>[];
-    int? start;
-    for (var y = 0; y < h; y++) {
-      var count = 0;
-      var base = y * w * 4;
-      for (var x = 0; x < w; x++) {
-        if (_isInkPixel(bytes[base], bytes[base + 1], bytes[base + 2])) {
-          count++;
-          if (count >= 3) break;
-        }
-        base += 4;
-      }
-      if (count >= 3) {
-        start ??= y;
-      } else if (start != null) {
-        raw.add((start, y));
-        start = null;
-      }
-    }
-    if (start != null) raw.add((start, h));
-    if (raw.length < 2) return raw;
-    // دمج ما فصلته فجوة أصغر من ربع متوسط ارتفاع الحزم.
-    final heights = raw.map((b) => b.$2 - b.$1).toList()..sort();
-    final median = heights[heights.length ~/ 2];
-    final mergeGap = math.max(4, (median * 0.35).round());
-    final bands = <(int, int)>[raw.first];
-    for (final b in raw.skip(1)) {
-      final last = bands.last;
-      if (b.$1 - last.$2 <= mergeGap) {
-        bands[bands.length - 1] = (last.$1, b.$2);
-      } else {
-        bands.add(b);
-      }
-    }
-    return bands;
-  } catch (_) {
-    return const [];
-  }
-}
-
-/// يرسم الآيات موزعة الأسطر داخل منطقتها كما في
-/// final.pdf: الحروف بحجمها التناسبي نفسه بلا تمديد،
-/// والفراغ الزائد يوزَّع على الفجوات بين الأسطر (بحد
-/// أقصى ضعفها الأصلي) ثم يُوسَّط الباقي فوق الآيات
-/// وتحتها، فلا تتكدس صفحة قصيرة أعلى الإطار.
-void _drawVersesDistributed(
-    ui.Canvas canvas, ui.Image strip, ui.Rect dst, List<(int, int)> bands) {
-  final d = _pixelRect(dst);
-  if (bands.length < 2 || dst.height <= strip.height + 2) {
-    _drawStrip(canvas, strip, dst);
-    return;
-  }
-  final bandH = bands.fold<int>(0, (a, b) => a + b.$2 - b.$1);
-  final gaps = <int>[
-    for (var i = 1; i < bands.length; i++) bands[i].$1 - bands[i - 1].$2
-  ];
-  final gapTotal = gaps.fold<int>(0, (a, g) => a + g);
-  final lead = bands.first.$1;
-  final trail = strip.height - bands.last.$2;
-  final target = dst.height.round();
-  final wantedGap = target - bandH - lead - trail;
-  final drawnGap =
-      gapTotal <= 0 ? 0 : math.min(wantedGap, gapTotal * 2);
-  final drawnH = lead + bandH + drawnGap + trail;
-  var y = d.top + math.max(0, (target - drawnH) / 2);
-  final paint = ui.Paint()..filterQuality = ui.FilterQuality.none;
-  void blit(int srcY, int srcH, double dstY) {
-    if (srcH <= 0) return;
-    canvas.drawImageRect(
-      strip,
-      ui.Rect.fromLTWH(0, srcY.toDouble(), strip.width.toDouble(),
-          srcH.toDouble()),
-      ui.Rect.fromLTWH(d.left, dstY, strip.width.toDouble(), srcH.toDouble()),
-      paint,
-    );
-  }
-
-  blit(0, lead, y);
-  y += lead;
-  for (var i = 0; i < bands.length; i++) {
-    final h = bands[i].$2 - bands[i].$1;
-    blit(bands[i].$1, h, y);
-    y += h;
-    if (i < gaps.length) {
-      y += gapTotal <= 0 ? gaps[i] : gaps[i] * drawnGap / gapTotal;
-    }
-  }
-  blit(bands.last.$2, trail, y);
-}
-
-/// الإطار الأسود منحني الزوايا حول الصفحة كلها، بداخل
-/// الهوامش المتساوية فلا يلامس النص أبدًا.
+/// الإطار الأسود منحني الزوايا حول اللوحة كلها، على
+/// قالب العرض المعتمَد: بداخل 0.005 من عرضها، نصف قطر
+/// زواياه 0.0151 وسمك خطه 0.0014 من العرض.
 void drawBlackCurvedBorder(
     ui.Canvas canvas, double contentWidth, double contentHeight) {
-  final scale = (contentWidth / 1166).clamp(0.6, 2.0);
-  final inset = 7 * scale;
+  final inset = WarshPageGeometry.borderInsetFrac * contentWidth;
   canvas.drawRRect(
     ui.RRect.fromRectAndRadius(
-      ui.Rect.fromLTWH(inset, inset, contentWidth - 2 * inset,
-          contentHeight - 2 * inset),
-      ui.Radius.circular(30 * scale),
+      ui.Rect.fromLTWH(
+          inset, inset, contentWidth - 2 * inset, contentHeight - 2 * inset),
+      ui.Radius.circular(WarshPageGeometry.borderRadiusFrac * contentWidth),
     ),
     ui.Paint()
       ..color = const ui.Color(0xFF000000)
       ..style = ui.PaintingStyle.stroke
-      ..strokeWidth = 5 * scale
+      ..strokeWidth = WarshPageGeometry.borderStrokeFrac * contentWidth
       ..isAntiAlias = true,
   );
 }
 
-/// إطار الكلمات المفتاحية مزدوج الخطوط: خطّان أسودان
-/// منحنيان حول الصندوق، الخارجي على حدّ الصندوق الأصلي
-/// فيغطّيه، والداخلي بداخله بفاصل واضح.
-void drawKeywordsDoubleBorder(ui.Canvas canvas, ui.Rect box) {
+/// خطّا الكلمات المفتاحية: خطّان أسودان مستقيمان
+/// متوازيان فوق محتواها وتحته (0.030–0.970 من عرض
+/// اللوحة)، بلا صندوق وبلا جوانب رأسية. [box] مستطيل
+/// الخطَّين: طرفاهما الأفقيان وموضعاهما الرأسيان.
+void drawKeywordsParallelLines(ui.Canvas canvas, ui.Rect box) {
   if (box.width <= 0 || box.height <= 0) return;
-  final scale = (box.width / 1038).clamp(0.6, 2.0);
+  final canvasW = box.width /
+      (WarshPageGeometry.legendLineX1Frac - WarshPageGeometry.legendLineX0Frac);
   final paint = ui.Paint()
     ..color = const ui.Color(0xFF000000)
     ..style = ui.PaintingStyle.stroke
+    ..strokeWidth = WarshPageGeometry.legendLineStrokeFrac * canvasW
     ..isAntiAlias = true;
-  canvas.drawRRect(
-    ui.RRect.fromRectAndRadius(
-        _pixelRect(box), ui.Radius.circular(14 * scale)),
-    paint..strokeWidth = 4 * scale,
-  );
-  final gap = 9 * scale;
-  canvas.drawRRect(
-    ui.RRect.fromRectAndRadius(
-      ui.Rect.fromLTWH(box.left + gap, box.top + gap,
-          box.width - 2 * gap, box.height - 2 * gap),
-      ui.Radius.circular(8 * scale),
-    ),
-    paint..strokeWidth = 2.5 * scale,
-  );
+  canvas.drawLine(
+      ui.Offset(box.left, box.top), ui.Offset(box.right, box.top), paint);
+  canvas.drawLine(
+      ui.Offset(box.left, box.bottom), ui.Offset(box.right, box.bottom), paint);
 }
 
 /// يرسم الإطار بتقطيع 9 أجزاء: الزوايا بحجمها الطبيعي
@@ -1894,12 +1891,12 @@ void drawFrame9Slice(
 /// يعيد صياغة صورة صفحة ورش (JPEG) بخط أكبر، أو null عند
 /// فشل بنيوي (فيستخدم القارئ الصورة الأصلية).
 ///
-/// العرض: لوحة موحَّدة الحجم والموضع، خلفية بيضاء
-/// دائمًا، إطار أسود منحني، هوامش متساوية، بلا إطار
-/// أخضر وبلا سطر إسلام ويب؛ الآيات مقصوصة الفراغ
-/// فتبدأ في موضعها الموحَّد، والكلمات المفتاحية مثبتة
-/// أسفل اللوحة بإطار مزدوج الخطوط عند إظهارها ولا
-/// تُرسم أصلًا عند إخفائها. `ringImage` لم يعد يُستخدم
+/// العرض على قالب العرض المعتمَد: لوحة بيضاء بنسبة
+/// 3633/6058، إطار أسود منحني بداخل 0.005 من عرضها،
+/// ترويسة يمينًا، آيات شريطًا كاملًا بعامل تناسبي واحد،
+/// وكلمات مفتاحية بين خطّين متوازيين عند إظهارها ولا
+/// تُرسم أصلًا عند إخفائها، بلا إطار أخضر وبلا سطر
+/// إسلام ويب. `ringImage` لم يعد يُستخدم
 /// (الإطار الأخضر محذوف) وباقٍ في التوقيع لتوافق
 /// المستدعين.
 /// الخيارات تُقرأ من SharedPreferences إن لم تُمرَّر.
@@ -1966,14 +1963,15 @@ Future<Uint8List?> enlargeWarshPage(
         opts,
         boostColors: false);
     versesImage = await _processedStrip(full, layout.versesSrc,
-        layout.versesDst.width.round(), layout.versesDst.height.round(), opts);
+        layout.versesDst.width.round(), layout.versesStripHeight.round(),
+        opts);
     if (layout.showLegend) {
       legendImage = await _processedStrip(full, layout.legendSrc,
-          layout.legendDst.width.round(), layout.legendDst.height.round(), opts);
+          layout.legendDst.width.round(), layout.legendDst.height.round(), opts,
+          whitenLegendBackground: true);
     }
     if (versesImage == null) return null;
 
-    final verseBands = await _verseLineBands(versesImage);
     final recorder = ui.PictureRecorder();
     final canvas = ui.Canvas(recorder);
     canvas.drawRect(
@@ -1984,10 +1982,11 @@ Future<Uint8List?> enlargeWarshPage(
     if (headerImage != null) {
       _drawStrip(canvas, headerImage, layout.headerDst);
     }
-    _drawVersesDistributed(canvas, versesImage, layout.versesDst, verseBands);
+    // شريط الآيات كاملًا كما هو: بلا تقطيع أسطر ولا توزيع فجوات.
+    _drawStrip(canvas, versesImage, layout.versesDst);
     if (legendImage != null && layout.showLegend) {
       _drawStrip(canvas, legendImage, layout.legendDst);
-      drawKeywordsDoubleBorder(canvas, layout.legendBoxDst);
+      drawKeywordsParallelLines(canvas, layout.legendBoxDst);
     }
     drawBlackCurvedBorder(canvas, layout.contentWidth.toDouble(),
         layout.contentHeight.toDouble());
@@ -2111,7 +2110,16 @@ bool _bandHasInk(Uint8List rgba, int width, int height, double y0f,
     var count = 0;
     var base = (y * width + x0) * 4;
     for (var x = x0; x < x1; x++) {
-      if (_isInkPixel(rgba[base], rgba[base + 1], rgba[base + 2])) {
+      // حدّ الصندوق الرمادي الباهت (دوري أبي عمرو وذكوان
+      // في الفاتحة) لا يبلغ عتبة الحبر عند التصغير، وحدّه
+      // السفلي أبهت من عتبة الحدّ نفسها (رمادي فاتح حتى
+      // 242) فيُحسب به أيضًا وإلا قُصّت النقاط من أسفل.
+      final r = rgba[base], g = rgba[base + 1], b = rgba[base + 2];
+      final mn = r < g ? (r < b ? r : b) : (g < b ? g : b);
+      final mx = r > g ? (r > b ? r : b) : (g > b ? g : b);
+      if (_isInkPixel(r, g, b) ||
+          _isBorderPixel(r, g, b) ||
+          (mx - mn <= 18 && mn >= 105 && mn < 242)) {
         count++;
         if (x < minCol) minCol = x;
         if (x > maxCol) maxCol = x;
@@ -2166,7 +2174,8 @@ bool _bandHasInk(Uint8List rgba, int width, int height, double y0f,
 /// في كل المصاحف والصفحات، بما فيها «المكسورة» التي
 /// لا يُكتشف حدّ صندوقها.
 DetectedPageGeometry? detectPageGeometry(
-    Uint8List rgba, int width, int height, MushafProfile profile) {
+    Uint8List rgba, int width, int height, MushafProfile profile,
+    {int? page}) {
   if (width <= 0 || height <= 0 || rgba.length < width * height * 4) {
     return null;
   }
@@ -2174,7 +2183,11 @@ DetectedPageGeometry? detectPageGeometry(
     // بلا إطار: صندوق الفاتحة العارض أولًا (إن وجد)،
     // فتُقصّ الآيات فوقه؛ وإلا الآيات حتى آخر حبرها
     // ولو نزل إلى 0.86.
-    final legend = detectOccasionalLegendBounds(rgba, width, height, profile);
+    // صندوق العارية في الفاتحة وحدها: صفحة معلومة غير
+    // الأولى لا يُبحث فيها عنه أصلًا.
+    final legend = (page == null || page == 1)
+        ? detectOccasionalLegendBounds(rgba, width, height, profile)
+        : null;
     final zoneBottom = legend == null ? 0.96 : legend.top - 0.01;
     final trim = inkRowBounds(rgba, width, height, profile.verseX0,
         profile.verseX1, 0.02, zoneBottom);
@@ -2275,14 +2288,15 @@ DetectedPageGeometry? detectPageGeometry(
 /// يعيد صياغة صورة صفحة أي مصحف (JPEG) بخط أكبر، أو null
 /// عند فشل بنيوي (فيستخدم القارئ الصورة الأصلية).
 ///
-/// العرض موحَّد لكل المصاحف والصفحات: لوحة ثابتة الحجم
-/// والنسبة فالإطار بحجم واحد وموضع واحد دائمًا، خلفية
-/// بيضاء دائمًا، إطار أسود منحني الزوايا، هوامش متساوية،
-/// بلا إطار أخضر/نجوم وبلا سطر/شعار إسلام ويب؛ الآيات
-/// مقصوصة الفراغ ومكبَّرة تناسبيًا لتملأ الإطار،
-/// والكلمات المفتاحية مثبتة أسفله بإطار مزدوج الخطوط
-/// عند إظهارها (`keywords_shown`)، وإن أُخفيت لم تُرسم
-/// أصلًا في أي مصحف وكبرت الآيات أكثر. ورش يمرّ بمساره الخاص
+/// العرض على قالب العرض المعتمَد لكل المصاحف والصفحات،
+/// متكيّفًا مع عائلتها: لوحة بيضاء بنسبة 3633/6058،
+/// إطار أسود منحني، ترويسة يمينًا حيث توجد (العارية
+/// بلا ترويسة)، آيات شريطًا كاملًا بعامل تناسبي واحد،
+/// وكلمات مفتاحية بين خطّين متوازيين عند إظهارها
+/// (`keywords_shown`) ووجودها (العارية فاتحتها وحدها،
+/// وقالون وحفص بلا كلمات أصلًا)؛ وإن أُخفيت أو غابت لم
+/// تُرسم وأخذت الآيات هندسة الإخفاء الأوسع. بلا إطار
+/// أخضر/نجوم وبلا سطر/شعار إسلام ويب. ورش يمرّ بمساره الخاص
 /// (`enlargeWarshPage`) وباقي المصاحف بالمسار العام.
 /// `greenRing`/`starRing` لم يعودا يُستخدمان (الإطارات
 /// المزخرفة محذوفة) وباقيان في التوقيع لتوافق المستدعين؛
@@ -2294,6 +2308,7 @@ Future<Uint8List?> enlargeMushafPage(
   required ui.Image? greenRing,
   required ui.Image? starRing,
   PageRenderOptions? options,
+  int? page,
 }) async {
   final profile = mushafProfileFor(bookId);
   if (profile == null) return null;
@@ -2320,7 +2335,7 @@ Future<Uint8List?> enlargeMushafPage(
     final sw = small.width;
     final sh = small.height;
 
-    final geo = detectPageGeometry(rgba, sw, sh, profile);
+    final geo = detectPageGeometry(rgba, sw, sh, profile, page: page);
     if (geo == null) return null;
     // يُنتظَر التركيب هنا لا يُرجَع مستقبله مباشرةً: إرجاع
     // مستقبل دون await كان يشغّل finally (والتخلص من full)
@@ -2377,18 +2392,18 @@ Future<Uint8List?> _composeGeneral(
           boostColors: false);
     }
     versesImage = await _processedStrip(full, layout.versesSrc,
-        layout.versesDst.width.round(), layout.versesDst.height.round(),
+        layout.versesDst.width.round(), layout.versesStripHeight.round(),
         options);
     if (layout.legendSrc != null && layout.legendDst != null) {
       legendImage = await _processedStrip(full, layout.legendSrc!,
           layout.legendDst!.width.round(), layout.legendDst!.height.round(),
-          options);
+          options,
+          whitenLegendBackground: true);
     }
     // فشل شريط الآيات وحده يُسقط الصفحة؛ فشل الترويسة أو
     // الصندوق لا يكسر الصفحة كلها.
     if (versesImage == null) return null;
 
-    final verseBands = await _verseLineBands(versesImage);
     final recorder = ui.PictureRecorder();
     final canvas = ui.Canvas(recorder);
     canvas.drawRect(
@@ -2399,11 +2414,12 @@ Future<Uint8List?> _composeGeneral(
     if (headerImage != null) {
       _drawStrip(canvas, headerImage, layout.headerDst);
     }
-    _drawVersesDistributed(canvas, versesImage, layout.versesDst, verseBands);
+    // شريط الآيات كاملًا كما هو: بلا تقطيع أسطر ولا توزيع فجوات.
+    _drawStrip(canvas, versesImage, layout.versesDst);
     if (legendImage != null && layout.legendDst != null) {
       _drawStrip(canvas, legendImage, layout.legendDst!);
       if (layout.legendBoxDst != null) {
-        drawKeywordsDoubleBorder(canvas, layout.legendBoxDst!);
+        drawKeywordsParallelLines(canvas, layout.legendBoxDst!);
       }
     }
     drawBlackCurvedBorder(canvas, layout.contentWidth.toDouble(),

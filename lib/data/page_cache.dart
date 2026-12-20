@@ -10,10 +10,9 @@
 // قديمة بعد تغيير الإعداد. الخلفية بيضاء دائمًا فلا لون في
 // المفتاح. رقم النسخة في اسم المجلد: عند تغيير خط
 // التصيير/التكبير مستقبلًا يُرفع الرقم فتُهمل الصور القديمة
-// وتُحذف (v3 منذ v2.8: إطار موحَّد الحجم والموضع لكل
-// الصفحات، أبيض فقط، وكلمات مفتاحية مخفية فعلًا عند
-// إغلاقها في كل المصاحف — صور v2 الملونة/غير المتساوية
-// الإطار لا تُقرأ أبدًا وتُحذف عند أول استعمال).
+// وتُحذف (v6: قالب العرض المعتمَد 3633/6058 بخطَّي
+// الكلمات المفتاحية المتوازيين وتصيير 2480 — صور v5 وما
+// قبلها لا تُقرأ أبدًا وتُحذف عند أول استعمال).
 
 import 'dart:io';
 import 'dart:typed_data';
@@ -24,13 +23,18 @@ import 'enlarged_text.dart';
 
 class PageDiskCache {
   /// نسخة ذاكرة الصفحات الحالية (في اسم المجلد).
-  static const String cacheVersion = 'v4';
+  static const String cacheVersion = 'v6';
   static const String _dirName = 'page_cache_$cacheVersion';
 
   /// مجلدات النسخ السابقة: تُحذف عند أول استعمال حتى لا
   /// تبقى صور قديمة (ملونة الخلفية أو غير متساوية الإطار)
   /// على القرص ولا تُقرأ أبدًا.
-  static const List<String> _legacyDirNames = <String>['page_cache_v2', 'page_cache_v3'];
+  static const List<String> _legacyDirNames = <String>[
+    'page_cache_v2',
+    'page_cache_v3',
+    'page_cache_v4',
+    'page_cache_v5',
+  ];
 
   static Directory? _dir;
   static Future<Directory?>? _dirFuture;
