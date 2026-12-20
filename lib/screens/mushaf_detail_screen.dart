@@ -5,7 +5,7 @@ import '../data/books.dart';
 import '../data/surahs.dart';
 import 'reader_screen.dart';
 
-/// صفحة مصحف واحد: زر متابعة القراءة + فهرس السور + الأجزاء.
+/// صفحة مصحف واحد: فهرس السور + الأجزاء مباشرة تحت شريط العنوان.
 /// فهرس السور والأجزاء على ترقيم المصحف المدني (604 صفحات) وينطبق على
 /// المصاحف الـ 21 جميعًا.
 class MushafDetailScreen extends StatefulWidget {
@@ -34,7 +34,9 @@ class _MushafDetailScreenState extends State<MushafDetailScreen>
   Future<void> _loadLastPage() async {
     final page = await BookmarkStore.lastPage(widget.book.id);
     if (mounted) {
-      setState(() => _lastPage = page);
+      setState(
+        () => _lastPage = page == null ? null : widget.book.clampPage(page),
+      );
     }
   }
 
@@ -56,22 +58,19 @@ class _MushafDetailScreenState extends State<MushafDetailScreen>
   }
 
   void _openPage(int page, {String? title}) {
-    Navigator.of(context)
-        .push(
-          MaterialPageRoute(
-            builder: (_) => ReaderScreen(
-              book: widget.book,
-              initialPage: page,
-              title: title,
-            ),
-          ),
-        )
-        .then((_) => _loadLastPage());
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => ReaderScreen(
+          book: widget.book,
+          initialPage: page,
+          title: title,
+        ),
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    const green = Color(0xFF0B6B4F);
     const gold = Color(0xFFC9A227);
 
     return Scaffold(
@@ -90,53 +89,21 @@ class _MushafDetailScreenState extends State<MushafDetailScreen>
       ),
       body: Column(
         children: [
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 16),
-            decoration: const BoxDecoration(
-              color: green,
-              borderRadius: BorderRadius.only(
-                bottomLeft: Radius.circular(24),
-                bottomRight: Radius.circular(24),
+          if (_lastPage != null)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+              child: Align(
+                alignment: Alignment.centerRight,
+                child: FilledButton.tonalIcon(
+                  onPressed: () => _openPage(
+                    _lastPage!,
+                    title: 'متابعة القراءة — صفحة $_lastPage',
+                  ),
+                  icon: const Icon(Icons.bookmark, size: 18),
+                  label: Text('متابعة القراءة من صفحة $_lastPage'),
+                ),
               ),
             ),
-            child: Column(
-              children: [
-                Text(
-                  widget.book.title,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 24,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  widget.book.subtitle,
-                  style: const TextStyle(color: Color(0xFFE8D98A), fontSize: 15),
-                ),
-                const SizedBox(height: 12),
-                ElevatedButton.icon(
-                  onPressed: () => _openPage(
-                    _lastPage ?? widget.book.startPage,
-                    title: _lastPage != null
-                        ? 'متابعة القراءة — صفحة $_lastPage'
-                        : widget.book.title,
-                  ),
-                  icon: const Icon(Icons.bookmark),
-                  label: Text(
-                    _lastPage != null
-                        ? 'متابعة القراءة من صفحة $_lastPage'
-                        : 'ابدأ القراءة',
-                  ),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: gold,
-                    foregroundColor: Colors.black87,
-                  ),
-                ),
-              ],
-            ),
-          ),
           Expanded(
             child: TabBarView(
               controller: _tabController,

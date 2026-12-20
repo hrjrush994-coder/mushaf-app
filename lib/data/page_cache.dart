@@ -24,13 +24,13 @@ import 'enlarged_text.dart';
 
 class PageDiskCache {
   /// نسخة ذاكرة الصفحات الحالية (في اسم المجلد).
-  static const String cacheVersion = 'v3';
+  static const String cacheVersion = 'v4';
   static const String _dirName = 'page_cache_$cacheVersion';
 
   /// مجلدات النسخ السابقة: تُحذف عند أول استعمال حتى لا
   /// تبقى صور قديمة (ملونة الخلفية أو غير متساوية الإطار)
   /// على القرص ولا تُقرأ أبدًا.
-  static const List<String> _legacyDirNames = <String>['page_cache_v2'];
+  static const List<String> _legacyDirNames = <String>['page_cache_v2', 'page_cache_v3'];
 
   static Directory? _dir;
   static Future<Directory?>? _dirFuture;

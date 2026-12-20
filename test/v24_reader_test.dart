@@ -27,7 +27,7 @@ void main() {
   /// تُكمل حركة دخولها؛ إحداثيات العناصر قبل اكتمال الحركة
   /// قد تكون قديمة (الحركة تكبّر حول المركز) فتخطئ الضغطة.
   Future<void> openSideMenu(WidgetTester tester) async {
-    final button = find.byIcon(Icons.more_vert);
+    final button = find.byIcon(Icons.keyboard_arrow_up);
     expect(button, findsOneWidget);
     await tester.tap(button);
     await tester.pump();

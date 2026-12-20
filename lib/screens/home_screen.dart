@@ -19,47 +19,9 @@ class HomeScreen extends StatefulWidget {
   State<HomeScreen> createState() => _HomeScreenState();
 }
 
-/// عنوان قسم ثابت (Sticky) فوق مجموعته أثناء التمرير.
-class _SectionHeaderDelegate extends SliverPersistentHeaderDelegate {
-  _SectionHeaderDelegate(this.title);
-
-  final String title;
-
-  @override
-  double get minExtent => 38;
-
-  @override
-  double get maxExtent => 38;
-
-  @override
-  Widget build(
-    BuildContext context,
-    double shrinkOffset,
-    bool overlapsContent,
-  ) {
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    return Container(
-      // ليلي: رمادي غامق أفتح قليلًا من الخلفية؛ نهاري: الأخضر.
-      color: dark ? const Color(0xFF232329) : const Color(0xFF0B6B4F),
-      alignment: Alignment.centerRight,
-      padding: const EdgeInsets.symmetric(horizontal: 16),
-      child: Text(
-        title,
-        style: const TextStyle(
-          color: Colors.white,
-          fontSize: 16,
-          fontWeight: FontWeight.bold,
-        ),
-      ),
-    );
-  }
-
-  @override
-  bool shouldRebuild(_SectionHeaderDelegate old) => title != old.title;
-}
-
 class _HomeScreenState extends State<HomeScreen>
     with SingleTickerProviderStateMixin {
+  final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
   late final TabController _tabController;
   final TextEditingController _searchController = TextEditingController();
   String _query = '';
@@ -78,8 +40,10 @@ class _HomeScreenState extends State<HomeScreen>
   /// تظهران تحت اسم الإمام في نفس الواجهة، بلا تنقّل).
   final Set<String> _expandedGroups = <String>{};
 
-  /// آخر موضع قُرئ في التطبيق كله (لزرار "أكمل القراءة").
-  Bookmark? _lastOpened;
+  /// آخر موضع في كل قسم (لزرار "أكمل القراءة" الخاص
+  /// بالقسم المعروض: المصاحف/المتون).
+  Bookmark? _lastMushaf;
+  Bookmark? _lastMatn;
 
   /// نص تحذير انتهاء الشهادة (null = لا تحذير).
   String? _certWarning;
@@ -88,7 +52,7 @@ class _HomeScreenState extends State<HomeScreen>
   /// ألوان الواجهة بحسب الثيم (الليلي رمادي غامق، والنهاري
   /// كما كان) — تخصّ واجهة التطبيق فقط لا الصفحات.
   bool get _dark => Theme.of(context).brightness == Brightness.dark;
-  Color get _cardColor => _dark ? const Color(0xFF26262C) : Colors.white;
+  Color get _cardColor => _dark ? const Color(0xFF16305C) : Colors.white;
   Color get _muted => Theme.of(context).colorScheme.onSurfaceVariant;
   Color get _primary => Theme.of(context).colorScheme.primary;
   Color get _secondary => Theme.of(context).colorScheme.secondary;
@@ -116,7 +80,8 @@ class _HomeScreenState extends State<HomeScreen>
     final wird = await BookmarkStore.wird();
     final ijazah = await BookmarkStore.ijazah();
     final pins = await BookmarkStore.pinnedBookIds();
-    final lastOpened = await BookmarkStore.lastOpened();
+    final lastMushaf = await BookmarkStore.lastMushaf();
+    final lastMatn = await BookmarkStore.lastMatn();
     if (mounted) {
       setState(() {
         _lastPages = lastPages;
@@ -125,13 +90,14 @@ class _HomeScreenState extends State<HomeScreen>
         _wird = wird;
         _ijazah = ijazah;
         _pins = pins;
-        _lastOpened = lastOpened;
+        _lastMushaf = lastMushaf;
+        _lastMatn = lastMatn;
       });
       // حدّث بيانات الودجت بعد كل تحميل للحالة.
       WidgetSync.sync();
       // سخّن مستندات آخر كتاب والورد والإجازة في الخلفية حتى
       // يكون فتحها فوريًا بلا انتظار تحميل.
-      for (final bookmark in [lastOpened, wird, ijazah]) {
+      for (final bookmark in [lastMushaf, lastMatn, wird, ijazah]) {
         final book = bookmark == null ? null : findBook(bookmark.bookId);
         if (book != null) ReaderScreen.warmUp(book);
       }
@@ -312,15 +278,31 @@ class _HomeScreenState extends State<HomeScreen>
 
   @override
   Widget build(BuildContext context) {
-    final green = _dark ? const Color(0xFF35B79A) : const Color(0xFF0B6B4F);
-    final teal = _dark ? const Color(0xFF4CC9B0) : const Color(0xFF00897B);
+    final green = _dark ? const Color(0xFFD9A441) : const Color(0xFF0B6B4F);
+    final teal = _dark ? const Color(0xFF6FB1E8) : const Color(0xFF00897B);
 
     return Scaffold(
+      key: _scaffoldKey,
+      // درج علامات الحفظ من اليمين (start في RTL): يفتح
+      // بأيقونة القائمة أو بالسحب من الطرف الأيمن، ويُغلق
+      // بالسحب نحو اليمين أو الضغط خارجه.
+      drawer: _bookmarksDrawer(),
+      drawerEnableOpenDragGesture: true,
       // العنوان في الشريط العلوي (مكان التبويبين القديم)،
       // والتبويبان (المصاحف / المتون) في شريط سفلي أسفل
       // الصفحة تمامًا حتى يسهل الوصول إليهما بالإبهام.
       // زرار الإعدادات في الشريط العلوي.
       appBar: AppBar(
+        leading: IconButton(
+          // ثلاث شرطات وثلاث نقط على اليمين كالصورة المطلوبة:
+          // قلب أيقونة القائمة أفقيًا يجعل النقط يمينًا.
+          icon: Transform.scale(
+            scaleX: -1,
+            child: const Icon(Icons.format_list_bulleted),
+          ),
+          tooltip: 'علامات الحفظ',
+          onPressed: () => _scaffoldKey.currentState?.openDrawer(),
+        ),
         title: const Text(
           'مصاحف القراءات العشر',
           style: TextStyle(fontWeight: FontWeight.bold),
@@ -336,18 +318,25 @@ class _HomeScreenState extends State<HomeScreen>
       // زرار «أكمل القراءة» على اليمين دائمًا (طلب يوسف
       // 2026-12-12): في الاتجاه العربي startFloat = يمين.
       floatingActionButtonLocation: FloatingActionButtonLocation.startFloat,
-      floatingActionButton: _lastOpened == null
-          ? null
-          : FloatingActionButton.extended(
-              onPressed: () => _openBookmark(_lastOpened!),
-              backgroundColor: green,
-              foregroundColor: _dark ? const Color(0xFF0B1F1A) : Colors.white,
-              icon: const Icon(Icons.play_arrow),
-              label: const Text(
-                'أكمل القراءة',
-                style: TextStyle(fontWeight: FontWeight.bold),
-              ),
+      // الزرار خاص بالقسم المعروض: في المصاحف يفتح آخر
+      // مصحف، وفي المتون يفتح آخر متن (طلب يوسف 2026-12-20).
+      floatingActionButton: AnimatedBuilder(
+        animation: _tabController,
+        builder: (context, _) {
+          final target = _tabController.index == 0 ? _lastMushaf : _lastMatn;
+          if (target == null) return const SizedBox.shrink();
+          return FloatingActionButton.extended(
+            onPressed: () => _openBookmark(target),
+            backgroundColor: green,
+            foregroundColor: _dark ? const Color(0xFF081A33) : Colors.white,
+            icon: const Icon(Icons.play_arrow),
+            label: const Text(
+              'أكمل القراءة',
+              style: TextStyle(fontWeight: FontWeight.bold),
             ),
+          );
+        },
+      ),
       bottomNavigationBar: AnimatedBuilder(
         animation: _tabController,
         builder: (context, _) {
@@ -356,7 +345,7 @@ class _HomeScreenState extends State<HomeScreen>
             onTap: (index) => _tabController.animateTo(index),
             selectedItemColor: teal,
             unselectedItemColor: _muted,
-            backgroundColor: _dark ? const Color(0xFF1E1E22) : Colors.white,
+            backgroundColor: _dark ? const Color(0xFF0E2447) : Colors.white,
             items: const [
               BottomNavigationBarItem(
                 icon: Icon(Icons.menu_book),
@@ -372,27 +361,23 @@ class _HomeScreenState extends State<HomeScreen>
       ),
       body: Column(
         children: [
-          // Header banner: سطر العدد + صفوف إشارات الحفظ الأربع.
+          // Header banner: سطر العدد فقط؛ علامات الحفظ في
+          // الدرج الجانبي حتى لا تأخذ من الشاشة الرئيسية.
           Container(
             width: double.infinity,
             padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 16),
             decoration: BoxDecoration(
               // ليلي: أخضر رمادي غامق هادئ بدل الأخضر الصريح.
-              color: _dark ? const Color(0xFF1C2B26) : green,
+              color: _dark ? const Color(0xFF16305C) : green,
               borderRadius: const BorderRadius.only(
                 bottomLeft: Radius.circular(24),
                 bottomRight: Radius.circular(24),
               ),
             ),
-            child: Column(
-              children: [
-                const Text(
-                  '21 مصحفًا بروايات القراءات العشر • 3 متون',
-                  style: TextStyle(color: Colors.white70, fontSize: 13),
-                ),
-                const SizedBox(height: 6),
-                ..._bookmarkChipRows(),
-              ],
+            child: const Text(
+              '21 مصحفًا بروايات القراءات العشر • 3 متون',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: Colors.white70, fontSize: 13),
             ),
           ),
           // تحذير انتهاء شهادة AltStore (يظهر قبل الانتهاء بيومين).
@@ -443,93 +428,113 @@ class _HomeScreenState extends State<HomeScreen>
     return '$name • صفحة ${bookmark.page}';
   }
 
-  /// صفوف إشارات الحفظ في البانر: صفّان كحد أقصى، كل صف
-  /// إشارتان؛ كل إشارة بلونها المميّز (علامة 1 أصفر، علامة 2
-  /// أزرق، الورد بني، الإجازة أحمر هادئ).
-  List<Widget> _bookmarkChipRows() {
-    final items = <({BookmarkKind kind, Bookmark bookmark, IconData icon})>[
-      if (_mark1 != null)
-        (kind: BookmarkKind.mark1, bookmark: _mark1!, icon: Icons.bookmark),
-      if (_mark2 != null)
-        (kind: BookmarkKind.mark2, bookmark: _mark2!, icon: Icons.bookmark),
-      if (_wird != null)
-        (kind: BookmarkKind.wird, bookmark: _wird!, icon: Icons.bookmark),
-      if (_ijazah != null)
-        (kind: BookmarkKind.ijazah, bookmark: _ijazah!, icon: Icons.school),
+  /// درج علامات الحفظ من اليمين: العلامات الأربع دائمًا
+  /// (علامة 1، علامة 2، الورد، الإجازة) بألوانها، مع
+  /// المصحف والصفحة؛ الضغطة تذهب إليها. غير المحفوظة
+  /// تظهر باهتة بلا ضغطة.
+  Widget _bookmarksDrawer() {
+    final items = <({BookmarkKind kind, Bookmark? bookmark, IconData icon})>[
+      (kind: BookmarkKind.mark1, bookmark: _mark1, icon: Icons.bookmark),
+      (kind: BookmarkKind.mark2, bookmark: _mark2, icon: Icons.bookmark),
+      (kind: BookmarkKind.wird, bookmark: _wird, icon: Icons.bookmark),
+      (kind: BookmarkKind.ijazah, bookmark: _ijazah, icon: Icons.school),
     ];
-    final rows = <Widget>[];
-    for (var i = 0; i < items.length; i += 2) {
-      final pair = items.sublist(i, (i + 2).clamp(0, items.length));
-      rows.add(
-        Row(
+    return Drawer(
+      backgroundColor: _dark ? const Color(0xFF0E2447) : Colors.white,
+      child: SafeArea(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            for (var j = 0; j < pair.length; j++) ...[
-              if (j > 0) const SizedBox(width: 8),
-              Expanded(
-                child: _bookmarkChip(
-                  icon: pair[j].icon,
-                  label: pair[j].kind.label,
-                  detail: _bookmarkDetail(pair[j].bookmark),
-                  color: Color(pair[j].kind.colorValue),
-                  onTap: () => _openBookmark(pair[j].bookmark),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
+              color: _dark ? const Color(0xFF16305C) : const Color(0xFF0B6B4F),
+              child: Text(
+                'علامات الحفظ',
+                style: TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.bold,
+                  color: _dark ? const Color(0xFFD9A441) : Colors.white,
                 ),
               ),
-            ],
+            ),
+            const SizedBox(height: 8),
+            for (final item in items)
+              _bookmarkDrawerTile(
+                icon: item.icon,
+                label: item.kind.label,
+                detail: item.bookmark == null
+                    ? 'غير محفوظة بعد'
+                    : _bookmarkDetail(item.bookmark!),
+                color: Color(item.kind.colorValue),
+                onTap: item.bookmark == null
+                    ? null
+                    : () {
+                        Navigator.of(context).pop();
+                        _openBookmark(item.bookmark!);
+                      },
+              ),
           ],
         ),
-      );
-      if (i + 2 < items.length) rows.add(const SizedBox(height: 8));
-    }
-    return rows;
+      ),
+    );
   }
 
-  Widget _bookmarkChip({
+  Widget _bookmarkDrawerTile({
     required IconData icon,
     required String label,
     required String detail,
     required Color color,
-    required VoidCallback onTap,
+    required VoidCallback? onTap,
   }) {
-    // لون النص/الأيقونة حسب سطوع لون الإشارة: الأصفر الفاتح
-    // يأخذ نصًا غامقًا، والألوان الغامقة تأخذ نصًا أبيض.
-    final onColor =
-        color.computeLuminance() > 0.5 ? Colors.black87 : Colors.white;
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(12),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-        decoration: BoxDecoration(
-          color: color,
-          borderRadius: BorderRadius.circular(12),
-        ),
-        child: Row(
-          children: [
-            Icon(icon, color: onColor, size: 20),
-            const SizedBox(width: 6),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    label,
-                    style: TextStyle(
-                      fontWeight: FontWeight.bold,
-                      color: onColor,
-                    ),
-                  ),
-                  Text(
-                    detail,
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: onColor,
-                    ),
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ],
-              ),
+    final enabled = onTap != null;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(14),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          decoration: BoxDecoration(
+            color: _dark ? const Color(0xFF16305C) : const Color(0xFFF2F7F4),
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(
+              color: _dark ? const Color(0xFF2E4E82) : Colors.black12,
             ),
-          ],
+          ),
+          child: Row(
+            children: [
+              CircleAvatar(
+                backgroundColor:
+                    enabled ? color : color.withValues(alpha: 0.35),
+                foregroundColor: color.computeLuminance() > 0.5
+                    ? Colors.black87
+                    : Colors.white,
+                child: Icon(icon, size: 20),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      label,
+                      style: TextStyle(
+                        fontSize: 17,
+                        fontWeight: FontWeight.bold,
+                        color: enabled ? null : _muted,
+                      ),
+                    ),
+                    Text(
+                      detail,
+                      style: TextStyle(fontSize: 13, color: _muted),
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ],
+                ),
+              ),
+              if (enabled) Icon(Icons.chevron_left, color: _secondary),
+            ],
+          ),
         ),
       ),
     );
@@ -579,7 +584,7 @@ class _HomeScreenState extends State<HomeScreen>
         ListTile(
           leading: CircleAvatar(
             backgroundColor:
-                _dark ? const Color(0xFF2A3B35) : const Color(0xFF0B6B4F),
+                _dark ? const Color(0xFF1B3A6B) : const Color(0xFF0B6B4F),
             foregroundColor: Colors.white,
             child: Text('${mushafs.indexOf(book) + 1}'),
           ),
@@ -671,17 +676,56 @@ class _HomeScreenState extends State<HomeScreen>
         .where((b) => b.isMushaf)
         .toList();
     if (pinnedBooks.isNotEmpty) {
+      // المثبّتة في كارت لوحده (كحلي أفتح وحد دهبي) مفصول بمسافة
+      // وخط فاصل عن قائمة القراءات اللي تحته، عشان ما تبانش لازقة فيها.
+      final gold = _dark ? const Color(0xFFD9A441) : const Color(0xFFB8860B);
       slivers.add(
-        SliverPersistentHeader(
-          pinned: true,
-          delegate: _SectionHeaderDelegate('المثبّتة'),
+        SliverToBoxAdapter(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(12, 4, 12, 0),
+            child: Container(
+              decoration: BoxDecoration(
+                color: _dark
+                    ? const Color(0xFF16305C)
+                    : const Color(0xFFF7F3E8),
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(color: gold, width: 1),
+              ),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(18),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
+                      child: Row(
+                        children: [
+                          Icon(Icons.push_pin, color: gold, size: 20),
+                          const SizedBox(width: 8),
+                          Text(
+                            'المثبّتة',
+                            style: TextStyle(
+                              fontSize: 17,
+                              fontWeight: FontWeight.bold,
+                              color: gold,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    for (final book in pinnedBooks) _mushafTile(book),
+                  ],
+                ),
+              ),
+            ),
+          ),
         ),
       );
       slivers.add(
-        SliverList(
-          delegate: SliverChildBuilderDelegate(
-            (context, index) => _mushafTile(pinnedBooks[index]),
-            childCount: pinnedBooks.length,
+        const SliverToBoxAdapter(
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(12, 18, 12, 6),
+            child: Divider(height: 1, thickness: 1),
           ),
         ),
       );
@@ -746,7 +790,7 @@ class _HomeScreenState extends State<HomeScreen>
                 color: _cardColor,
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(
-                  color: _dark ? const Color(0xFF3A3A42) : Colors.black12,
+                  color: _dark ? const Color(0xFF2E4E82) : Colors.black12,
                 ),
               ),
               child: Row(
@@ -780,7 +824,7 @@ class _HomeScreenState extends State<HomeScreen>
                     borderRadius: BorderRadius.circular(16),
                     border: Border.all(
                       color: _dark
-                          ? const Color(0xFF3A3A42)
+                          ? const Color(0xFF2E4E82)
                           : const Color(0xFF00897B),
                       width: 1.5,
                     ),

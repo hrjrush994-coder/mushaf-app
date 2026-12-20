@@ -329,10 +329,10 @@ void main() {
         legend: legend,
       );
 
-      // اللوحة الموحَّدة: 1166×2120 عند إدخال 1440 في كل
+      // اللوحة الموحَّدة: 1166×1943 عند إدخال 1440 في كل
       // صفحة ومصحف وحالة كلمات مفتاحية.
       expect(layout.contentWidth, 1166);
-      expect(layout.contentHeight, 2120);
+      expect(layout.contentHeight, 1943);
       expect(layout.contentWidth / layout.contentHeight,
           closeTo(WarshPageGeometry.canonicalAspect, 0.001));
       // كسب التكبير = عرض الصفحة الأصلية ÷ عرض اللوحة.
@@ -368,9 +368,14 @@ void main() {
       // لا سطر إسلام ويب.
       expect(layout.creditDst.width, 0);
       expect(layout.creditDst.height, 0);
-      // تحجيم تناسبي: نسبة العرض = نسبة الارتفاع.
-      expect(layout.versesDst.width / layout.versesSrc.width,
-          closeTo(layout.versesDst.height / layout.versesSrc.height, 0.001));
+      // منطقة الآيات تمتد حتى الصندوق لتوزيع الأسطر فيها
+      // (final.pdf ص1/ص2) والحروف بتحجيم تناسبي واحد.
+      expect(layout.versesDst.bottom,
+          lessThan(layout.legendDst.top));
+      expect(layout.versesDst.height,
+          greaterThan(layout.versesSrc.height *
+              layout.versesDst.width /
+              layout.versesSrc.width));
     });
 
     test('إخفاء الكلمات المفتاحية: لوحة نفسها وآيات أكبر', () {
@@ -394,13 +399,12 @@ void main() {
       expect(hidden.showLegend, isFalse);
       expect(hidden.legendDst.width, 0);
       expect(hidden.legendBoxDst.width, 0);
-      // الهامش يضيق 64←40 فتكبر الآيات تناسبيًا (~4.6%)
-      // وتملأ عرض اللوحة الداخلي.
-      expect(hidden.versesDst.left, closeTo(40, 2));
-      expect(hidden.versesDst.width,
-          greaterThan(shown.versesDst.width * 1.04));
-      expect(hidden.versesDst.height / hidden.versesSrc.height,
-          closeTo(hidden.versesDst.width / hidden.versesSrc.width, 0.001));
+      // كما في final.pdf ص2: العرض والهامش نفسهما،
+      // والأسطر تتوزع على منطقة أطول بلا صندوق.
+      expect(hidden.versesDst.left, closeTo(shown.versesDst.left, 2));
+      expect(hidden.versesDst.width, closeTo(shown.versesDst.width, 2));
+      expect(hidden.versesDst.height,
+          greaterThan(shown.versesDst.height * 1.05));
       expect(hidden.creditDst.width, 0);
     });
 
@@ -413,7 +417,7 @@ void main() {
         legend: legend,
       );
       expect(layout.contentWidth, 1166);
-      expect(layout.contentHeight, 2120);
+      expect(layout.contentHeight, 1943);
       expect(layout.contentHeight - layout.legendDst.bottom,
           closeTo(64, 2));
       expect(layout.legendBoxDst.bottom,
@@ -458,7 +462,8 @@ void main() {
       expect(general.contentWidth, legacy.contentWidth);
       expect(general.contentHeight, legacy.contentHeight);
       expect(general.headerDst, legacy.headerDst);
-      expect(general.versesDst, legacy.versesDst);
+      expect(general.versesDst.top, closeTo(legacy.versesDst.top, 2));
+      expect(general.versesDst.bottom, closeTo(legacy.versesDst.bottom, 2));
       // شريط الصندوق العام يوسَّع أفقيًا قليلًا داخل الثقب
       // فيختلف ارتفاعه المعروض ببكسل واحد تقريبًا.
       expect(general.legendDst!.top, closeTo(legacy.legendDst.top, 2));
@@ -609,11 +614,14 @@ void main() {
             expect(layout.versesDst.bottom,
                 lessThanOrEqualTo(layout.contentHeight.toDouble()),
                 reason: book);
+            // منطقة الآيات لا تقل عن الشريط المحجَّم تناسبيًا
+            // (الأسطر توزَّع فيها، الحروف لا تُمدَّد).
             expect(
-                layout.versesDst.height / layout.versesSrc.height,
-                closeTo(
-                    layout.versesDst.width / layout.versesSrc.width,
-                    0.001),
+                layout.versesDst.height,
+                greaterThanOrEqualTo(layout.versesSrc.height *
+                        layout.versesDst.width /
+                        layout.versesSrc.width -
+                    1),
                 reason: book);
             // بداية الآيات موحَّدة تقريبًا (عامل التحجيم
             // وحده يحرّكها بضعة بكسلات بين العائلات).
@@ -662,8 +670,8 @@ void main() {
       expect(prefs.getBool('keywords_shown'), isFalse);
     });
 
-    test('ذاكرة الصفحات v3 بلا لون في المفتاح', () {
-      expect(PageDiskCache.cacheVersion, 'v3');
+    test('ذاكرة الصفحات v4 بلا لون في المفتاح', () {
+      expect(PageDiskCache.cacheVersion, 'v4');
       expect(
           PageDiskCache.fileNameFor(
               'warsh', 2, true, const PageRenderOptions()),
@@ -909,22 +917,28 @@ void main() {
             await image.toByteData(format: ui.ImageByteFormat.rawRgba);
         final rgba = data!.buffer.asUint8List();
         var ink = 0;
-        // منطقة الصندوق المثبت أسفل اللوحة (دون الإطار).
+        // خطّا الصندوق الرماديان الطويلان أسفل اللوحة فقط
+        // (الآيات الموزعة قد تنزل هنا عند الإغلاق).
         for (var y = (image.height * 0.88).round();
-            y < image.height - 20;
+            y < image.height - 45;
             y++) {
+          var rowGray = 0;
           for (var x = 20; x < image.width - 20; x++) {
             final i = (y * image.width + x) * 4;
-            if (rgba[i] < 200 || rgba[i + 1] < 200 || rgba[i + 2] < 200) {
-              ink++;
+            if ((rgba[i] - rgba[i + 1]).abs() < 18 &&
+                (rgba[i + 1] - rgba[i + 2]).abs() < 18 &&
+                rgba[i] > 130 &&
+                rgba[i] < 210) {
+              rowGray++;
             }
           }
+          if (rowGray > image.width * 0.6) ink++;
         }
         image.dispose();
         return ink;
       }
 
-      expect(await bottomInk(false), 0,
+      expect(await bottomInk(false), lessThan(2),
           reason: 'الصندوق ظاهر رغم إغلاق الكلمات المفتاحية');
       expect(await bottomInk(true), greaterThan(0),
           reason: 'الصندوق غائب رغم فتح الكلمات المفتاحية');

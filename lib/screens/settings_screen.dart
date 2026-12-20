@@ -77,7 +77,7 @@ final ValueNotifier<bool> keywordsShownNotifier = ValueNotifier<bool>(true);
 
 /// خيار أيقونة لشاشة الآيفون الرئيسية. [nativeName] هو اسم
 /// مجموعة الأيقونة البديلة في كتالوج الأصول
-/// (`AppIconGold.appiconset` مثلًا) كما هو معلَن في Info.plist
+/// (`AppIconTeal.appiconset` مثلًا) كما هو معلَن في Info.plist
 /// وإعدادات البناء؛ null = الأيقونة الأصلية الأساسية.
 class AppIconOption {
   const AppIconOption({
@@ -95,30 +95,27 @@ class AppIconOption {
 /// مولّدة من نفس رسم الأيقونة الأصلية بألوان مختلفة.
 const List<AppIconOption> appIconOptions = <AppIconOption>[
   AppIconOption(
-    nativeName: null,
-    label: 'الأصلية',
-    asset: 'assets/icon/icon.png',
-  ),
+      nativeName: null, label: 'الأصلية', asset: 'assets/icon/icon.png'),
   AppIconOption(
-    nativeName: 'AppIconGold',
-    label: 'ذهبية',
-    asset: 'assets/icon/icon-gold.png',
-  ),
+      nativeName: 'AppIconTeal',
+      label: 'خضراء مزرقة',
+      asset: 'assets/icon/icon-teal.png'),
   AppIconOption(
-    nativeName: 'AppIconEmerald',
-    label: 'زمردية',
-    asset: 'assets/icon/icon-emerald.png',
-  ),
+      nativeName: 'AppIconBurgundy',
+      label: 'عنابية',
+      asset: 'assets/icon/icon-burgundy.png'),
   AppIconOption(
-    nativeName: 'AppIconNight',
-    label: 'ليلية',
-    asset: 'assets/icon/icon-night.png',
-  ),
+      nativeName: 'AppIconViolet',
+      label: 'بنفسجية',
+      asset: 'assets/icon/icon-violet.png'),
   AppIconOption(
-    nativeName: 'AppIconSand',
-    label: 'رملية',
-    asset: 'assets/icon/icon-sand.png',
-  ),
+      nativeName: 'AppIconTurquoise',
+      label: 'فيروزية',
+      asset: 'assets/icon/icon-turquoise.png'),
+  AppIconOption(
+      nativeName: 'AppIconSunset',
+      label: 'غروب',
+      asset: 'assets/icon/icon-sunset.png'),
 ];
 
 /// خطأ تغيير أيقونة التطبيق، برسالة عربية جاهزة للعرض.
@@ -222,12 +219,12 @@ class VisibleSwitchListTile extends StatelessWidget {
     final activeTrack = scheme.primary;
     // نهاري: أبيض على الأخضر الغامق. ليلي: غامق على الأخضر
     // المزرقّ الفاتح — تباين واضح في الحالتين.
-    final activeThumb = dark ? const Color(0xFF06231B) : Colors.white;
+    final activeThumb = dark ? const Color(0xFF0A1E3C) : Colors.white;
     final inactiveTrack =
-        dark ? const Color(0xFF4A4A52) : const Color(0xFF7A8288);
+        dark ? const Color(0xFF2A3F63) : const Color(0xFF7A8288);
     const inactiveThumb = Colors.white;
     final inactiveOutline =
-        dark ? const Color(0xFF8A8A94) : const Color(0xFF5F6368);
+        dark ? const Color(0xFF7FA8D9) : const Color(0xFF5F6368);
     return SwitchListTile(
       title: title,
       subtitle: subtitle,
@@ -453,108 +450,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
           ),
           const SizedBox(height: 24),
-          const _SectionTitle('لمحة عن التطبيق'),
-          const Card(
-            child: Padding(
-              padding: EdgeInsets.all(16),
-              child: Text(
-                'تطبيق مصاحف القراءات العشر: واحد وعشرون مصحفًا بروايات القراءات العشر، مع قسم المتون: متن الشاطبية، والمقدمة الجزرية، وتحفة الأطفال، وشروحها، لتيسير قراءة القرآن الكريم ومدارسة علم القراءات والتجويد.',
-                style: TextStyle(fontSize: 16, height: 1.8),
-              ),
-            ),
-          ),
-          const SizedBox(height: 24),
-          const _SectionTitle('مصادر المصاحف'),
-          const Card(
-            child: Padding(
-              padding: EdgeInsets.all(16),
-              child: Text(
-                'المصاحف الواحد والعشرون مأخوذة من موقع إسلام ويب — صفحة القراءات العشر:\nislamweb.net/ar/rewayat/القراءات-العشر',
-                style: TextStyle(fontSize: 15, height: 1.8),
-              ),
-            ),
-          ),
-          const SizedBox(height: 24),
-          const _SectionTitle('مصادر المتون'),
-          const Card(
-            child: Padding(
-              padding: EdgeInsets.all(16),
-              child: Text(
-                'متن الشاطبية (حرز الأماني ووجه التهاني في القراءات السبع)، والمقدمة الجزرية، وتحفة الأطفال — من نسخ مطبوعة معتمدة.',
-                style: TextStyle(fontSize: 15, height: 1.8),
-              ),
-            ),
-          ),
-          const SizedBox(height: 24),
-          const _SectionTitle('مصادر شروح المتون'),
-          const Card(
-            child: Padding(
-              padding: EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'الوافي في شرح الشاطبية — عبد الفتاح القاضي — المكتبة الشاملة:\nshamela.ws/book/38075',
-                    style: TextStyle(fontSize: 15, height: 1.8),
-                  ),
-                  SizedBox(height: 12),
-                  Text(
-                    'فتح ذي الجلال في شرح تحفة الأطفال — موقع الألوكة:\nalukah.net/literature_language/0/36192',
-                    style: TextStyle(fontSize: 15, height: 1.8),
-                  ),
-                  SizedBox(height: 12),
-                  Text(
-                    'المنح الفكرية في شرح المقدمة الجزرية — ملا علي القاري — موقع ذهبي (مرآة الشاملة):\nthahabi.org/book/21890',
-                    style: TextStyle(fontSize: 15, height: 1.8),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(height: 24),
-          const _SectionTitle('مصادر السير الذاتية'),
-          const Card(
-            child: Padding(
-              padding: EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'معرفة القراء الكبار على الطبقات والأعصار — شمس الدين الذهبي — المكتبة الشاملة:\nshamela.ws/book/8349',
-                    style: TextStyle(fontSize: 15, height: 1.8),
-                  ),
-                  SizedBox(height: 12),
-                  Text(
-                    'غاية النهاية في طبقات القراء — ابن الجزري — المكتبة الشاملة:\nshamela.ws/book/30040',
-                    style: TextStyle(fontSize: 15, height: 1.8),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(height: 24),
-          const _SectionTitle('مصادر صوت المتون'),
-          const Card(
-            child: Padding(
-              padding: EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'متن الشاطبية: قراءة الشيخ عبد الرشيد صوفي — سلسلة «قراءة متن الشاطبية» — موقع إسلام هاوس (IslamHouse).',
-                    style: TextStyle(fontSize: 15, height: 1.8),
-                  ),
-                  SizedBox(height: 12),
-                  Text(
-                    'المقدمة الجزرية: قراءة الشيخ سعد بن سعيد الغامدي — «متن المقدمة الجزرية» — أرشيف الإنترنت (archive.org).',
-                    style: TextStyle(fontSize: 15, height: 1.8),
-                  ),
-                  SizedBox(height: 12),
-                  Text(
-                    'تحفة الأطفال: قراءة الشيخ سعد بن سعيد الغامدي — «متن تحفة الأطفال» — أرشيف الإنترنت (archive.org).',
-                    style: TextStyle(fontSize: 15, height: 1.8),
-                  ),
-                ],
+          Card(
+            child: ListTile(
+              leading: Icon(Icons.info_outline, color: green),
+              title: const Text('لمحة'),
+              trailing: const Icon(Icons.chevron_left),
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const _AboutScreen()),
               ),
             ),
           ),
@@ -662,6 +564,87 @@ class _SectionTitle extends StatelessWidget {
           fontSize: 18,
           fontWeight: FontWeight.bold,
           color: Theme.of(context).colorScheme.primary,
+        ),
+      ),
+    );
+  }
+}
+
+/// لمحة: وصف التطبيق، وتحته المصادر كلها مجمعة في مكان واحد.
+class _AboutScreen extends StatelessWidget {
+  const _AboutScreen();
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('لمحة')),
+      body: ListView(
+        padding: const EdgeInsets.all(16),
+        children: const [
+          Card(
+            child: Padding(
+              padding: EdgeInsets.all(16),
+              child: Text(
+                'تطبيق مصاحف القراءات العشر: واحد وعشرون مصحفًا بروايات القراءات العشر، مع قسم المتون: متن الشاطبية، والمقدمة الجزرية، وتحفة الأطفال، وشروحها، لتيسير قراءة القرآن الكريم ومدارسة علم القراءات والتجويد.',
+                style: TextStyle(fontSize: 16, height: 1.8),
+              ),
+            ),
+          ),
+          SizedBox(height: 24),
+          _SectionTitle('المصادر'),
+          _SourceCard(
+            title: 'مصادر المصاحف',
+            body:
+                'المصاحف الواحد والعشرون مأخوذة من موقع إسلام ويب — صفحة القراءات العشر:\nislamweb.net/ar/rewayat/القراءات-العشر',
+          ),
+          _SourceCard(
+            title: 'مصادر المتون',
+            body:
+                'متن الشاطبية (حرز الأماني ووجه التهاني في القراءات السبع)، والمقدمة الجزرية، وتحفة الأطفال — من نسخ مطبوعة معتمدة.',
+          ),
+          _SourceCard(
+            title: 'مصادر شروح المتون',
+            body:
+                'الوافي في شرح الشاطبية — عبد الفتاح القاضي — المكتبة الشاملة:\nshamela.ws/book/38075\n\nفتح ذي الجلال في شرح تحفة الأطفال — موقع الألوكة:\nalukah.net/literature_language/0/36192\n\nالمنح الفكرية في شرح المقدمة الجزرية — ملا علي القاري — موقع ذهبي (مرآة الشاملة):\nthahabi.org/book/21890',
+          ),
+          _SourceCard(
+            title: 'مصادر السير الذاتية',
+            body:
+                'معرفة القراء الكبار على الطبقات والأعصار — شمس الدين الذهبي — المكتبة الشاملة:\nshamela.ws/book/8349\n\nغاية النهاية في طبقات القراء — ابن الجزري — المكتبة الشاملة:\nshamela.ws/book/30040',
+          ),
+          _SourceCard(
+            title: 'مصادر صوت المتون',
+            body:
+                'متن الشاطبية: قراءة الشيخ عبد الرشيد صوفي — سلسلة «قراءة متن الشاطبية» — موقع إسلام هاوس (IslamHouse).\n\nالمقدمة الجزرية: قراءة الشيخ سعد بن سعيد الغامدي — «متن المقدمة الجزرية» — أرشيف الإنترنت (archive.org).\n\nتحفة الأطفال: قراءة الشيخ سعد بن سعيد الغامدي — «متن تحفة الأطفال» — أرشيف الإنترنت (archive.org).',
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SourceCard extends StatelessWidget {
+  const _SourceCard({required this.title, required this.body});
+
+  final String title;
+  final String body;
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      margin: const EdgeInsets.only(bottom: 12),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              title,
+              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 8),
+            Text(body, style: const TextStyle(fontSize: 15, height: 1.8)),
+          ],
         ),
       ),
     );

@@ -54,7 +54,7 @@ import UIKit
 
   /// أسماء الأيقونات البديلة المعلنة للتطبيق (null = الأصلية).
   static let alternateIconNames: Set<String> = [
-    "AppIconGold", "AppIconEmerald", "AppIconNight", "AppIconSand",
+    "AppIconTeal", "AppIconBurgundy", "AppIconViolet", "AppIconTurquoise", "AppIconSunset",
   ]
 
   /// تبديل أيقونة الشاشة الرئيسية؛ أي فشل يرجع FlutterError

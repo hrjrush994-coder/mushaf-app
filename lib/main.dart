@@ -140,13 +140,13 @@ class _MushafAppState extends State<MushafApp> {
 /// (إعدادات التطبيق تفرض نفس الألوان صراحة في
 /// VisibleSwitchListTile؛ هذا الثيم لأي مفتاح آخر.)
 SwitchThemeData mushafSwitchTheme({required bool dark}) {
-  final activeTrack = dark ? const Color(0xFF35B79A) : const Color(0xFF0B6B4F);
-  final activeThumb = dark ? const Color(0xFF06231B) : Colors.white;
+  final activeTrack = dark ? const Color(0xFFD9A441) : const Color(0xFF0B6B4F);
+  final activeThumb = dark ? const Color(0xFF0A1E3C) : Colors.white;
   final inactiveTrack =
-      dark ? const Color(0xFF4A4A52) : const Color(0xFF7A8288);
+      dark ? const Color(0xFF2A3F63) : const Color(0xFF7A8288);
   const inactiveThumb = Colors.white;
   final inactiveOutline =
-      dark ? const Color(0xFF8A8A94) : const Color(0xFF5F6368);
+      dark ? const Color(0xFF7FA8D9) : const Color(0xFF5F6368);
   return SwitchThemeData(
     thumbColor: WidgetStateProperty.resolveWith(
       (states) =>
@@ -198,18 +198,18 @@ ThemeData _lightTheme() {
 /// مزرقّ ناعم. لا يُطبَّق على صفحات المصاحف ولا المتون (صور
 /// تُعرض كما هي داخل إطار الواجهة).
 ThemeData _darkTheme() {
-  const bg = Color(0xFF17171A);
-  const surface = Color(0xFF1E1E22);
-  const card = Color(0xFF26262C);
-  const outline = Color(0xFF3A3A42);
-  const accent = Color(0xFF35B79A);
-  const onSurface = Color(0xFFF2F2F0);
-  const muted = Color(0xFFB8B8BE);
+  const bg = Color(0xFF081A33);
+  const surface = Color(0xFF0E2447);
+  const card = Color(0xFF16305C);
+  const outline = Color(0xFF2E4E82);
+  const accent = Color(0xFFD9A441);
+  const onSurface = Color(0xFFF4EFE2);
+  const muted = Color(0xFFA9C6E8);
   final scheme = ColorScheme.fromSeed(
     seedColor: accent,
     brightness: Brightness.dark,
     primary: accent,
-    secondary: const Color(0xFF4CC9B0),
+    secondary: const Color(0xFF6FB1E8),
     surface: surface,
     onSurface: onSurface,
     onSurfaceVariant: muted,
@@ -293,7 +293,7 @@ ThemeData _darkTheme() {
         ),
         foregroundColor: WidgetStateProperty.resolveWith(
           (states) => states.contains(WidgetState.selected)
-              ? const Color(0xFF0B1F1A)
+              ? const Color(0xFF081A33)
               : onSurface,
         ),
         side: const WidgetStatePropertyAll(BorderSide(color: outline)),
@@ -301,7 +301,7 @@ ThemeData _darkTheme() {
     ),
     floatingActionButtonTheme: const FloatingActionButtonThemeData(
       backgroundColor: accent,
-      foregroundColor: Color(0xFF0B1F1A),
+      foregroundColor: Color(0xFF081A33),
     ),
     progressIndicatorTheme: const ProgressIndicatorThemeData(color: accent),
   );

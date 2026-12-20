@@ -4,9 +4,10 @@
 //   الورد، الإجازة. كل إشارة تحفظ الكتاب والصفحة معًا، وتعيين
 //   إشارة جديدة يستبدل القديمة من نوعها.
 // - تثبيت الروايات بالضغطة المطوّلة.
-// - آخر موضع قُرئ في التطبيق كله (لزرار "أكمل القراءة" وللودجت).
+// - آخر موضع قُرئ في كل قسم على حدة (لزرار "أكمل القراءة":
+//   المصاحف ترجع لآخر مصحف، والمتون ترجع لآخر متن)، وآخر
+//   موضع في التطبيق كله للودجت/الإقلاع.
 
-import 'dart:ui';
 
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -31,8 +32,8 @@ extension BookmarkKindInfo on BookmarkKind {
   }
 
   /// اللون المميّز البارز للإشارة: علامة 1 أصفر، علامة 2 أزرق،
-  /// الورد بني (كان أخضر فاختلط بخلفية البانر الخضراء واختفى،
-  /// غيّره يوسف 2026-12-12)، الإجازة أحمر هادئ (كان فاقعًا).
+  /// الورد بني فاتح (طلب يوسف تفتيحه 2026-12-20)،
+  /// الإجازة أحمر هادئ مفتّح 15% نحو الأبيض (طلب يوسف 2026-12-20).
   int get colorValue {
     switch (this) {
       case BookmarkKind.mark1:
@@ -40,39 +41,9 @@ extension BookmarkKindInfo on BookmarkKind {
       case BookmarkKind.mark2:
         return 0xFF1E88E5;
       case BookmarkKind.wird:
-        return 0xFF6D4C41;
+        return 0xFFB08968;
       case BookmarkKind.ijazah:
-        return 0xFF9E3B3B;
-    }
-  }
-}
-
-/// موضع الدايرة العائمة لقائمة القارئ (كسور من أبعاد الشاشة
-/// 0.0–1.0، حتى يبقى الموضع صحيحًا عند تدوير الشاشة أو تغيير
-/// حجمها)؛ يُحفظ عند انتهاء السحب.
-class FloatingMenuStore {
-  static const String _xKey = 'floating_menu_x';
-  static const String _yKey = 'floating_menu_y';
-
-  static Future<Offset?> position() async {
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      final x = prefs.getDouble(_xKey);
-      final y = prefs.getDouble(_yKey);
-      if (x == null || y == null) return null;
-      return Offset(x.clamp(0.0, 1.0), y.clamp(0.0, 1.0));
-    } catch (_) {
-      return null;
-    }
-  }
-
-  static Future<void> savePosition(Offset pos) async {
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setDouble(_xKey, pos.dx.clamp(0.0, 1.0));
-      await prefs.setDouble(_yKey, pos.dy.clamp(0.0, 1.0));
-    } catch (_) {
-      // فشل الحفظ لا يوقف السحب.
+        return 0xFFAD5858;
     }
   }
 }
@@ -96,6 +67,8 @@ class BookmarkStore {
   static const String _pinnedBooksKey = 'pinned_books';
   static const String _lastOpenedBookKey = 'last_opened_book';
   static const String _lastOpenedPageKey = 'last_opened_page';
+  static const String _lastMushafBookKey = 'last_mushaf_book';
+  static const String _lastMushafPageKey = 'last_mushaf_page';
   static const String _lastMatnBookKey = 'last_matn_book';
   static const String _lastMatnPageKey = 'last_matn_page';
 
@@ -116,9 +89,14 @@ class BookmarkStore {
     // آخر موضع قُرئ في التطبيق كله (لزرار "أكمل القراءة" وللودجت).
     await prefs.setString(_lastOpenedBookKey, bookId);
     await prefs.setInt(_lastOpenedPageKey, page);
-    // آخر متن قُرئ (للودجت) — يُسجَّل فقط عند قراءة متن.
+    // آخر موضع في قسم الكتاب (لزرار "أكمل القراءة" الخاص
+    // بالقسم): المصحف يحدّث موضع المصاحف فقط، والمتن يحدّث
+    // موضع المتون فقط، فلا يطغى أحدهما على الآخر.
     final book = findBook(bookId);
-    if (book != null && !book.isMushaf) {
+    if (book != null && book.isMushaf) {
+      await prefs.setString(_lastMushafBookKey, bookId);
+      await prefs.setInt(_lastMushafPageKey, page);
+    } else if (book != null && !book.isMushaf) {
       await prefs.setString(_lastMatnBookKey, bookId);
       await prefs.setInt(_lastMatnPageKey, page);
     }
@@ -133,13 +111,38 @@ class BookmarkStore {
     return Bookmark(bookId: bookId, page: page);
   }
 
-  /// آخر متن قُرئ (للودجت) — كتاب وصفحة.
+  /// آخر مصحف قُرئ (لزرار "أكمل القراءة" في قسم المصاحف).
+  /// توافق مع الإصدارات السابقة: إن لم يوجد موضع مصاحف بعد
+  /// وكان آخر موضع عام مصحفًا، يُستخدم هو.
+  static Future<Bookmark?> lastMushaf() async {
+    final prefs = await SharedPreferences.getInstance();
+    final bookId = prefs.getString(_lastMushafBookKey);
+    final page = prefs.getInt(_lastMushafPageKey);
+    if (bookId != null && page != null) {
+      return Bookmark(bookId: bookId, page: page);
+    }
+    final last = await lastOpened();
+    if (last != null && (findBook(last.bookId)?.isMushaf ?? false)) {
+      return last;
+    }
+    return null;
+  }
+
+  /// آخر متن قُرئ (لزرار "أكمل القراءة" في قسم المتون
+  /// وللودجت) — كتاب وصفحة. توافق: إن غاب وكان آخر موضع
+  /// عام متنًا، يُستخدم هو.
   static Future<Bookmark?> lastMatn() async {
     final prefs = await SharedPreferences.getInstance();
     final bookId = prefs.getString(_lastMatnBookKey);
     final page = prefs.getInt(_lastMatnPageKey);
-    if (bookId == null || page == null) return null;
-    return Bookmark(bookId: bookId, page: page);
+    if (bookId != null && page != null) {
+      return Bookmark(bookId: bookId, page: page);
+    }
+    final last = await lastOpened();
+    if (last != null && !(findBook(last.bookId)?.isMushaf ?? true)) {
+      return last;
+    }
+    return null;
   }
 
   /// معرّفات الروايات المثبّتة (بالضغطة المطوّلة) بالترتيب الذي ثُبّتت به.

@@ -291,10 +291,9 @@ class _ReaderScreenState extends State<ReaderScreen> {
   Bookmark? _wird;
   Bookmark? _ijazah;
 
-  /// موضع الدايرة العائمة لقائمة القارئ (كسور من أبعاد الشاشة)؛
-  /// الافتراضي: يمين الشاشة عند 42% من الارتفاع (مكان الزرار
-  /// الجانبي القديم).
-  Offset _menuButtonPos = const Offset(0.92, 0.42);
+  /// قائمة التنقّل السريع المنزلقة من أسفل الشاشة مفتوحة؟
+  /// يفتحها ويغلقها سهم الشريط السفلي الأوسط.
+  bool _quickMenuOpen = false;
 
   /// ملء الشاشة (أشرطة النظام مخفية): لا يدخله ولا يخرج منه
   /// إلا زرار ملء الشاشة أسفل الشاشة؛ الضغطة على الصفحة لا
@@ -349,11 +348,6 @@ class _ReaderScreenState extends State<ReaderScreen> {
     _primary = _BookSession(widget.book, _currentPage);
     _saveLastPage(_primary.book.id, _currentPage);
     _loadBookmarks();
-    FloatingMenuStore.position().then((pos) {
-      if (pos != null && mounted) {
-        setState(() => _menuButtonPos = pos);
-      }
-    });
     _enlargedReady = EnlargedTextStore.get().then((value) {
       _enlargedText = value;
     });
@@ -924,9 +918,8 @@ class _ReaderScreenState extends State<ReaderScreen> {
     });
   }
 
-  /// الخروج من ملء الشاشة: من زراره أسفل الشاشة فقط (يظهر
-  /// أسفل الشاشة أثناء ملء الشاشة، أو في الشريط السفلي بعد
-  /// إظهاره بضغطة على الصفحة). الضغطة نفسها لا تخرج منه.
+  /// الخروج من ملء الشاشة: من زراره أسفل يمين الشاشة فقط.
+  /// الضغطة على الصفحة أثناء ملء الشاشة لا تفعل شيئًا.
   void _exitFullScreen() {
     if (!_fullScreen) return;
     setState(() {
@@ -935,10 +928,12 @@ class _ReaderScreenState extends State<ReaderScreen> {
     });
   }
 
-  /// ضغطة واحدة على الصفحة: إظهار أشرطة الواجهة أو إخفاؤها
-  /// بالتناوب. لا تدخل ملء الشاشة ولا تخرج منه؛ وإن كانت
-  /// قائمة اختيار الرواية مفتوحة أغلقتها فقط.
+  /// ضغطة واحدة على الصفحة خارج ملء الشاشة: إظهار أشرطة
+  /// الواجهة أو إخفاؤها بالتناوب. أثناء ملء الشاشة لا تفعل
+  /// الضغطة شيئًا (الخروج بزراره فقط، والتقليب بالسحب كما
+  /// هو)؛ وإن كانت قائمة اختيار الرواية مفتوحة أغلقتها فقط.
   void _toggleChrome() {
+    if (_fullScreen && !_pickerOpen) return;
     setState(() {
       if (_pickerOpen) {
         _pickerOpen = false;
@@ -1046,81 +1041,77 @@ class _ReaderScreenState extends State<ReaderScreen> {
     _openSession(session);
   }
 
-  /// قائمة التنقّل السريع من داخل القارئ (من الدايرة العائمة):
-  /// أربعة عناصر بالضبط، حسب نوع الكتاب:
-  /// - المصحف: القائمة الرئيسية / رواية أخرى / سورة أخرى /
-  ///   الانتقال إلى صفحة.
-  /// - المتن: القائمة الرئيسية / متن آخر / تصفح الأبواب /
-  ///   الانتقال إلى صفحة.
-  void _showQuickNavMenu() {
-    final size = MediaQuery.of(context).size;
+  /// تنفيذ اختيار من قائمة التنقّل السريع المنزلقة.
+  void _quickNavAction(String value) {
+    setState(() => _quickMenuOpen = false);
+    switch (value) {
+      case 'home':
+        Navigator.of(context).popUntil((route) => route.isFirst);
+      case 'switch':
+        _showSwitchBookDialog();
+      case 'switch_matn':
+        _showSwitchMatnDialog();
+      case 'surah':
+        _showSurahDialog();
+      case 'chapters':
+        _showChapters();
+      case 'goto':
+        _showGoToPageDialog();
+    }
+  }
+
+  /// لوحة قائمة التنقّل السريع: تنزلق من أسفل الشاشة فوق
+  /// الشريط السفلي بحركة ناعمة عند ضغط السهم الأوسط،
+  /// وتنزلق مغلقة عند ضغطه ثانية (السهم ينقلب معها).
+  Widget _buildQuickMenuPanel() {
+    final dark = Theme.of(context).brightness == Brightness.dark;
     final isMushaf = _primary.book.isMushaf;
-    // القائمة تفتح قرب الدايرة العائمة (لا في مكان ثابت):
-    // على يمين الدايرة إن كانت على النصف الأيسر، وعلى شمالها
-    // إن كانت على النصف الأيمن، ورأسيًا قربها مع التقصيص
-    // داخل الشاشة.
-    const menuWidth = 240.0;
-    const menuHeight = 220.0;
-    final bx = _menuButtonPos.dx * size.width;
-    final by = _menuButtonPos.dy * size.height;
-    final top = (by - 40).clamp(60.0, size.height - menuHeight - 60.0);
-    final left = (bx < size.width / 2 ? bx + 64 : bx - menuWidth - 8)
-        .clamp(8.0, size.width - menuWidth - 8.0);
-    showMenu<String>(
-      context: context,
-      position: RelativeRect.fromLTRB(
-        left,
-        top,
-        size.width - left - menuWidth,
-        top + menuHeight,
-      ),
-      items: [
-        const PopupMenuItem<String>(
-          value: 'home',
-          child: Text('القائمة الرئيسية'),
-        ),
-        if (isMushaf)
-          const PopupMenuItem<String>(
-            value: 'switch',
-            child: Text('رواية أخرى'),
-          ),
-        if (!isMushaf)
-          const PopupMenuItem<String>(
-            value: 'switch_matn',
-            child: Text('متن آخر'),
-          ),
-        if (isMushaf)
-          const PopupMenuItem<String>(
-            value: 'surah',
-            child: Text('سورة أخرى'),
-          ),
-        if (!isMushaf)
-          const PopupMenuItem<String>(
-            value: 'chapters',
-            child: Text('تصفح الأبواب'),
-          ),
-        const PopupMenuItem<String>(
-          value: 'goto',
-          child: Text('الانتقال إلى صفحة'),
-        ),
-      ],
-    ).then((value) {
-      if (!mounted) return;
-      switch (value) {
-        case 'home':
-          Navigator.of(context).popUntil((route) => route.isFirst);
-        case 'switch':
-          _showSwitchBookDialog();
-        case 'switch_matn':
-          _showSwitchMatnDialog();
-        case 'surah':
-          _showSurahDialog();
-        case 'chapters':
-          _showChapters();
-        case 'goto':
-          _showGoToPageDialog();
-      }
-    });
+    final items = <(String, IconData, String)>[
+      ('home', Icons.home, 'القائمة الرئيسية'),
+      if (isMushaf) ('switch', Icons.swap_horiz, 'رواية أخرى'),
+      if (!isMushaf) ('switch_matn', Icons.swap_horiz, 'متن آخر'),
+      if (isMushaf) ('surah', Icons.menu_book, 'سورة أخرى'),
+      if (!isMushaf) ('chapters', Icons.list, 'تصفح الأبواب'),
+      ('goto', Icons.pin, 'الانتقال إلى صفحة'),
+    ];
+    return AnimatedSize(
+      duration: const Duration(milliseconds: 320),
+      curve: Curves.easeInOutCubic,
+      alignment: Alignment.bottomCenter,
+      child: !_quickMenuOpen
+          ? const SizedBox(width: double.infinity, height: 0)
+          : Container(
+              width: double.infinity,
+              decoration: BoxDecoration(
+                color: dark ? const Color(0xFF0E2447) : const Color(0xFFF5F5F0),
+                border: Border(
+                  top: BorderSide(
+                    color: dark
+                        ? const Color(0xFFD9A441)
+                        : const Color(0xFF0B6B4F),
+                    width: 1.5,
+                  ),
+                ),
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  for (final (value, icon, label) in items)
+                    ListTile(
+                      dense: true,
+                      leading: Icon(
+                        icon,
+                        color: dark
+                            ? const Color(0xFFD9A441)
+                            : const Color(0xFF0B6B4F),
+                      ),
+                      title: Text(label),
+                      onTap: () => _quickNavAction(value),
+                    ),
+                ],
+              ),
+            ),
+    );
   }
 
   /// قائمة المتون الثلاثة للتبديل السريع داخل قارئ متن.
@@ -1402,7 +1393,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
       // نفسها لا تتغير)، وأبيض في النهاري للمصحف (الصفحة
       // بيضاء دائمًا)، ورمادي فاتح للمتون.
       backgroundColor: dark
-          ? const Color(0xFF17171A)
+          ? const Color(0xFF081A33)
           : _primary.book.isMushaf
               ? UiPrefsStore.pageWhite
               : const Color(0xFFF2F3F5),
@@ -1519,9 +1510,8 @@ class _ReaderScreenState extends State<ReaderScreen> {
               if (!hideChrome) _buildBottomControls(),
             ],
           ),
-          // زرار الخروج من ملء الشاشة أسفل الشاشة (يظهر ما دامت
-          // الأشرطة مخفية؛ والضغطة على الصفحة تُظهر الأشرطة
-          // وفيها نفس الزرار أسفلها — الخروج بالزرار وحده).
+          // زرار الخروج من ملء الشاشة أسفل يمين الشاشة، وهو
+          // وحده مخرج ملء الشاشة؛ ضغطة الصفحة لا تخرج منه.
           if (_fullScreen && hideChrome)
             Positioned(
               bottom: 16,
@@ -1542,9 +1532,6 @@ class _ReaderScreenState extends State<ReaderScreen> {
                 ),
               ),
             ),
-          // دايرة التنقّل السريع العائمة: يوسف يسحبها لأي مكان
-          // يعوزه؛ الضغطة تفتح نفس القائمة الجانبية.
-          if (!hideChrome) _buildFloatingMenuButton(),
         ],
       ),
     );
@@ -1568,153 +1555,149 @@ class _ReaderScreenState extends State<ReaderScreen> {
   Widget _buildBottomControls() {
     final dark = Theme.of(context).brightness == Brightness.dark;
     final green = Theme.of(context).colorScheme.primary;
-    return Container(
-      // ليلي: سطح رمادي غامق؛ نهاري كما كان.
-      color: dark ? const Color(0xFF1E1E22) : const Color(0xFFF5F5F0),
-      padding: const EdgeInsets.symmetric(horizontal: 4),
-      child: SafeArea(
-        top: false,
-        child: Row(
-          children: [
-            Expanded(
-              flex: 1,
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  IconButton(
-                    icon: const Icon(Icons.chevron_right),
-                    tooltip: 'الصفحة السابقة',
-                    color: green,
-                    padding: EdgeInsets.zero,
-                    constraints: const BoxConstraints(
-                      minWidth: 40,
-                      minHeight: 40,
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        _buildQuickMenuPanel(),
+        Container(
+          color: dark ? const Color(0xFF0E2447) : const Color(0xFFF5F5F0),
+          padding: const EdgeInsets.symmetric(horizontal: 4),
+          child: SafeArea(
+            top: false,
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      flex: 1,
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          IconButton(
+                            icon: const Icon(Icons.chevron_right),
+                            tooltip: 'الصفحة السابقة',
+                            color: green,
+                            padding: EdgeInsets.zero,
+                            constraints: const BoxConstraints(
+                              minWidth: 40,
+                              minHeight: 40,
+                            ),
+                            // أسهم التقليب أثناء المقارنة تحفظ موضع
+                            // التمرير بالضبط في النصفين على الصفحة
+                            // الجديدة.
+                            onPressed: () => _goToPage(
+                              _currentPage - 1,
+                              preserveCompareScroll: _secondary != null,
+                            ),
+                          ),
+                          IconButton(
+                            icon: const Icon(Icons.chevron_left),
+                            tooltip: 'الصفحة التالية',
+                            color: green,
+                            padding: EdgeInsets.zero,
+                            constraints: const BoxConstraints(
+                              minWidth: 40,
+                              minHeight: 40,
+                            ),
+                            onPressed: () => _goToPage(
+                              _currentPage + 1,
+                              preserveCompareScroll: _secondary != null,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
-                    // أسهم التقليب أثناء المقارنة تحفظ موضع
-                    // التمرير بالضبط في النصفين على الصفحة
-                    // الجديدة.
-                    onPressed: () => _goToPage(
-                      _currentPage - 1,
-                      preserveCompareScroll: _secondary != null,
+                    Expanded(
+                      flex: 3,
+                      child: Row(
+                        children: [
+                          // زرار ملء الشاشة أسفل الشاشة: الدخول والخروج
+                          // منه به وحده (الضغطة على الصفحة للأشرطة فقط).
+                          IconButton(
+                            icon: Icon(
+                              _fullScreen
+                                  ? Icons.fullscreen_exit
+                                  : Icons.fullscreen,
+                            ),
+                            tooltip: _fullScreen
+                                ? 'الخروج من ملء الشاشة'
+                                : 'ملء الشاشة',
+                            color: green,
+                            onPressed: _fullScreen
+                                ? _exitFullScreen
+                                : _enterFullScreen,
+                          ),
+                          IconButton(
+                            icon: const Icon(Icons.zoom_in),
+                            tooltip: 'تكبير',
+                            color: green,
+                            onPressed: () {
+                              final next =
+                                  (_zoomScale.value + 0.5).clamp(1.0, 4.0);
+                              _zoomScale.value = next;
+                            },
+                          ),
+                          Expanded(
+                            child: ValueListenableBuilder<double>(
+                              valueListenable: _zoomScale,
+                              builder: (context, scale, _) {
+                                return Slider(
+                                  value: scale,
+                                  min: 1.0,
+                                  max: 4.0,
+                                  activeColor: green,
+                                  label: scale == 1.0
+                                      ? 'بدون تكبير'
+                                      : 'تكبير ${scale.toStringAsFixed(1)}×',
+                                  onChanged: (v) => _zoomScale.value = v,
+                                );
+                              },
+                            ),
+                          ),
+                          IconButton(
+                            icon: const Icon(Icons.zoom_out),
+                            tooltip: 'تصغير',
+                            color: green,
+                            onPressed: () => _zoomScale.value = 1.0,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                // سهم أوسط يفتح قائمة التنقّل منزلقة من الأسفل
+                // ويغلقها، وينقلب اتجاهه مع حالتها.
+                Material(
+                  color:
+                      dark ? const Color(0xFFD9A441) : const Color(0xFF0B6B4F),
+                  shape: const CircleBorder(),
+                  elevation: 3,
+                  child: InkWell(
+                    customBorder: const CircleBorder(),
+                    onTap: () =>
+                        setState(() => _quickMenuOpen = !_quickMenuOpen),
+                    child: SizedBox(
+                      width: 42,
+                      height: 42,
+                      child: AnimatedRotation(
+                        turns: _quickMenuOpen ? 0.5 : 0,
+                        duration: const Duration(milliseconds: 320),
+                        curve: Curves.easeInOutCubic,
+                        child: Icon(
+                          Icons.keyboard_arrow_up,
+                          color: dark ? const Color(0xFF081A33) : Colors.white,
+                          size: 28,
+                        ),
+                      ),
                     ),
                   ),
-                  IconButton(
-                    icon: const Icon(Icons.chevron_left),
-                    tooltip: 'الصفحة التالية',
-                    color: green,
-                    padding: EdgeInsets.zero,
-                    constraints: const BoxConstraints(
-                      minWidth: 40,
-                      minHeight: 40,
-                    ),
-                    onPressed: () => _goToPage(
-                      _currentPage + 1,
-                      preserveCompareScroll: _secondary != null,
-                    ),
-                  ),
-                ],
-              ),
+                ),
+              ],
             ),
-            Expanded(
-              flex: 3,
-              child: Row(
-                children: [
-                  // زرار ملء الشاشة أسفل الشاشة: الدخول والخروج
-                  // منه به وحده (الضغطة على الصفحة للأشرطة فقط).
-                  IconButton(
-                    icon: Icon(
-                      _fullScreen ? Icons.fullscreen_exit : Icons.fullscreen,
-                    ),
-                    tooltip:
-                        _fullScreen ? 'الخروج من ملء الشاشة' : 'ملء الشاشة',
-                    color: green,
-                    onPressed: _fullScreen ? _exitFullScreen : _enterFullScreen,
-                  ),
-                  IconButton(
-                    icon: const Icon(Icons.zoom_in),
-                    tooltip: 'تكبير',
-                    color: green,
-                    onPressed: () {
-                      final next = (_zoomScale.value + 0.5).clamp(1.0, 4.0);
-                      _zoomScale.value = next;
-                    },
-                  ),
-                  Expanded(
-                    child: ValueListenableBuilder<double>(
-                      valueListenable: _zoomScale,
-                      builder: (context, scale, _) {
-                        return Slider(
-                          value: scale,
-                          min: 1.0,
-                          max: 4.0,
-                          activeColor: green,
-                          label: scale == 1.0
-                              ? 'بدون تكبير'
-                              : 'تكبير ${scale.toStringAsFixed(1)}×',
-                          onChanged: (v) => _zoomScale.value = v,
-                        );
-                      },
-                    ),
-                  ),
-                  IconButton(
-                    icon: const Icon(Icons.zoom_out),
-                    tooltip: 'تصغير',
-                    color: green,
-                    onPressed: () => _zoomScale.value = 1.0,
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  /// دايرة التنقّل السريع العائمة: يوسف يسحبها لأي مكان في
-  /// الشاشة (يمين/شمال/فوق/تحت) بحركة سلسة، ويُحفظ موضعها
-  /// عند انتهاء السحب؛ الضغطة عليها تفتح قائمة التنقّل السريع
-  /// نفسها (القائمة الرئيسية / رواية أخرى / سورة أخرى /
-  /// الانتقال إلى صفحة).
-  Widget _buildFloatingMenuButton() {
-    const buttonSize = 56.0;
-    final size = MediaQuery.of(context).size;
-    final x =
-        (_menuButtonPos.dx * size.width).clamp(0.0, size.width - buttonSize);
-    final y =
-        (_menuButtonPos.dy * size.height).clamp(0.0, size.height - buttonSize);
-    return Positioned(
-      left: x,
-      top: y,
-      child: GestureDetector(
-        onTap: _showQuickNavMenu,
-        onPanUpdate: (details) {
-          setState(() {
-            final nx = (_menuButtonPos.dx * size.width + details.delta.dx) /
-                size.width;
-            final ny = (_menuButtonPos.dy * size.height + details.delta.dy) /
-                size.height;
-            _menuButtonPos = Offset(
-              nx.clamp(0.0, 1.0),
-              ny.clamp(0.0, 1.0),
-            );
-          });
-        },
-        onPanEnd: (_) => FloatingMenuStore.savePosition(_menuButtonPos),
-        child: Material(
-          color: (Theme.of(context).brightness == Brightness.dark
-                  ? const Color(0xFF2A3B35)
-                  : const Color(0xFF0B6B4F))
-              .withValues(alpha: 0.92),
-          shape: const CircleBorder(),
-          elevation: 4,
-          child: const SizedBox(
-            width: buttonSize,
-            height: buttonSize,
-            child: Icon(Icons.more_vert, color: Colors.white, size: 26),
           ),
         ),
-      ),
+      ],
     );
   }
 
@@ -1769,7 +1752,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
                       height: 2,
                       thickness: 2,
                       color: dark
-                          ? const Color(0xFF3A3A42)
+                          ? const Color(0xFF2E4E82)
                           : const Color(0xFF0B6B4F),
                     ),
                     Expanded(
@@ -1854,7 +1837,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
     return Container(
       width: double.infinity,
       // ليلي: أخضر رمادي غامق؛ نهاري: الأخضر.
-      color: dark ? const Color(0xFF1C2B26) : const Color(0xFF0B6B4F),
+      color: dark ? const Color(0xFF16305C) : const Color(0xFF0B6B4F),
       padding: const EdgeInsets.only(top: 6, bottom: 4),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -1984,7 +1967,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
       margin: const EdgeInsets.fromLTRB(8, 4, 8, 8),
       decoration: BoxDecoration(
         color: Theme.of(context).brightness == Brightness.dark
-            ? const Color(0xFF26262C)
+            ? const Color(0xFF16305C)
             : Colors.white,
         borderRadius: BorderRadius.circular(12),
         boxShadow: const [
@@ -2474,7 +2457,7 @@ class _BookPageState extends State<_BookPage> {
   /// ورمادي فاتح للمتون.
   Color _frameColor(BuildContext context) {
     if (Theme.of(context).brightness == Brightness.dark) {
-      return const Color(0xFF17171A);
+      return const Color(0xFF081A33);
     }
     if (!widget.isMushaf) return const Color(0xFFF2F3F5);
     return UiPrefsStore.pageWhite;

@@ -176,9 +176,13 @@ void main() {
     // pump بعد كل تمرير حتى تُبنى العناصر عند موضع التمرير الجديد
     // قبل تقييم البحث التالي (وإلا قفزت خطوة التمرير فوق عنوان قصير
     // وتخلّصت منه القائمة الكسولة قبل بنائه).
-    await tester.scrollUntilVisible(find.text('لمحة عن التطبيق'), 300);
+    await tester.scrollUntilVisible(find.text('لمحة'), 300);
     await tester.pump();
-    expect(find.text('لمحة عن التطبيق'), findsOneWidget);
+    expect(find.text('لمحة'), findsOneWidget);
+    expect(find.byIcon(Icons.info_outline), findsOneWidget);
+    await tester.tap(find.text('لمحة'));
+    await tester.pumpAndSettle();
+    expect(find.text('المصادر'), findsOneWidget);
     await tester.scrollUntilVisible(find.text('مصادر المصاحف'), 300);
     await tester.pump();
     expect(find.text('مصادر المصاحف'), findsOneWidget);

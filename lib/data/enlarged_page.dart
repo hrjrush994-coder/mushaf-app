@@ -126,7 +126,7 @@ class WarshPageGeometry {
   /// الإطار ولا موضعه بين صفحة وأخرى ولا بين مصحف وآخر،
   /// ولا بين إظهار الكلمات المفتاحية وإخفائها.
   static const double canonicalWidthFrac = 1166 / 1440;
-  static const double canonicalHeightFrac = 2120 / 1440;
+  static const double canonicalHeightFrac = 1943 / 1440;
   static const double canonicalAspect =
       canonicalWidthFrac / canonicalHeightFrac;
 
@@ -135,7 +135,7 @@ class WarshPageGeometry {
   /// إخفاء الكلمات المفتاحية تضيق إلى 40 فيكبر النص
   /// تناسبيًا داخل الإطار نفسه.
   static const double padShownFrac = 64 / 1440;
-  static const double padHiddenFrac = 40 / 1440;
+  static const double padHiddenFrac = 64 / 1440;
 
   /// ارتفاع صف الترويسة المحجوز ككسر من ارتفاع الصفحة:
   /// واحد لكل المصاحف (والعارية بلا ترويسة يبقى صفها
@@ -705,8 +705,19 @@ _CanonicalPlacement _placeCanonical({
   final versesDstW = versesW * scale;
   final versesLeft = (canvas.width - versesDstW) / 2;
   final versesTop = pad + (headerRowH + gapHdrVer) * scale;
+  // منطقة الآيات تمتد حتى الصندوق (أو الهامش الأسفل عند
+  // إخفائه): تُوزَّع أسطرها داخلها عند الرسم كما في
+  // final.pdf ص2، فلا تتكدس الصفحات القصيرة أعلى الإطار
+  // فوق فراغ ضخم. الارتفاع هنا ارتفاع المنطقة لا الشريط.
+  final legendDstH0 = legendSrc == null ? 0.0 : legendH * scale;
+  final versesAreaBottom = legendSrc == null
+      ? canvas.height - pad
+      : canvas.height - pad - legendDstH0 - gapVerLeg * scale;
   final versesDst = ui.Rect.fromLTWH(
-      versesLeft, versesTop, versesDstW, versesSrc.height * scale);
+      versesLeft,
+      versesTop,
+      versesDstW,
+      math.max(versesSrc.height * scale, versesAreaBottom - versesTop));
 
   // الترويسة يمينًا على حدّ الآيات الأيمن، متمركزة رأسيًا
   // في صفها المحجوز.
@@ -726,9 +737,7 @@ _CanonicalPlacement _placeCanonical({
     // مثبت أسفل اللوحة: أسفله على الهامش الأسفل نفسه في
     // كل صفحة، ولا يصعد فوق الآيات أبدًا (عامل التحجيم
     // يضمن أن الكتلة كلها داخل الارتفاع الداخلي).
-    final legendTop = math.max(
-        versesDst.bottom + gapVerLeg * scale,
-        canvas.height - pad - legendDstH);
+    final legendTop = canvas.height - pad - legendDstH;
     legendDst = ui.Rect.fromLTWH(
         versesLeft, legendTop, versesDstW, legendDstH);
     legendBoxDst = ui.Rect.fromLTWH(
@@ -1678,6 +1687,107 @@ void _drawStrip(ui.Canvas canvas, ui.Image strip, ui.Rect dst) {
   );
 }
 
+
+/// أسطر شريط الآيات كحزم حبر أفقية (بداية، نهاية) من
+/// بكسلاته، مدمجة الفجوات الصغيرة (تشكيل/علامات فوق
+/// السطر وتحته) حتى لا يتفتت السطر الواحد.
+Future<List<(int, int)>> _verseLineBands(ui.Image strip) async {
+  try {
+    final data = await strip.toByteData(format: ui.ImageByteFormat.rawRgba);
+    if (data == null) return const [];
+    final bytes = data.buffer.asUint8List();
+    final w = strip.width;
+    final h = strip.height;
+    final raw = <(int, int)>[];
+    int? start;
+    for (var y = 0; y < h; y++) {
+      var count = 0;
+      var base = y * w * 4;
+      for (var x = 0; x < w; x++) {
+        if (_isInkPixel(bytes[base], bytes[base + 1], bytes[base + 2])) {
+          count++;
+          if (count >= 3) break;
+        }
+        base += 4;
+      }
+      if (count >= 3) {
+        start ??= y;
+      } else if (start != null) {
+        raw.add((start, y));
+        start = null;
+      }
+    }
+    if (start != null) raw.add((start, h));
+    if (raw.length < 2) return raw;
+    // دمج ما فصلته فجوة أصغر من ربع متوسط ارتفاع الحزم.
+    final heights = raw.map((b) => b.$2 - b.$1).toList()..sort();
+    final median = heights[heights.length ~/ 2];
+    final mergeGap = math.max(4, (median * 0.35).round());
+    final bands = <(int, int)>[raw.first];
+    for (final b in raw.skip(1)) {
+      final last = bands.last;
+      if (b.$1 - last.$2 <= mergeGap) {
+        bands[bands.length - 1] = (last.$1, b.$2);
+      } else {
+        bands.add(b);
+      }
+    }
+    return bands;
+  } catch (_) {
+    return const [];
+  }
+}
+
+/// يرسم الآيات موزعة الأسطر داخل منطقتها كما في
+/// final.pdf: الحروف بحجمها التناسبي نفسه بلا تمديد،
+/// والفراغ الزائد يوزَّع على الفجوات بين الأسطر (بحد
+/// أقصى ضعفها الأصلي) ثم يُوسَّط الباقي فوق الآيات
+/// وتحتها، فلا تتكدس صفحة قصيرة أعلى الإطار.
+void _drawVersesDistributed(
+    ui.Canvas canvas, ui.Image strip, ui.Rect dst, List<(int, int)> bands) {
+  final d = _pixelRect(dst);
+  if (bands.length < 2 || dst.height <= strip.height + 2) {
+    _drawStrip(canvas, strip, dst);
+    return;
+  }
+  final bandH = bands.fold<int>(0, (a, b) => a + b.$2 - b.$1);
+  final gaps = <int>[
+    for (var i = 1; i < bands.length; i++) bands[i].$1 - bands[i - 1].$2
+  ];
+  final gapTotal = gaps.fold<int>(0, (a, g) => a + g);
+  final lead = bands.first.$1;
+  final trail = strip.height - bands.last.$2;
+  final target = dst.height.round();
+  final wantedGap = target - bandH - lead - trail;
+  final drawnGap =
+      gapTotal <= 0 ? 0 : math.min(wantedGap, gapTotal * 2);
+  final drawnH = lead + bandH + drawnGap + trail;
+  var y = d.top + math.max(0, (target - drawnH) / 2);
+  final paint = ui.Paint()..filterQuality = ui.FilterQuality.none;
+  void blit(int srcY, int srcH, double dstY) {
+    if (srcH <= 0) return;
+    canvas.drawImageRect(
+      strip,
+      ui.Rect.fromLTWH(0, srcY.toDouble(), strip.width.toDouble(),
+          srcH.toDouble()),
+      ui.Rect.fromLTWH(d.left, dstY, strip.width.toDouble(), srcH.toDouble()),
+      paint,
+    );
+  }
+
+  blit(0, lead, y);
+  y += lead;
+  for (var i = 0; i < bands.length; i++) {
+    final h = bands[i].$2 - bands[i].$1;
+    blit(bands[i].$1, h, y);
+    y += h;
+    if (i < gaps.length) {
+      y += gapTotal <= 0 ? gaps[i] : gaps[i] * drawnGap / gapTotal;
+    }
+  }
+  blit(bands.last.$2, trail, y);
+}
+
 /// الإطار الأسود منحني الزوايا حول الصفحة كلها، بداخل
 /// الهوامش المتساوية فلا يلامس النص أبدًا.
 void drawBlackCurvedBorder(
@@ -1863,6 +1973,7 @@ Future<Uint8List?> enlargeWarshPage(
     }
     if (versesImage == null) return null;
 
+    final verseBands = await _verseLineBands(versesImage);
     final recorder = ui.PictureRecorder();
     final canvas = ui.Canvas(recorder);
     canvas.drawRect(
@@ -1873,7 +1984,7 @@ Future<Uint8List?> enlargeWarshPage(
     if (headerImage != null) {
       _drawStrip(canvas, headerImage, layout.headerDst);
     }
-    _drawStrip(canvas, versesImage, layout.versesDst);
+    _drawVersesDistributed(canvas, versesImage, layout.versesDst, verseBands);
     if (legendImage != null && layout.showLegend) {
       _drawStrip(canvas, legendImage, layout.legendDst);
       drawKeywordsDoubleBorder(canvas, layout.legendBoxDst);
@@ -2277,6 +2388,7 @@ Future<Uint8List?> _composeGeneral(
     // الصندوق لا يكسر الصفحة كلها.
     if (versesImage == null) return null;
 
+    final verseBands = await _verseLineBands(versesImage);
     final recorder = ui.PictureRecorder();
     final canvas = ui.Canvas(recorder);
     canvas.drawRect(
@@ -2287,7 +2399,7 @@ Future<Uint8List?> _composeGeneral(
     if (headerImage != null) {
       _drawStrip(canvas, headerImage, layout.headerDst);
     }
-    _drawStrip(canvas, versesImage, layout.versesDst);
+    _drawVersesDistributed(canvas, versesImage, layout.versesDst, verseBands);
     if (legendImage != null && layout.legendDst != null) {
       _drawStrip(canvas, legendImage, layout.legendDst!);
       if (layout.legendBoxDst != null) {

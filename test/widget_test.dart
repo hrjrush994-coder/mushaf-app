@@ -161,24 +161,14 @@ void main() {
       expect(tester.getTopRight(fullScreen).dx, lessThan(screenW * 0.75));
       expect(tester.getCenter(fullScreen).dy, greaterThan(screenH * 0.8));
 
-      // دايرة التنقّل السريع العائمة: (56×56) وملاصقة لحافة
-      // الشاشة اليمنى، في منتصف الارتفاع تقريبًا (موضعها
-      // الافتراضي 42% من الارتفاع).
-      final circle = find.byWidgetPredicate(
-        (w) => w is SizedBox && w.width == 56 && w.height == 56,
-      );
+      // سهم التنقّل الأوسط في الشريط السفلي (لا دايرة عائمة).
+      final circle = find.byIcon(Icons.keyboard_arrow_up);
       expect(circle, findsOneWidget);
-      expect(tester.getTopRight(circle).dx, greaterThan(screenW - 5));
-      // موضعه 42% من ارتفاع الشاشة + أسفل الشريط العلوي،
-      // فيكون مركزه حول منتصف الشاشة.
-      expect(tester.getCenter(circle).dy, greaterThan(screenH * 0.4));
-      expect(tester.getCenter(circle).dy, lessThan(screenH * 0.6));
-
-      // الضغطة عليها تفتح القائمة الجانبية: أربعة عناصر بالضبط
-      // في قارئ المصحف (بلا الشريط الأخضر القديم).
+      expect(tester.getCenter(circle).dx, closeTo(screenW / 2, 2));
+      expect(tester.getCenter(circle).dy, greaterThan(screenH * 0.8));
       await tester.tap(circle);
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 200));
+      await tester.pump(const Duration(milliseconds: 400));
       expect(find.text('القائمة الرئيسية'), findsOneWidget);
       expect(find.text('رواية أخرى'), findsOneWidget);
       expect(find.text('سورة أخرى'), findsOneWidget);
@@ -188,6 +178,39 @@ void main() {
       // الشريط الأخضر أُزيل: لا مؤشر "صفحة X من Y" ولا زرار "اذهب".
       expect(find.textContaining('من 604'), findsNothing);
       expect(find.text('اذهب'), findsNothing);
+    }, (Object error, StackTrace stack) {
+      if (error is PlatformNotSupportedException) return;
+      Error.throwWithStackTrace(error, stack);
+    });
+  });
+
+  testWidgets('ملء الشاشة لا يخرج بضغطة الصفحة، بزراره فقط',
+      (WidgetTester tester) async {
+    await runZonedGuarded(() async {
+      tester.view.physicalSize = const Size(400, 800);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() => tester.view.resetPhysicalSize());
+      await tester.pumpWidget(readerApp(findBook('warsh')!, 17));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+
+      await tester.tap(find.byIcon(Icons.fullscreen));
+      await tester.pump();
+      expect(find.byIcon(Icons.fullscreen_exit), findsOneWidget);
+      expect(find.byType(Slider), findsNothing);
+
+      // ضغطة على الصفحة: لا خروج ولا إظهار أشرطة.
+      await tester.tapAt(const Offset(200, 400));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.byIcon(Icons.fullscreen_exit), findsOneWidget);
+      expect(find.byType(Slider), findsNothing);
+
+      // الخروج بالزرار أسفل اليمين وحده.
+      await tester.tap(find.byIcon(Icons.fullscreen_exit));
+      await tester.pump();
+      expect(find.byIcon(Icons.fullscreen), findsOneWidget);
+      expect(find.byType(Slider), findsOneWidget);
     }, (Object error, StackTrace stack) {
       if (error is PlatformNotSupportedException) return;
       Error.throwWithStackTrace(error, stack);
@@ -324,7 +347,7 @@ void main() {
     expect(chapterNameForPage(shatibiyyah, 22), 'المد والقصر');
   });
 
-  testWidgets('البانر يعرض إشارات الحفظ الأربع بألوانها',
+  testWidgets('علامات الحفظ في درج من اليمين لا في الرئيسية',
       (WidgetTester tester) async {
     SharedPreferences.setMockInitialValues(<String, Object>{
       'bookmark_mark1_book': 'hafs',
@@ -342,9 +365,18 @@ void main() {
     await tester.pumpWidget(const MushafApp());
     await tester.pumpAndSettle();
 
+    // لا كروت علامات في الرئيسية؛ أيقونة القائمة تفتح الدرج.
+    expect(find.text('علامة 1'), findsNothing);
+    await tester.tap(find.byTooltip('علامات الحفظ'));
+    await tester.pumpAndSettle();
+    expect(find.text('علامات الحفظ'), findsOneWidget);
     expect(find.text('علامة 1'), findsOneWidget);
     expect(find.text('علامة 2'), findsOneWidget);
     expect(find.text('الورد'), findsOneWidget);
     expect(find.text('الإجازة'), findsOneWidget);
+    // الدرج من اليمين: عنوانه في النصف الأيمن من الشاشة.
+    final width = tester.view.physicalSize.width / tester.view.devicePixelRatio;
+    expect(
+        tester.getCenter(find.text('علامات الحفظ')).dx, greaterThan(width / 2));
   });
 }
