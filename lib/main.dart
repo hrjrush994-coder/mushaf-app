@@ -132,6 +132,46 @@ class _MushafAppState extends State<MushafApp> {
   }
 }
 
+/// ألوان مفاتيح التبديل في الثيمين: نقطة (thumb) ظاهرة بوضوح
+/// مفتوحًا ومغلقًا — لا نقطة بلون مسارها أبدًا. مفتوحًا:
+/// نقطة بيضاء على الأخضر الغامق نهاريًا، ونقطة غامقة على
+/// الأخضر المزرقّ الفاتح ليليًا. مغلقًا: نقطة بيضاء على
+/// مسار رمادي متوسط بحدّ أوضح منه، مع علامة ✓/✕ داخلها.
+/// (إعدادات التطبيق تفرض نفس الألوان صراحة في
+/// VisibleSwitchListTile؛ هذا الثيم لأي مفتاح آخر.)
+SwitchThemeData mushafSwitchTheme({required bool dark}) {
+  final activeTrack = dark ? const Color(0xFF35B79A) : const Color(0xFF0B6B4F);
+  final activeThumb = dark ? const Color(0xFF06231B) : Colors.white;
+  final inactiveTrack =
+      dark ? const Color(0xFF4A4A52) : const Color(0xFF7A8288);
+  const inactiveThumb = Colors.white;
+  final inactiveOutline =
+      dark ? const Color(0xFF8A8A94) : const Color(0xFF5F6368);
+  return SwitchThemeData(
+    thumbColor: WidgetStateProperty.resolveWith(
+      (states) =>
+          states.contains(WidgetState.selected) ? activeThumb : inactiveThumb,
+    ),
+    trackColor: WidgetStateProperty.resolveWith(
+      (states) =>
+          states.contains(WidgetState.selected) ? activeTrack : inactiveTrack,
+    ),
+    trackOutlineColor: WidgetStateProperty.resolveWith(
+      (states) =>
+          states.contains(WidgetState.selected) ? activeTrack : inactiveOutline,
+    ),
+    thumbIcon: WidgetStateProperty.resolveWith(
+      (states) => Icon(
+        states.contains(WidgetState.selected) ? Icons.check : Icons.close,
+        size: 16,
+        color: states.contains(WidgetState.selected)
+            ? activeTrack
+            : inactiveOutline,
+      ),
+    ),
+  );
+}
+
 /// الثيم النهاري كما كان: أخضر على رمادي فاتح.
 ThemeData _lightTheme() {
   const green = Color(0xFF0B6B4F);
@@ -149,6 +189,7 @@ ThemeData _lightTheme() {
       foregroundColor: Colors.white,
       centerTitle: true,
     ),
+    switchTheme: mushafSwitchTheme(dark: false),
   );
 }
 
@@ -244,15 +285,7 @@ ThemeData _darkTheme() {
       thumbColor: accent,
       inactiveTrackColor: outline,
     ),
-    switchTheme: SwitchThemeData(
-      thumbColor: WidgetStateProperty.resolveWith(
-        (states) =>
-            states.contains(WidgetState.selected) ? Colors.white : muted,
-      ),
-      trackColor: WidgetStateProperty.resolveWith(
-        (states) => states.contains(WidgetState.selected) ? accent : outline,
-      ),
-    ),
+    switchTheme: mushafSwitchTheme(dark: true),
     segmentedButtonTheme: SegmentedButtonThemeData(
       style: ButtonStyle(
         backgroundColor: WidgetStateProperty.resolveWith(

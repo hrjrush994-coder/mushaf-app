@@ -8,6 +8,10 @@
 //
 // يُحفظ الخيار في SharedPreferences بالمفتاح `enlarged_text`
 // (قيمة منطقية، والافتراضي مفعّل).
+//
+// خلفية الصفحة بيضاء دائمًا منذ v2.8: لا خيار لون، ومفتاح
+// `page_bg_yellow` القديم يُحذف عند أول تحميل للخيارات حتى
+// لا يبقى أثر لاختيار سابق.
 
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -59,49 +63,41 @@ bool isEnlargedPage(String bookId, int page) {
   return enlargedMushafIds.contains(bookId);
 }
 
-/// خيارات عرض الصفحة المكبَّرة: لون الخلفية وإظهار
-/// الكلمات المفتاحية (صندوق الألوان أسفل الصفحة).
+/// خيارات عرض الصفحة المكبَّرة: إظهار الكلمات المفتاحية
+/// (صندوق الألوان أسفل الصفحة) فقط. الخلفية بيضاء دائمًا.
 ///
-/// المفاتيح في SharedPreferences (تقرأها شاشة الإعدادات
-/// وتكتبها، ويقرأها خط التصيير وذاكرة الصفحات مباشرة):
-/// - `page_bg_yellow`: true = درجة الأصفر الفاتح
-///   RGB(255, 254, 242)، وfalse = أبيض. الافتراضي false
-///   (أبيض، كما في شاشة الإعدادات).
+/// المفتاح في SharedPreferences (تقرأه شاشة الإعدادات
+/// وتكتبه، ويقرأه خط التصيير وذاكرة الصفحات مباشرة):
 /// - `keywords_shown`: true = إظهار الكلمات المفتاحية
-///   بإطار مزدوج الخطوط، وfalse = إخفاؤها وتكبير النص
-///   أكثر (هوامش أضيق). الافتراضي true.
+///   بإطار مزدوج الخطوط، وfalse = إخفاؤها (في كل المصاحف،
+///   بما فيها صفحات صندوقها باهت الحدّ) وتكبير الآيات
+///   تناسبيًا لتملأ الإطار. الافتراضي true.
 class PageRenderOptions {
   const PageRenderOptions({
-    this.yellowBackground = false,
     this.keywordsShown = true,
   });
 
-  final bool yellowBackground;
   final bool keywordsShown;
 
-  /// لون خلفية الصفحة ARGB: الأصفر الفاتح المطلوب
-  /// RGB(255, 254, 242) أو الأبيض الصافي.
-  int get backgroundArgb => yellowBackground ? 0xFFFFFEF2 : 0xFFFFFFFF;
+  /// لون خلفية الصفحة ARGB: أبيض صافي دائمًا.
+  int get backgroundArgb => 0xFFFFFFFF;
 }
 
 class PageRenderOptionsStore {
-  static const String backgroundKey = 'page_bg_yellow';
   static const String keywordsKey = 'keywords_shown';
+
+  /// مفتاح لون الصفحة في الإصدارات السابقة؛ يُحذف عند
+  /// التحميل (ترحيل صامت إلى الأبيض الدائم).
+  static const String _legacyBackgroundKey = 'page_bg_yellow';
 
   static Future<PageRenderOptions> load() async {
     final prefs = await SharedPreferences.getInstance();
+    if (prefs.containsKey(_legacyBackgroundKey)) {
+      await prefs.remove(_legacyBackgroundKey);
+    }
     return PageRenderOptions(
-      yellowBackground: prefs.getBool(backgroundKey) ?? false,
       keywordsShown: prefs.getBool(keywordsKey) ?? true,
     );
-  }
-
-  static Future<bool> getYellowBackground() async =>
-      (await load()).yellowBackground;
-
-  static Future<void> setYellowBackground(bool value) async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool(backgroundKey, value);
   }
 
   static Future<bool> getKeywordsShown() async => (await load()).keywordsShown;

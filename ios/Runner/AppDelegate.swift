@@ -22,9 +22,76 @@ import UIKit
           result(FlutterMethodNotImplemented)
         }
       }
+
+      // قناة أيقونة الشاشة الرئيسية البديلة (من الإعدادات):
+      // قراءة الأيقونة الحالية وتبديلها عبر
+      // UIApplication.setAlternateIconName. الأسماء هي أسماء
+      // مجموعات الأيقونات البديلة في كتالوج الأصول، معلنة في
+      // Info.plist (CFBundleAlternateIcons) وإعداد البناء
+      // ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES.
+      let iconChannel = FlutterMethodChannel(
+        name: "mushaf/app_icon",
+        binaryMessenger: controller.binaryMessenger
+      )
+      iconChannel.setMethodCallHandler { (call, result) in
+        switch call.method {
+        case "getAlternateIconName":
+          result(UIApplication.shared.alternateIconName)
+        case "supportsAlternateIcons":
+          result(UIApplication.shared.supportsAlternateIcons)
+        case "setAlternateIconName":
+          let args = call.arguments as? [String: Any]
+          let name = args?["name"] as? String
+          Self.setAlternateIcon(name: name, result: result)
+        default:
+          result(FlutterMethodNotImplemented)
+        }
+      }
     }
 
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)
+  }
+
+  /// أسماء الأيقونات البديلة المعلنة للتطبيق (null = الأصلية).
+  static let alternateIconNames: Set<String> = [
+    "AppIconGold", "AppIconEmerald", "AppIconNight", "AppIconSand",
+  ]
+
+  /// تبديل أيقونة الشاشة الرئيسية؛ أي فشل يرجع FlutterError
+  /// برمز واضح (unsupported/invalid_icon/set_failed) لتعرض
+  /// الواجهة رسالة عربية وتبقي الاختيار السابق كما هو.
+  static func setAlternateIcon(name: String?, result: @escaping FlutterResult) {
+    guard UIApplication.shared.supportsAlternateIcons else {
+      result(FlutterError(
+        code: "unsupported",
+        message: "Alternate icons are not supported on this device",
+        details: nil
+      ))
+      return
+    }
+    if let name = name, !alternateIconNames.contains(name) {
+      result(FlutterError(
+        code: "invalid_icon",
+        message: "Unknown alternate icon: \(name)",
+        details: nil
+      ))
+      return
+    }
+    if UIApplication.shared.alternateIconName == name {
+      result(nil)
+      return
+    }
+    UIApplication.shared.setAlternateIconName(name) { error in
+      if let error = error {
+        result(FlutterError(
+          code: "set_failed",
+          message: error.localizedDescription,
+          details: nil
+        ))
+      } else {
+        result(nil)
+      }
+    }
   }
 
   /// تاريخ انتهاء ملف embedded.mobileprovision بصيغة ISO-8601،

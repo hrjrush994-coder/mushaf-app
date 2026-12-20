@@ -1,17 +1,19 @@
 // ذاكرة صفحات مصيَّرة على القرص: كل صفحة تُصيَّر مرة واحدة
-// (تصيير PDF + إعادة صياغة التكبير) ثم تُحفظ صورتها JPEG في
+// (تصيير PDF + إعادة صياغة التكبير) ثم تُحفظ صورتها في
 // مجلد دعم التطبيق، فتُفتح في المرات التالية فورًا بلا تصيير
 // ولا انتظار. أبلغ يوسف 2026-12-12 أن مؤشر التحميل يظهر عند
 // فتح سورة/رواية/علامة رغم أن كل البيانات محلية، وأقرّ أن
 // استهلاك مساحة إضافية مقبول مقابل السلاسة.
 //
-// المفتاح يشمل وضع التكبير وخياري العرض (لون الخلفية
-// `page_bg_yellow` وإظهار الكلمات المفتاحية
-// `keywords_shown`): كل تركيبة صورة مختلفة، فلا تظهر نسخة
-// قديمة بعد تغيير الإعداد. رقم النسخة في اسم المجلد: عند
-// تغيير خط التصيير/التكبير مستقبلًا يُرفع الرقم فتُهمل
-// الصور القديمة (v2: الإطار الأسود المنحني بلا إطار أخضر
-// ولا سطر إسلام ويب).
+// المفتاح يشمل وضع التكبير وخيار الكلمات المفتاحية
+// (`keywords_shown`): كل تركيبة صورة مختلفة، فلا تظهر نسخة
+// قديمة بعد تغيير الإعداد. الخلفية بيضاء دائمًا فلا لون في
+// المفتاح. رقم النسخة في اسم المجلد: عند تغيير خط
+// التصيير/التكبير مستقبلًا يُرفع الرقم فتُهمل الصور القديمة
+// وتُحذف (v3 منذ v2.8: إطار موحَّد الحجم والموضع لكل
+// الصفحات، أبيض فقط، وكلمات مفتاحية مخفية فعلًا عند
+// إغلاقها في كل المصاحف — صور v2 الملونة/غير المتساوية
+// الإطار لا تُقرأ أبدًا وتُحذف عند أول استعمال).
 
 import 'dart:io';
 import 'dart:typed_data';
@@ -21,7 +23,14 @@ import 'package:path_provider/path_provider.dart';
 import 'enlarged_text.dart';
 
 class PageDiskCache {
-  static const String _dirName = 'page_cache_v2';
+  /// نسخة ذاكرة الصفحات الحالية (في اسم المجلد).
+  static const String cacheVersion = 'v3';
+  static const String _dirName = 'page_cache_$cacheVersion';
+
+  /// مجلدات النسخ السابقة: تُحذف عند أول استعمال حتى لا
+  /// تبقى صور قديمة (ملونة الخلفية أو غير متساوية الإطار)
+  /// على القرص ولا تُقرأ أبدًا.
+  static const List<String> _legacyDirNames = <String>['page_cache_v2'];
 
   static Directory? _dir;
   static Future<Directory?>? _dirFuture;
@@ -35,6 +44,18 @@ class PageDiskCache {
           await dir.create(recursive: true);
         }
         _dir = dir;
+        // تنظيف النسخ القديمة مرة واحدة (أفضل جهد: الفشل
+        // لا يمنع استعمال الذاكرة الحالية).
+        for (final legacy in _legacyDirNames) {
+          try {
+            final old = Directory('${base.path}/$legacy');
+            if (await old.exists()) {
+              await old.delete(recursive: true);
+            }
+          } catch (_) {
+            // تبقى على القرص مهملة: لا تُقرأ أبدًا.
+          }
+        }
         return dir;
       } catch (_) {
         return null;
@@ -43,54 +64,45 @@ class PageDiskCache {
   }
 
   /// اسم ملف الصفحة بحسب وضعها: عادية `p`، أو مكبَّرة
-  /// `e` + الخلفية (`y` أصفر فاتح / `w` أبيض) + الكلمات
-  /// المفتاحية (`k` ظاهرة / `n` مخفية).
-  static String _fileName(
+  /// `e` + الكلمات المفتاحية (`k` ظاهرة / `n` مخفية).
+  /// لا لون في الاسم: الصفحة بيضاء دائمًا.
+  static String fileNameFor(
     String bookId,
     int page,
     bool enlarged,
     PageRenderOptions options,
   ) {
     if (!enlarged) return '${bookId}_${page}_p.jpg';
-    final bg = options.yellowBackground ? 'y' : 'w';
     final kw = options.keywordsShown ? 'k' : 'n';
-    return '${bookId}_${page}_e$bg$kw.jpg';
+    return '${bookId}_${page}_e$kw.jpg';
   }
 
   static Future<PageRenderOptions> _options(
     bool enlarged,
-    bool? yellowBackground,
     bool? keywordsShown,
   ) async {
     if (!enlarged) return const PageRenderOptions();
-    if (yellowBackground != null && keywordsShown != null) {
-      return PageRenderOptions(
-        yellowBackground: yellowBackground,
-        keywordsShown: keywordsShown,
-      );
+    if (keywordsShown != null) {
+      return PageRenderOptions(keywordsShown: keywordsShown);
     }
-    final loaded = await PageRenderOptionsStore.load();
-    return PageRenderOptions(
-      yellowBackground: yellowBackground ?? loaded.yellowBackground,
-      keywordsShown: keywordsShown ?? loaded.keywordsShown,
-    );
+    return PageRenderOptionsStore.load();
   }
 
   /// صورة الصفحة المحفوظة على القرص، أو null إن لم تُصيَّر بعد.
-  /// خيارا العرض يُقرآن من SharedPreferences إن لم يُمرَّرا.
+  /// خيار الكلمات المفتاحية يُقرأ من SharedPreferences إن
+  /// لم يُمرَّر.
   static Future<Uint8List?> read(
     String bookId,
     int page, {
     required bool enlarged,
-    bool? yellowBackground,
     bool? keywordsShown,
   }) async {
     try {
       final dir = _dir ?? await _cacheDir();
       if (dir == null) return null;
-      final options = await _options(enlarged, yellowBackground, keywordsShown);
+      final options = await _options(enlarged, keywordsShown);
       final file =
-          File('${dir.path}/${_fileName(bookId, page, enlarged, options)}');
+          File('${dir.path}/${fileNameFor(bookId, page, enlarged, options)}');
       if (!await file.exists()) return null;
       final bytes = await file.readAsBytes();
       return bytes.isEmpty ? null : bytes;
@@ -105,15 +117,14 @@ class PageDiskCache {
     int page,
     Uint8List bytes, {
     required bool enlarged,
-    bool? yellowBackground,
     bool? keywordsShown,
   }) async {
     try {
       final dir = _dir ?? await _cacheDir();
       if (dir == null) return;
-      final options = await _options(enlarged, yellowBackground, keywordsShown);
+      final options = await _options(enlarged, keywordsShown);
       final file =
-          File('${dir.path}/${_fileName(bookId, page, enlarged, options)}');
+          File('${dir.path}/${fileNameFor(bookId, page, enlarged, options)}');
       // كتابة ذرّية تقريبًا: ملف مؤقت ثم إعادة تسمية، حتى لا
       // يقرأ فتحٌ متزامن ملفًا نصف مكتوب.
       final tmp = File('${file.path}.tmp');

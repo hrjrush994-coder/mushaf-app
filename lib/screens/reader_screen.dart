@@ -58,6 +58,80 @@ String? validateGoToPage(String input, int firstPage, int lastPage) {
   return null;
 }
 
+/// خطة تقليب صفحة بأسهم أسفل الشاشة أثناء المقارنة: الصفحة
+/// الهدف وإزاحتا التمرير الرأسي للنصفين كما هما بالضبط،
+/// حتى تفتح الصفحة الجديدة على نفس الموضع (نفس السطر
+/// تقريبًا) في النصفين لا من أعلاها.
+class CompareFlipPlan {
+  const CompareFlipPlan({
+    required this.targetPage,
+    required this.primaryOffset,
+    required this.secondaryOffset,
+  });
+
+  final int targetPage;
+  final double primaryOffset;
+  final double secondaryOffset;
+}
+
+/// يحسب خطة تقليب المقارنة: الهدف مقصوص إلى نطاق الكتاب،
+/// والإزاحتان محفوظتان كما هما دون أي تصفير.
+CompareFlipPlan planCompareArrowFlip({
+  required int currentPage,
+  required int delta,
+  required int firstPage,
+  required int lastPage,
+  required double primaryOffset,
+  required double secondaryOffset,
+}) {
+  return CompareFlipPlan(
+    targetPage: (currentPage + delta).clamp(firstPage, lastPage).toInt(),
+    primaryOffset: primaryOffset,
+    secondaryOffset: secondaryOffset,
+  );
+}
+
+/// الإزاحة المحفوظة مقصوصة إلى نطاق تمرير النصف الجديد:
+/// نفس الموضع بالضبط ما دام داخل النطاق، وأقرب حدّ ممكن
+/// إن كانت الصفحة الجديدة أقصر (لا قفز لأعلى الصفحة أبدًا
+/// ما دامت الإزاحة صالحة).
+double preservedCompareOffset({
+  required double offset,
+  required double minExtent,
+  required double maxExtent,
+}) {
+  if (offset.isNaN) return minExtent;
+  return offset.clamp(minExtent, maxExtent).toDouble();
+}
+
+/// الصفحة التي يجب أن يقف عليها القارئ عند إنهاء المقارنة:
+/// الصفحة الحالية نفسها دائمًا (مقصوصة للنطاق)، لا صفحة
+/// بدء الجلسة/المقارنة ولا بداية السورة. سبب الخلل القديم:
+/// أثناء المقارنة العمودية لا يكون متحكم الصفحات مرتبطًا
+/// بأي PageView (النصفان تمرير رأسي)، فعند إنهائها يُعاد
+/// بناء PageView فيستعيد المتحكم صفحة إنشائه الأولى
+/// (initialPage) بدل الصفحة الحالية، فيبدو القارئ رجع
+/// صفحات للخلف. الحل تثبيت الصفحة الحالية صراحة بعد
+/// إعادة البناء وتجاهل أي onPageChanged قديم أثناء ذلك.
+int compareExitRestorePage({
+  required int currentPage,
+  required int firstPage,
+  required int lastPage,
+}) {
+  return currentPage.clamp(firstPage, lastPage).toInt();
+}
+
+/// هل حدث تغيّر الصفحة هذا قديم/زائف أثناء تثبيت صفحة
+/// مطلوبة ([restoringPage]) بعد إعادة بناء PageView؟
+/// أي صفحة غير المطلوبة أثناء التثبيت تُتجاهل ولا تُعتمد
+/// صفحةً حالية ولا تُحفظ آخرَ موضع.
+bool shouldIgnoreStalePageChange({
+  required int incomingPage,
+  required int? restoringPage,
+}) {
+  return restoringPage != null && incomingPage != restoringPage;
+}
+
 /// قارئ الكتب باتجاه عربي صحيح.
 ///
 /// الصفحات تُقلَّب مثل المصحف الورقي تمامًا: السحب باتجاه الشمال
@@ -119,6 +193,25 @@ class _BookSession {
     // (_ReaderScreenState._docCache) حتى يُفتح الكتاب نفسه
     // في المرة التالية فورًا بلا إعادة فتح/تحليل للـ PDF.
   }
+}
+
+/// إزاحتا تمرير نصفي المقارنة المطلوب استعادتهما على صفحة
+/// جديدة بعد تقليب الأسهم، مع تتبّع أيّ نصف طُبّقت عليه
+/// فعلًا (قد تتأخر صورة أحد النصفين عن الآخر).
+class _PendingCompareScroll {
+  _PendingCompareScroll({
+    required this.page,
+    required this.primaryOffset,
+    required this.secondaryOffset,
+  });
+
+  final int page;
+  final double primaryOffset;
+  final double secondaryOffset;
+  bool primaryApplied = false;
+  bool secondaryApplied = false;
+
+  bool get done => primaryApplied && secondaryApplied;
 }
 
 class _ReaderScreenState extends State<ReaderScreen> {
@@ -221,6 +314,23 @@ class _ReaderScreenState extends State<ReaderScreen> {
   /// حارس منع حلقة المزامنة بين متحكمي المقارنة.
   bool _syncingCompareScroll = false;
 
+  /// آخر إزاحة تمرير معروفة لكل نصف مقارنة (تُحدَّث مع كل
+  /// تمرير): تُستخدم عند تقليب الأسهم إن كان أحد النصفين
+  /// غير مرتبط لحظيًا (صورته تُصيَّر) فلا تضيع الإزاحة.
+  double _lastCompareOffsetPrimary = 0;
+  double _lastCompareOffsetSecondary = 0;
+
+  /// استعادة إزاحة معلّقة بعد تقليب أسهم المقارنة: تُطبَّق
+  /// على كل نصف فور جاهزية صورته، حتى لو تأخر تصييرها.
+  _PendingCompareScroll? _pendingCompareScroll;
+
+  /// صفحة يجب تثبيت القارئ عليها بعد إعادة بناء PageView
+  /// (إنهاء المقارنة/بدؤها/تدويرها): أثناء التثبيت تُتجاهل
+  /// أحداث onPageChanged القادمة من صفحة المتحكم القديمة
+  /// المستعادة (صفحة إنشاء الجلسة) فلا ترجع القراءة للخلف.
+  int? _restoringPage;
+  _BookSession? _restoringSession;
+
   int get _firstPage => _primary.book.firstPage;
   int get _lastPage => _primary.book.lastPage;
 
@@ -247,16 +357,24 @@ class _ReaderScreenState extends State<ReaderScreen> {
     _enlargedReady = EnlargedTextStore.get().then((value) {
       _enlargedText = value;
     });
-    // لون الصفحة والكلمات المفتاحية من الإعدادات: تُحمَّل عند
-    // الفتح، وأي تبديل لاحق من الإعدادات ينعكس هنا فورًا.
+    // الكلمات المفتاحية من الإعدادات: تُحمَّل عند الفتح، وأي
+    // تبديل لاحق من الإعدادات ينعكس هنا فورًا. (الصفحة بيضاء
+    // دائمًا منذ v2.8، لا خيار لون.)
     keywordsShownNotifier.addListener(_onUiPrefsChanged);
-    pageBgYellowNotifier.addListener(_onUiPrefsChanged);
     UiPrefsStore.load();
     _compareScrollPrimary.addListener(
-      () => _syncCompareScroll(_compareScrollPrimary, _compareScrollSecondary),
+      () => _onCompareScroll(
+        _compareScrollPrimary,
+        _compareScrollSecondary,
+        isMain: true,
+      ),
     );
     _compareScrollSecondary.addListener(
-      () => _syncCompareScroll(_compareScrollSecondary, _compareScrollPrimary),
+      () => _onCompareScroll(
+        _compareScrollSecondary,
+        _compareScrollPrimary,
+        isMain: false,
+      ),
     );
     _openSession(_primary);
   }
@@ -264,7 +382,6 @@ class _ReaderScreenState extends State<ReaderScreen> {
   @override
   void dispose() {
     keywordsShownNotifier.removeListener(_onUiPrefsChanged);
-    pageBgYellowNotifier.removeListener(_onUiPrefsChanged);
     _compareScrollPrimary.dispose();
     _compareScrollSecondary.dispose();
     _isZoomed.dispose();
@@ -322,13 +439,13 @@ class _ReaderScreenState extends State<ReaderScreen> {
     await BookmarkStore.saveLastPage(bookId, page);
   }
 
-  /// تبديل لون الصفحة/الكلمات المفتاحية من الإعدادات أثناء
-  /// بقاء القارئ في مكدس التنقّل: إعادة بناء فورية.
+  /// تبديل الكلمات المفتاحية من الإعدادات أثناء بقاء القارئ
+  /// في مكدس التنقّل: إعادة بناء فورية.
   void _onUiPrefsChanged() {
     if (!mounted) return;
-    // الصفحات المصيَّرة في الذاكرة تحمل لون الخلفية وحالة
-    // الكلمات المفتاحية القديمين؛ تُفرَّغ وتُصيَّر من جديد
-    // بالخيار الجديد (ذاكرة القرص مفهرسة بالخيارين أصلًا).
+    // الصفحات المصيَّرة في الذاكرة تحمل حالة الكلمات
+    // المفتاحية القديمة؛ تُفرَّغ وتُصيَّر من جديد بالخيار
+    // الجديد (ذاكرة القرص مفهرسة بالخيار أصلًا).
     for (final session in <_BookSession>[
       _primary,
       if (_secondary != null) _secondary!,
@@ -340,6 +457,23 @@ class _ReaderScreenState extends State<ReaderScreen> {
     setState(() {});
   }
 
+  /// تمرير أحد نصفي المقارنة: حفظ آخر إزاحة له ثم مزامنة
+  /// النصف الآخر عليها لحظيًا.
+  void _onCompareScroll(
+    ScrollController from,
+    ScrollController to, {
+    required bool isMain,
+  }) {
+    if (from.hasClients) {
+      if (isMain) {
+        _lastCompareOffsetPrimary = from.offset;
+      } else {
+        _lastCompareOffsetSecondary = from.offset;
+      }
+    }
+    _syncCompareScroll(from, to);
+  }
+
   /// مزامنة التمرير الرأسي بين نصفي المقارنة العمودية: النصف
   /// الذي يحرّكه المستخدم يقود الآخر لنفس الإزاحة (مقصوصة
   /// إلى نطاق تمريره).
@@ -347,18 +481,22 @@ class _ReaderScreenState extends State<ReaderScreen> {
     if (_syncingCompareScroll || !from.hasClients || !to.hasClients) {
       return;
     }
-    final target = from.offset
-        .clamp(to.position.minScrollExtent, to.position.maxScrollExtent)
-        .toDouble();
+    final target = preservedCompareOffset(
+      offset: from.offset,
+      minExtent: to.position.minScrollExtent,
+      maxExtent: to.position.maxScrollExtent,
+    );
     if ((to.offset - target).abs() < 0.5) return;
     _syncingCompareScroll = true;
     to.jumpTo(target);
     _syncingCompareScroll = false;
   }
 
-  /// إعادة تمرير المقارنة العمودية لأعلى الصفحة (عند تقليب
-  /// الصفحة أو بدء المقارنة أو تبديل أحد طرفيها).
+  /// إعادة تمرير المقارنة العمودية لأعلى الصفحة (عند بدء
+  /// المقارنة أو تبديل أحد طرفيها أو قفزة بعيدة كسورة/علامة
+  /// — لا عند تقليب الأسهم، فذلك يحفظ الموضع كما هو).
   void _resetCompareScroll() {
+    _pendingCompareScroll = null;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       _syncingCompareScroll = true;
@@ -369,6 +507,42 @@ class _ReaderScreenState extends State<ReaderScreen> {
         _compareScrollSecondary.jumpTo(0);
       }
       _syncingCompareScroll = false;
+      _lastCompareOffsetPrimary = 0;
+      _lastCompareOffsetSecondary = 0;
+    });
+  }
+
+  /// جدولة استعادة إزاحتي المقارنة المحفوظتين على الصفحة
+  /// الجديدة بعد إطار الرسم (تُستدعى أيضًا عند جاهزية صورة
+  /// أيّ نصف إن تأخر تصييرها عن لحظة التقليب).
+  void _scheduleCompareScrollRestore() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final pending = _pendingCompareScroll;
+      if (pending == null || pending.page != _currentPage) return;
+      _syncingCompareScroll = true;
+      if (!pending.primaryApplied && _compareScrollPrimary.hasClients) {
+        _compareScrollPrimary.jumpTo(
+          preservedCompareOffset(
+            offset: pending.primaryOffset,
+            minExtent: _compareScrollPrimary.position.minScrollExtent,
+            maxExtent: _compareScrollPrimary.position.maxScrollExtent,
+          ),
+        );
+        pending.primaryApplied = true;
+      }
+      if (!pending.secondaryApplied && _compareScrollSecondary.hasClients) {
+        _compareScrollSecondary.jumpTo(
+          preservedCompareOffset(
+            offset: pending.secondaryOffset,
+            minExtent: _compareScrollSecondary.position.minScrollExtent,
+            maxExtent: _compareScrollSecondary.position.maxScrollExtent,
+          ),
+        );
+        pending.secondaryApplied = true;
+      }
+      _syncingCompareScroll = false;
+      if (pending.done) _pendingCompareScroll = null;
     });
   }
 
@@ -393,7 +567,6 @@ class _ReaderScreenState extends State<ReaderScreen> {
         session.book.id,
         pageNumber,
         enlarged: enlarge,
-        yellowBackground: pageBgYellowNotifier.value,
         keywordsShown: keywordsShownNotifier.value,
       );
       if (cached != null) {
@@ -439,7 +612,6 @@ class _ReaderScreenState extends State<ReaderScreen> {
               greenRing: greenRing,
               starRing: starRing,
               options: PageRenderOptions(
-                yellowBackground: pageBgYellowNotifier.value,
                 keywordsShown: keywordsShownNotifier.value,
               ),
             );
@@ -457,7 +629,6 @@ class _ReaderScreenState extends State<ReaderScreen> {
           pageNumber,
           bytes,
           enlarged: enlarge,
-          yellowBackground: pageBgYellowNotifier.value,
           keywordsShown: keywordsShownNotifier.value,
         ));
       }
@@ -504,6 +675,21 @@ class _ReaderScreenState extends State<ReaderScreen> {
     // فهرس الـ PageView صفرِيّ داخل نطاق الكتاب؛ الرقم المطلق
     // = الفهرس + firstPage (للتحفة مثلًا: فهرس 0 = صفحة 13).
     final page = index + _primary.book.firstPage;
+    // حدث قديم من PageView أُعيد بناؤه (إنهاء المقارنة مثلًا):
+    // المتحكم استعاد صفحة إنشاء جلسته، وهي ليست الصفحة
+    // الحالية. يُتجاهل تمامًا — لا اعتماد ولا حفظ آخر موضع
+    // ولا تصفير تمرير — ويُعاد تثبيت الصفحة المطلوبة.
+    if (shouldIgnoreStalePageChange(
+      incomingPage: page,
+      restoringPage: _restoringPage,
+    )) {
+      _scheduleRestorePage(_restoringPage!);
+      return;
+    }
+    if (_restoringPage == page) {
+      _restoringPage = null;
+      _restoringSession = null;
+    }
     if (page == _currentPage) return;
     setState(() {
       _currentPage = page;
@@ -529,16 +715,86 @@ class _ReaderScreenState extends State<ReaderScreen> {
     }
     _precacheAround(_primary, page);
     if (secondary != null) _precacheAround(secondary, page);
-    _resetCompareScroll();
+    // تقليب أسهم المقارنة يحفظ موضع التمرير بالضبط في
+    // النصفين؛ أي تقليب/قفزة أخرى تبدأ الصفحة من أعلاها.
+    if (_pendingCompareScroll?.page == page) {
+      _scheduleCompareScrollRestore();
+    } else if (secondary != null) {
+      _resetCompareScroll();
+    }
   }
 
-  void _goToPage(int page) {
+  /// تثبيت القارئ على [page] بعد إعادة بناء PageView (إنهاء
+  /// المقارنة أو بدؤها أو تدويرها): المتحكم المنفصل أثناء
+  /// المقارنة العمودية يستعيد عند إعادة ارتباطه صفحة إنشاء
+  /// الجلسة لا الصفحة الحالية، فتُفرض الصفحة الحالية صراحة
+  /// بعد إطار الرسم، وتُتجاهل أحداث الصفحة القديمة حتى
+  /// يستقر التثبيت (انظر [shouldIgnoreStalePageChange]).
+  void _scheduleRestorePage(int page) {
+    final session = _primary;
+    _restoringPage = page;
+    _restoringSession = session;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !identical(_primary, session)) {
+        if (identical(_restoringSession, session)) {
+          _restoringPage = null;
+          _restoringSession = null;
+        }
+        return;
+      }
+      for (final s in <_BookSession>[
+        _primary,
+        if (_secondary != null) _secondary!,
+      ]) {
+        if (s.controller.hasClients &&
+            s.controller.page?.round() != page - s.book.firstPage) {
+          s.controller.jumpToPage(page - s.book.firstPage);
+        }
+      }
+      // إن لم يصل حدث onPageChanged بالصفحة المطلوبة (كانت
+      // الصفحة صحيحة أصلًا أو المتحكم منفصلًا عموديًا) يُرفع
+      // حارس التثبيت بعد إطار آخر حتى لا يحجب تقليبًا حقيقيًا.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (identical(_restoringSession, session) && _restoringPage == page) {
+          _restoringPage = null;
+          _restoringSession = null;
+        }
+      });
+    });
+  }
+
+  /// الانتقال إلى [page]. عند [preserveCompareScroll] (أسهم
+  /// أسفل الشاشة أثناء المقارنة) تُحفظ إزاحتا تمرير النصفين
+  /// بالضبط وتُستعادان على الصفحة الجديدة، فلا تقفز القراءة
+  /// لأعلى الصفحة؛ غير ذلك تبدأ الصفحة الجديدة من أعلاها.
+  void _goToPage(int page, {bool preserveCompareScroll = false}) {
     // أي طلب خارج النطاق يُقصّ إلى أقرب صفحة فيه (لا وصول
     // لصفحة الملحق 12 من أي قارئ، ولا تجاوز لآخر صفحة).
     final target = _primary.book.clampPage(page);
+    final secondary = _secondary;
+    if (preserveCompareScroll && secondary != null) {
+      final plan = planCompareArrowFlip(
+        currentPage: _currentPage,
+        delta: target - _currentPage,
+        firstPage: _primary.book.firstPage,
+        lastPage: _primary.book.lastPage,
+        primaryOffset: _compareScrollPrimary.hasClients
+            ? _compareScrollPrimary.offset
+            : _lastCompareOffsetPrimary,
+        secondaryOffset: _compareScrollSecondary.hasClients
+            ? _compareScrollSecondary.offset
+            : _lastCompareOffsetSecondary,
+      );
+      _pendingCompareScroll = _PendingCompareScroll(
+        page: plan.targetPage,
+        primaryOffset: plan.primaryOffset,
+        secondaryOffset: plan.secondaryOffset,
+      );
+    }
     FocusScope.of(context).unfocus();
     // جهّز الصفحة الهدف وجيرانها قبل القفز إليها.
     _precacheAround(_primary, target);
+    if (secondary != null) _precacheAround(secondary, target);
     if (_primary.controller.hasClients) {
       if ((target - _currentPage).abs() > 2) {
         // قفزة بعيدة (سورة/علامة/باب): فورية بلا أنيميشن يمرّ
@@ -552,17 +808,25 @@ class _ReaderScreenState extends State<ReaderScreen> {
         );
       }
     } else {
-      // الـ PDF لم يُفتح بعد (لا PageView مرتبطًا): حدّث الحالة
-      // مباشرة، ويثبّت _openSession الصفحة عند اكتمال التحميل.
+      // لا PageView مرتبطًا (المقارنة العمودية: النصفان تمرير
+      // رأسي، أو الـ PDF لم يُفتح بعد): حدّث الحالة مباشرة،
+      // ويثبّت _openSession/_scheduleRestorePage الصفحة عند
+      // ارتباط المتحكم.
       setState(() => _currentPage = target);
       _saveLastPage(_primary.book.id, target);
+      if (secondary != null) _saveLastPage(secondary.book.id, target);
     }
-    final secondary = _secondary;
     if (secondary != null && secondary.controller.hasClients) {
       secondary.controller.jumpToPage(target - secondary.book.firstPage);
     }
-    // المقارنة العمودية: الصفحة الجديدة تبدأ من أعلاها للطرفين.
-    if (secondary != null) _resetCompareScroll();
+    if (secondary != null) {
+      if (preserveCompareScroll) {
+        _scheduleCompareScrollRestore();
+      } else {
+        // قفزة/تقليب غير الأسهم: الصفحة الجديدة من أعلاها.
+        _resetCompareScroll();
+      }
+    }
   }
 
   /// حوار "الانتقال إلى صفحة" من الدايرة العائمة: حقل رقم
@@ -726,19 +990,10 @@ class _ReaderScreenState extends State<ReaderScreen> {
   }
 
   /// يفرض على جلستي المقارنة الوقوف على الصفحة الحالية نفسها
-  /// (بعد إطار الرسم التالي، حتى بعد إعادة بناء الصفحات).
+  /// (بعد إطار الرسم التالي، حتى بعد إعادة بناء الصفحات)، مع
+  /// تجاهل أي حدث صفحة قديم من متحكم أُعيد ارتباطه.
   void _syncCompareToCurrentPage() {
-    final page = _currentPage;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      if (_primary.controller.hasClients) {
-        _primary.controller.jumpToPage(page - _primary.book.firstPage);
-      }
-      final secondary = _secondary;
-      if (secondary != null && secondary.controller.hasClients) {
-        secondary.controller.jumpToPage(page - secondary.book.firstPage);
-      }
-    });
+    _scheduleRestorePage(_currentPage);
   }
 
   /// يبدّل إحدى روايتي المقارنة بأخرى، على نفس الصفحة الحالية.
@@ -774,6 +1029,11 @@ class _ReaderScreenState extends State<ReaderScreen> {
   void _switchBook(Book book) {
     if (book.id == _primary.book.id) return;
     _exitCompare();
+    // الجلسة الأساسية ستُستبدل: لا حارس تثبيت ولا استعادة
+    // تمرير من المقارنة المنتهية يمسّ الكتاب الجديد.
+    _restoringPage = null;
+    _restoringSession = null;
+    _pendingCompareScroll = null;
     final page = book.clampPage(_currentPage);
     final old = _primary;
     final session = _BookSession(book, page);
@@ -992,12 +1252,19 @@ class _ReaderScreenState extends State<ReaderScreen> {
   }
 
   void _startCompare(Book book) {
-    _secondary?.dispose();
+    final oldSecondary = _secondary;
     final session = _BookSession(book, _currentPage);
     setState(() {
       _secondary = session;
       _pickerOpen = false;
     });
+    // إتلاف الجلسة القديمة بعد إعادة البناء حتى لا يُتلف
+    // متحكم ما زال مرتبطًا بصفحة معروضة.
+    if (oldSecondary != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        oldSecondary.dispose();
+      });
+    }
     _openSession(session);
     // المقارنة تبدأ من نفس الصفحة الواقف عليها، للطرفين.
     _syncCompareToCurrentPage();
@@ -1012,14 +1279,36 @@ class _ReaderScreenState extends State<ReaderScreen> {
       _secondary = _primary;
       _primary = secondary;
     });
+    _syncCompareToCurrentPage();
     _resetCompareScroll();
   }
 
+  /// إنهاء المقارنة: يبقى القارئ على الصفحة الحالية نفسها
+  /// بالضبط — لا بداية سورة ولا رجوع صفحات. (الخلل القديم:
+  /// PageView المعاد بناؤه كان يستعيد صفحة إنشاء الجلسة من
+  /// المتحكم المنفصل أثناء المقارنة العمودية؛ الآن تُثبَّت
+  /// الصفحة الحالية صراحة وتُتجاهل أحداث الصفحة القديمة.)
   void _exitCompare() {
     final secondary = _secondary;
     if (secondary == null) return;
-    secondary.dispose();
-    setState(() => _secondary = null);
+    final restorePage = compareExitRestorePage(
+      currentPage: _currentPage,
+      firstPage: _primary.book.firstPage,
+      lastPage: _primary.book.lastPage,
+    );
+    _pendingCompareScroll = null;
+    setState(() {
+      _secondary = null;
+      _pickerOpen = false;
+      _currentPage = restorePage;
+    });
+    // إتلاف جلسة الطرف الثاني بعد إعادة البناء (متحكمها قد
+    // يكون مرتبطًا بصفحة معروضة أفقيًا حتى هذه اللحظة).
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      secondary.dispose();
+    });
+    _scheduleRestorePage(restorePage);
+    _precacheAround(_primary, restorePage);
   }
 
   // ---------- فهرس أبواب المتن ----------
@@ -1110,13 +1399,12 @@ class _ReaderScreenState extends State<ReaderScreen> {
 
     return Scaffold(
       // إطار الواجهة حول الصفحة: رمادي غامق في الليلي (الصفحة
-      // نفسها لا تتغير)، ولون الصفحة المختار في النهاري للمصحف.
+      // نفسها لا تتغير)، وأبيض في النهاري للمصحف (الصفحة
+      // بيضاء دائمًا)، ورمادي فاتح للمتون.
       backgroundColor: dark
           ? const Color(0xFF17171A)
           : _primary.book.isMushaf
-              ? (pageBgYellowNotifier.value
-                  ? UiPrefsStore.pageYellow
-                  : UiPrefsStore.pageWhite)
+              ? UiPrefsStore.pageWhite
               : const Color(0xFFF2F3F5),
       appBar: hideChrome
           ? null
@@ -1302,7 +1590,13 @@ class _ReaderScreenState extends State<ReaderScreen> {
                       minWidth: 40,
                       minHeight: 40,
                     ),
-                    onPressed: () => _goToPage(_currentPage - 1),
+                    // أسهم التقليب أثناء المقارنة تحفظ موضع
+                    // التمرير بالضبط في النصفين على الصفحة
+                    // الجديدة.
+                    onPressed: () => _goToPage(
+                      _currentPage - 1,
+                      preserveCompareScroll: _secondary != null,
+                    ),
                   ),
                   IconButton(
                     icon: const Icon(Icons.chevron_left),
@@ -1313,7 +1607,10 @@ class _ReaderScreenState extends State<ReaderScreen> {
                       minWidth: 40,
                       minHeight: 40,
                     ),
-                    onPressed: () => _goToPage(_currentPage + 1),
+                    onPressed: () => _goToPage(
+                      _currentPage + 1,
+                      preserveCompareScroll: _secondary != null,
+                    ),
                   ),
                 ],
               ),
@@ -1518,8 +1815,11 @@ class _ReaderScreenState extends State<ReaderScreen> {
         }
       },
       child: _BookPage(
+        // مفتاح ثابت بلا رقم صفحة: حالة النصف (وتمريرة الرأسي)
+        // تبقى عبر تقليب الصفحات فلا يقفز الموضع، وطلب تصيير
+        // الصفحة الجديدة يحدث في didUpdateWidget.
         key: ValueKey<String>(
-          'compare-${isMain ? 'main' : 'second'}-${session.book.id}-$_currentPage',
+          'compare-${isMain ? 'main' : 'second'}-${session.book.id}',
         ),
         pageNumber: _currentPage,
         cache: session.cache,
@@ -1529,7 +1829,9 @@ class _ReaderScreenState extends State<ReaderScreen> {
         onZoomChanged: (_) {},
         onZoomScaleChanged: (_) {},
         onSingleTap: _toggleChrome,
-        pageBgYellow: session.book.isMushaf && pageBgYellowNotifier.value,
+        // جاهزية صورة الصفحة الجديدة: تطبيق استعادة موضع
+        // التمرير المحفوظ إن تأخر تصيير هذا النصف.
+        onContentReady: _scheduleCompareScrollRestore,
         keywordsShown: keywordsShownNotifier.value,
         bookId: session.book.id,
         isMushaf: session.book.isMushaf,
@@ -1833,7 +2135,6 @@ class _ReaderScreenState extends State<ReaderScreen> {
               // ضغطة واحدة على الصفحة تُظهر الأشرطة وتخفيها
               // بالتناوب (لا تدخل ملء الشاشة ولا تخرج منه).
               onSingleTap: _toggleChrome,
-              pageBgYellow: session.book.isMushaf && pageBgYellowNotifier.value,
               keywordsShown: keywordsShownNotifier.value,
               bookId: session.book.id,
               isMushaf: session.book.isMushaf,
@@ -1945,10 +2246,9 @@ class _GoToPageDialogState extends State<_GoToPageDialog> {
 /// صفحة واحدة من الكتاب: صورة مصيَّرة مع تكبير باللمس (قرص/نقر مزدوج)
 /// أو بشريط الزوم السفلي (يُشارك مستوى التكبير مع كل الصفحات).
 ///
-/// الصورة نفسها لا تُعدَّل أبدًا (لا حرف ولا كلمة): لون الصفحة
-/// الأصفر طبقة ضرب لونية فوقها (الأبيض يصفرّ والأسود يبقى
-/// أسود)، وإغلاق الكلمات المفتاحية غطاء بلون خلفية الصفحة
-/// فوق شريطها أسفل الصفحة فقط، والوضع الليلي لا يمسّها.
+/// الصورة نفسها لا تُعدَّل أبدًا (لا حرف ولا كلمة) وخلفيتها
+/// بيضاء دائمًا؛ إغلاق الكلمات المفتاحية غطاء أبيض فوق
+/// شريطها أسفل الصفحة فقط، والوضع الليلي لا يمسّها.
 class _BookPage extends StatefulWidget {
   const _BookPage({
     super.key,
@@ -1962,7 +2262,7 @@ class _BookPage extends StatefulWidget {
     this.onSingleTap,
     this.onFlipNext,
     this.onFlipPrevious,
-    this.pageBgYellow = false,
+    this.onContentReady,
     this.keywordsShown = true,
     this.bookId = '',
     this.isMushaf = false,
@@ -1986,8 +2286,9 @@ class _BookPage extends StatefulWidget {
   /// يُستدعى عند ضغطة واحدة (إظهار الأشرطة وإخفاؤها).
   final VoidCallback? onSingleTap;
 
-  /// لون خلفية الصفحة أصفر (للمصحف فقط، من الإعدادات).
-  final bool pageBgYellow;
+  /// يُستدعى مرة عند جاهزية صورة الصفحة الحالية للعرض
+  /// (لاستعادة موضع تمرير المقارنة المحفوظ بعد التقليب).
+  final VoidCallback? onContentReady;
 
   /// الكلمات المفتاحية مفتوحة (من الإعدادات)؛ إغلاقها يخفي
   /// شريطها أسفل صفحة المصحف.
@@ -2035,6 +2336,9 @@ class _BookPageState extends State<_BookPage> {
   double _aspect = 0.62;
   Uint8List? _aspectBytes;
 
+  /// آخر صفحة أُعلنت جاهزية صورتها عبر onContentReady.
+  int? _readyNotifiedPage;
+
   @override
   void initState() {
     super.initState();
@@ -2047,6 +2351,20 @@ class _BookPageState extends State<_BookPage> {
     }
     _zoomController.addListener(_onZoomChanged);
     widget.zoomScale.addListener(_onExternalZoom);
+  }
+
+  @override
+  void didUpdateWidget(_BookPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // نصف المقارنة ثابت المفتاح عبر الصفحات (حفظ موضع
+    // التمرير): صفحة/كتاب جديد يعني طلب تصيير جديد، مع
+    // بقاء نسبة العرض القديمة مؤقتًا حتى لا يقفز ارتفاع
+    // المحتوى وموضع التمرير قبل فكّ صورة الصفحة الجديدة.
+    if (oldWidget.pageNumber != widget.pageNumber ||
+        oldWidget.bookId != widget.bookId) {
+      _readyNotifiedPage = null;
+      widget.onRequestRender();
+    }
   }
 
   @override
@@ -2152,16 +2470,14 @@ class _BookPageState extends State<_BookPage> {
   }
 
   /// لون إطار الواجهة حول الصفحة: رمادي غامق في الليلي
-  /// (الصفحة نفسها كما هي)، ولون الصفحة المختار في النهاري
-  /// للمصحف، ورمادي فاتح للمتون.
+  /// (الصفحة نفسها كما هي)، وأبيض في النهاري للمصحف،
+  /// ورمادي فاتح للمتون.
   Color _frameColor(BuildContext context) {
     if (Theme.of(context).brightness == Brightness.dark) {
       return const Color(0xFF17171A);
     }
     if (!widget.isMushaf) return const Color(0xFFF2F3F5);
-    return widget.pageBgYellow
-        ? UiPrefsStore.pageYellow
-        : UiPrefsStore.pageWhite;
+    return UiPrefsStore.pageWhite;
   }
 
   /// موضع شريط الكلمات المفتاحية ككسور من أبعاد الصورة
@@ -2183,28 +2499,15 @@ class _BookPageState extends State<_BookPage> {
     );
   }
 
-  /// صورة الصفحة كما هي، وفوقها عند الحاجة: طبقة اللون
-  /// الأصفر (ضرب لوني: الأبيض يصفرّ والأسود يبقى أسود فلا
-  /// يتغير حرف) وغطاء الكلمات المفتاحية بلون خلفية الصفحة.
+  /// صورة الصفحة كما هي على خلفية بيضاء، وفوقها عند الحاجة
+  /// غطاء الكلمات المفتاحية الأبيض (للصفحة الأصلية فقط؛
+  /// الصفحة المكبَّرة يخفي خطُّ التصيير شريطها أصلًا).
   Widget _pageImage(Uint8List bytes) {
-    Widget image = Image.memory(
+    final Widget image = Image.memory(
       bytes,
       fit: BoxFit.fill,
       gaplessPlayback: true,
     );
-    // الصفحة المكبَّرة تحمل لون الخلفية وحالة الكلمات
-    // المفتاحية مخبوزين في صورتها من خط التصيير؛ الطبقة
-    // والغطاء هنا للصفحة الأصلية فقط (تكبير النص مغلق)
-    // حتى لا يتضاعف الأثر.
-    if (widget.pageBgYellow && !widget.enlarged) {
-      image = ColorFiltered(
-        colorFilter: const ColorFilter.mode(
-          UiPrefsStore.pageYellow,
-          BlendMode.multiply,
-        ),
-        child: image,
-      );
-    }
     final band =
         widget.keywordsShown || widget.enlarged ? null : _keywordsBand();
     if (band == null) return image;
@@ -2219,11 +2522,7 @@ class _BookPageState extends State<_BookPage> {
               top: constraints.maxHeight * band.top,
               width: constraints.maxWidth * band.width,
               height: constraints.maxHeight * band.height,
-              child: ColoredBox(
-                color: widget.pageBgYellow
-                    ? UiPrefsStore.pageYellow
-                    : UiPrefsStore.pageWhite,
-              ),
+              child: const ColoredBox(color: UiPrefsStore.pageWhite),
             ),
           ],
         );
@@ -2260,6 +2559,14 @@ class _BookPageState extends State<_BookPage> {
             if (mounted && (aspect - _aspect).abs() > 0.001) {
               setState(() => _aspect = aspect);
             }
+          });
+        }
+        if (widget.widthZoom &&
+            widget.onContentReady != null &&
+            _readyNotifiedPage != widget.pageNumber) {
+          _readyNotifiedPage = widget.pageNumber;
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) widget.onContentReady?.call();
           });
         }
         if (widget.widthZoom) {
