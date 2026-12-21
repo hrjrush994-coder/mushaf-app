@@ -12,7 +12,7 @@
 //    بين خطّين متوازيين بلا حدّ مصدرها أو مخفية أصلًا.
 //  - تدقيق هندسي برمجي: 21 مصحفًا × أنواع صفحات
 //    (كاملة/قصيرة/نازلة) × الحالتين، وخيارات بيضاء فقط
-//    مع ترحيل المفتاح القديم وذاكرة صفحات v6.
+//    مع ترحيل المفتاح القديم وذاكرة صفحات v7.
 //  - الكشف العام: صندوق رمادي/أسود/أحمر/فيروزي متقطع،
 //    وصندوق فاتحة العارية المنفصل، وصندوق مكسور الحدّ،
 //    وترويسة تتوقف عند الفجوة، وقصّ فراغ الآيات.
@@ -778,8 +778,8 @@ void main() {
       expect(prefs.getBool('keywords_shown'), isFalse);
     });
 
-    test('ذاكرة الصفحات v6 بلا لون في المفتاح', () {
-      expect(PageDiskCache.cacheVersion, 'v6');
+    test('ذاكرة الصفحات v7 بلا لون في المفتاح', () {
+      expect(PageDiskCache.cacheVersion, 'v7');
       expect(
           PageDiskCache.fileNameFor(
               'warsh', 2, true, const PageRenderOptions()),
@@ -1258,6 +1258,38 @@ void main() {
       expect(bounds.bottom, closeTo(0.919, 0.01));
       // لا سطر إسلام ويب في الصورة الصناعية: الرجوع الاحتياطي.
       expect(bounds.creditBottom, closeTo(bounds.bottom + 0.033, 0.005));
+      image.dispose();
+      picture.dispose();
+    });
+
+    test('سطر آيات كثيف رمادي لا يُظنّ حدَّ صندوق', () async {
+      // انحدار ورش 235/546 (2026-12-21): صف رمادي كثيف
+      // عند y≈0.655 (حواف حروف سطر آيات كثيف عند التصغير)
+      // كان يُكتشف حدًّا أعلى للصندوق فتُقصّ الآيات فوقه
+      // وتختفي أسطر كاملة. الصندوق الحقيقي عند 0.833/0.919.
+      const w = 720;
+      const h = 1018;
+      final recorder = ui.PictureRecorder();
+      final canvas = ui.Canvas(recorder);
+      canvas.drawRect(
+        ui.Rect.fromLTWH(0, 0, w.toDouble(), h.toDouble()),
+        ui.Paint()..color = const ui.Color(0xFFFFFFFF),
+      );
+      final gray = ui.Paint()..color = const ui.Color(0xFFA8A8A8);
+      // سطر الآيات الكثيف المموّه عند 0.655.
+      canvas.drawRect(const ui.Rect.fromLTWH(50, 667, 620, 2), gray);
+      // حدّا الصندوق الحقيقيان.
+      canvas.drawRect(const ui.Rect.fromLTWH(50, 848, 620, 2), gray);
+      canvas.drawRect(const ui.Rect.fromLTWH(50, 935, 620, 2), gray);
+      final picture = recorder.endRecording();
+      final image = await picture.toImage(w, h);
+      final data =
+          await image.toByteData(format: ui.ImageByteFormat.rawRgba);
+      final bounds =
+          detectLegendBounds(data!.buffer.asUint8List(), w, h);
+      expect(bounds.top, closeTo(0.833, 0.01),
+          reason: 'الحد الأعلى هو الصندوق لا سطر الآيات');
+      expect(bounds.bottom, closeTo(0.919, 0.01));
       image.dispose();
       picture.dispose();
     });

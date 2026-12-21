@@ -1125,11 +1125,17 @@ bool _isBorderPixel(int r, int g, int b) {
 ///
 /// صندوق الألوان مستطيل رمادي رفيع الحواف يمتد على معظم عرض
 /// الصفحة؛ حدّاه الأفقيان (الأعلى والأسفل) صفّان فيهما بكسلات
-/// رمادية كثيرة. يُبحث عنهما في الثلث الأسفل من الصفحة.
+/// رمادية كثيرة. يُبحث عن كل حدّ في نافذة ضيقة حول موضعه
+/// المقيس وحده (±0.02) كما في المسار العام — لا مسح مفتوح:
+/// سطر آيات كثيف قد تتجاوز بكسلاته الرمادية (حواف الحروف
+/// المموّهة عند التصغير) العتبة فيُظنّ حدَّ صندوق، فتُقصّ
+/// الآيات فوقه وتختفي أسطر كاملة (ورش 235 عند يوسف على
+/// جهازه و546 في التدقيق، 2026-12-21).
 /// سطر إسلام ويب تحته مباشرة (نص أزرق/أسود).
-/// عند عدم العثور عليهما يُرجَع الموضع القالبي المقيس
+/// عند عدم العثور على حدّ يُستخدم موضعه القالبي المقيس
 /// (0.833 / 0.919 / 0.949) فلا تفشل الصفحة أبدًا — وهو
-/// موضع الصندوق الثابت في الجزء 18 كله (قيس على 342–361).
+/// موضع الصندوق الثابت في المصحف كله (تدقيق 604 صفحة:
+/// الحدّ الأعلى المكتشف 0.833 في كل صفحة سليمة).
 LegendBounds detectLegendBounds(
     Uint8List rgba, int width, int height) {
   const fallback = LegendBounds(top: 0.833, bottom: 0.919, creditBottom: 0.949);
@@ -1145,13 +1151,9 @@ LegendBounds detectLegendBounds(
   bool isBlue(int r, int g, int b) =>
       b > 120 && (b - r) > 60 && (b - g) > 40;
 
-  final y0 = (height * 0.60).round();
-  final y1 = (height * 0.97).round();
   final threshold = (width * 0.35).round();
 
-  int? top;
-  int? bottom;
-  for (var y = y0; y < y1; y++) {
+  int grayRowCount(int y) {
     var grayCount = 0;
     var base = y * width * 4;
     for (var x = 0; x < width; x++) {
@@ -1161,12 +1163,32 @@ LegendBounds detectLegendBounds(
       if (isGray(r, g, b)) grayCount++;
       base += 4;
     }
-    if (grayCount <= threshold) continue;
-    top ??= y;
-    if (y - top > (height * 0.03).round()) bottom = y;
+    return grayCount;
   }
-  if (top == null) return fallback;
-  bottom ??= top;
+
+  // كل حدّ في نافذته حول موضعه المقيس حصرًا: الأعلى أول
+  // صف رمادي كثيف في نافذته، والأسفل آخر صف في نافذته.
+  int? top;
+  for (var y = (height * (0.833 - 0.02)).round();
+      y <= (height * (0.833 + 0.02)).round();
+      y++) {
+    if (grayRowCount(y) > threshold) {
+      top = y;
+      break;
+    }
+  }
+  int? bottom;
+  for (var y = (height * (0.919 + 0.02)).round();
+      y >= (height * (0.919 - 0.02)).round();
+      y--) {
+    if (grayRowCount(y) > threshold) {
+      bottom = y;
+      break;
+    }
+  }
+  if (top == null && bottom == null) return fallback;
+  top ??= (height * 0.833).round();
+  bottom ??= (height * 0.919).round();
   if (bottom <= top) return fallback;
 
   // سطر إسلام ويب: آخر صف تحته فيه نص داكن أو أزرق (دون الأخضر).
@@ -1196,8 +1218,10 @@ LegendBounds detectLegendBounds(
     bottom: bottom / height,
     creditBottom: creditBottom,
   );
-  if (result.top <= 0.05 ||
-      result.bottom <= result.top ||
+  if ((result.top - 0.833).abs() > 0.02 ||
+      (result.bottom - 0.919).abs() > 0.02 ||
+      result.bottom - result.top < 0.05 ||
+      result.bottom - result.top > 0.12 ||
       result.creditBottom <= result.bottom ||
       result.creditBottom > 0.97) {
     return fallback;
