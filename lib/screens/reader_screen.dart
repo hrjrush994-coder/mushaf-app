@@ -18,6 +18,44 @@ import 'settings_screen.dart';
 import 'mutun_search_screen.dart';
 import 'sharh_sheet.dart';
 
+/// قبة نصف دائرية لزرار سهم القائمة: القوس لأعلى والقاعدة
+/// المسطحة لأسفل تستقر على الخط الأزرق أعلى الشريط السفلي
+/// (طلب يوسف 2026-12-21)، لا دائرة كاملة.
+class SemicircleDomeBorder extends ShapeBorder {
+  const SemicircleDomeBorder();
+
+  @override
+  EdgeInsetsGeometry get dimensions => EdgeInsets.zero;
+
+  Path _path(Rect rect) {
+    final radius = rect.width / 2;
+    return Path()
+      ..moveTo(rect.left, rect.bottom)
+      ..arcTo(
+        Rect.fromCircle(
+          center: Offset(rect.center.dx, rect.bottom),
+          radius: radius,
+        ),
+        3.141592653589793,
+        3.141592653589793,
+        false,
+      )
+      ..close();
+  }
+
+  @override
+  Path getInnerPath(Rect rect, {TextDirection? textDirection}) => _path(rect);
+
+  @override
+  Path getOuterPath(Rect rect, {TextDirection? textDirection}) => _path(rect);
+
+  @override
+  void paint(Canvas canvas, Rect rect, {TextDirection? textDirection}) {}
+
+  @override
+  ShapeBorder scale(double t) => this;
+}
+
 /// اسم السورة التي تقع فيها [page] (حسب بداية كل سورة في المصحف المدني).
 String surahNameForPage(int page) {
   var name = surahs.first.name;
@@ -1511,6 +1549,50 @@ class _ReaderScreenState extends State<ReaderScreen> {
               if (!hideChrome) _buildBottomControls(),
             ],
           ),
+          // سهم القائمة الأوسط: قبة نصف دائرية قاعدتها المسطحة
+          // على الخط الأزرق عند الحافة العليا للشريط السفلي
+          // بالضبط (ارتفاع الشريط 48 + حافة الأمان السفلية).
+          if (!hideChrome)
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 47 + MediaQuery.of(context).padding.bottom,
+              child: Center(
+                child: Material(
+                  color: Theme.of(context).brightness == Brightness.dark
+                      ? const Color(0xFFD9A441)
+                      : const Color(0xFF0B6B4F),
+                  elevation: 3,
+                  clipBehavior: Clip.antiAlias,
+                  shape: const SemicircleDomeBorder(),
+                  child: InkWell(
+                    customBorder: const SemicircleDomeBorder(),
+                    onTap: () =>
+                        setState(() => _quickMenuOpen = !_quickMenuOpen),
+                    child: SizedBox(
+                      width: 56,
+                      height: 28,
+                      child: Align(
+                        alignment: const Alignment(0, 0.55),
+                        child: AnimatedRotation(
+                          turns: _quickMenuOpen ? 0.5 : 0,
+                          duration: const Duration(milliseconds: 320),
+                          curve: Curves.easeInOutCubic,
+                          child: Icon(
+                            Icons.keyboard_arrow_up,
+                            color:
+                                Theme.of(context).brightness == Brightness.dark
+                                    ? const Color(0xFF081A33)
+                                    : Colors.white,
+                            size: 26,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
           // زرار الخروج من ملء الشاشة أسفل يمين الشاشة، وهو
           // وحده مخرج ملء الشاشة؛ ضغطة الصفحة لا تخرج منه.
           if (_fullScreen && hideChrome)
@@ -1561,7 +1643,15 @@ class _ReaderScreenState extends State<ReaderScreen> {
       children: [
         _buildQuickMenuPanel(),
         Container(
-          color: dark ? const Color(0xFF0E2447) : const Color(0xFFF5F5F0),
+          decoration: BoxDecoration(
+            color: dark ? const Color(0xFF0E2447) : const Color(0xFFF5F5F0),
+            border: Border(
+              top: BorderSide(
+                color: dark ? const Color(0xFF6FB1E8) : const Color(0xFF0B6B4F),
+                width: 2,
+              ),
+            ),
+          ),
           padding: const EdgeInsets.symmetric(horizontal: 4),
           child: SafeArea(
             top: false,
@@ -1666,33 +1756,6 @@ class _ReaderScreenState extends State<ReaderScreen> {
                       ),
                     ),
                   ],
-                ),
-                // سهم أوسط يفتح قائمة التنقّل منزلقة من الأسفل
-                // ويغلقها، وينقلب اتجاهه مع حالتها.
-                Material(
-                  color:
-                      dark ? const Color(0xFFD9A441) : const Color(0xFF0B6B4F),
-                  shape: const CircleBorder(),
-                  elevation: 3,
-                  child: InkWell(
-                    customBorder: const CircleBorder(),
-                    onTap: () =>
-                        setState(() => _quickMenuOpen = !_quickMenuOpen),
-                    child: SizedBox(
-                      width: 42,
-                      height: 42,
-                      child: AnimatedRotation(
-                        turns: _quickMenuOpen ? 0.5 : 0,
-                        duration: const Duration(milliseconds: 320),
-                        curve: Curves.easeInOutCubic,
-                        child: Icon(
-                          Icons.keyboard_arrow_up,
-                          color: dark ? const Color(0xFF081A33) : Colors.white,
-                          size: 28,
-                        ),
-                      ),
-                    ),
-                  ),
                 ),
               ],
             ),
