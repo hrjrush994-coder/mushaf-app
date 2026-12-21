@@ -35,17 +35,17 @@ void main() {
                   ),
                 ),
               ),
-              Positioned(
+              const Positioned(
                 left: 0,
                 right: 0,
                 bottom: 47,
                 child: Center(
                   child: Material(
-                    color: const Color(0xFFD9A441),
+                    color: Color(0xFFD9A441),
                     elevation: 3,
                     clipBehavior: Clip.antiAlias,
-                    shape: const SemicircleDomeBorder(),
-                    child: const SizedBox(
+                    shape: SemicircleDomeBorder(),
+                    child: SizedBox(
                       width: 56,
                       height: 28,
                       child: Align(
