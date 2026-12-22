@@ -32,6 +32,24 @@ void main() {
     expect((await BookmarkStore.lastMatn())?.bookId, 'jazariyyah');
   });
 
+  test('حذف علامة واحدة لا يمس الباقي، وحذف الكل يمسح الأربع', () async {
+    await BookmarkStore.set(BookmarkKind.mark1, 'hafs', 10);
+    await BookmarkStore.set(BookmarkKind.mark2, 'warsh', 20);
+    await BookmarkStore.set(BookmarkKind.wird, 'qaloon', 30);
+    await BookmarkStore.set(BookmarkKind.ijazah, 'hafs', 40);
+
+    await BookmarkStore.clear(BookmarkKind.mark1);
+    expect(await BookmarkStore.get(BookmarkKind.mark1), isNull);
+    expect((await BookmarkStore.get(BookmarkKind.mark2))?.page, 20);
+    expect((await BookmarkStore.get(BookmarkKind.wird))?.page, 30);
+    expect((await BookmarkStore.get(BookmarkKind.ijazah))?.page, 40);
+
+    await BookmarkStore.clearAll();
+    for (final kind in BookmarkKind.values) {
+      expect(await BookmarkStore.get(kind), isNull);
+    }
+  });
+
   test('توافق: آخر موضع عام قديم يُستخدم لقسمه فقط', () async {
     SharedPreferences.setMockInitialValues(<String, Object>{
       'last_opened_book': 'qaloon',

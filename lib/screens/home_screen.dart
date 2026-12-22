@@ -422,6 +422,57 @@ class _HomeScreenState extends State<HomeScreen>
     );
   }
 
+  Future<bool> _confirmDeleteBookmark(String title, String message) async {
+    final result = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(title),
+        content: Text(message),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('إلغاء'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('حذف'),
+          ),
+        ],
+      ),
+    );
+    return result ?? false;
+  }
+
+  Future<void> _deleteBookmark(BookmarkKind kind) async {
+    final confirmed = await _confirmDeleteBookmark(
+      'حذف ${kind.label}؟',
+      'هتتمسح العلامة دي بس، وباقي العلامات زي ما هي.',
+    );
+    if (!confirmed) return;
+    await BookmarkStore.clear(kind);
+    await _reload();
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('تم حذف ${kind.label}')),
+      );
+    }
+  }
+
+  Future<void> _deleteAllBookmarks() async {
+    final confirmed = await _confirmDeleteBookmark(
+      'حذف الأربع علامات؟',
+      'علامة 1 وعلامة 2 والورد والإجازة هيتمسحوا كلهم.',
+    );
+    if (!confirmed) return;
+    await BookmarkStore.clearAll();
+    await _reload();
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('تم حذف الأربع علامات')),
+      );
+    }
+  }
+
   String _bookmarkDetail(Bookmark bookmark) {
     final book = findBook(bookmark.bookId);
     final name = book?.title ?? '';
@@ -457,7 +508,13 @@ class _HomeScreenState extends State<HomeScreen>
                 ),
               ),
             ),
-            const SizedBox(height: 8),
+            const Padding(
+              padding: EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+              child: Text(
+                'اضغط مطوّلًا على أي علامة لحذفها',
+                style: TextStyle(fontSize: 13),
+              ),
+            ),
             for (final item in items)
               _bookmarkDrawerTile(
                 icon: item.icon,
@@ -472,7 +529,21 @@ class _HomeScreenState extends State<HomeScreen>
                         Navigator.of(context).pop();
                         _openBookmark(item.bookmark!);
                       },
+                onLongPress: item.bookmark == null
+                    ? null
+                    : () => _deleteBookmark(item.kind),
               ),
+            if (items.any((item) => item.bookmark != null)) ...[
+              const SizedBox(height: 12),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                child: OutlinedButton.icon(
+                  onPressed: _deleteAllBookmarks,
+                  icon: const Icon(Icons.delete_outline),
+                  label: const Text('حذف الأربع علامات'),
+                ),
+              ),
+            ],
           ],
         ),
       ),
@@ -485,12 +556,14 @@ class _HomeScreenState extends State<HomeScreen>
     required String detail,
     required Color color,
     required VoidCallback? onTap,
+    VoidCallback? onLongPress,
   }) {
     final enabled = onTap != null;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
       child: InkWell(
         onTap: onTap,
+        onLongPress: onLongPress,
         borderRadius: BorderRadius.circular(14),
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),

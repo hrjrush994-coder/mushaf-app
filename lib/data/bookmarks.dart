@@ -219,6 +219,34 @@ class BookmarkStore {
     }
   }
 
+  static Future<void> _clear(String bookKey, String pageKey) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove(bookKey);
+    await prefs.remove(pageKey);
+  }
+
+  /// يحذف إشارة من نوع [kind] فقط، من غير ما يمس باقي العلامات
+  /// أو آخر صفحة قراءة.
+  static Future<void> clear(BookmarkKind kind) async {
+    switch (kind) {
+      case BookmarkKind.mark1:
+        return _clear(_mark1BookKey, _mark1PageKey);
+      case BookmarkKind.mark2:
+        return _clear(_mark2BookKey, _mark2PageKey);
+      case BookmarkKind.wird:
+        return _clear(_wirdBookKey, _wirdPageKey);
+      case BookmarkKind.ijazah:
+        return _clear(_ijazahBookKey, _ijazahPageKey);
+    }
+  }
+
+  /// يحذف العلامات الأربع كلها.
+  static Future<void> clearAll() async {
+    for (final kind in BookmarkKind.values) {
+      await clear(kind);
+    }
+  }
+
   static Future<Bookmark?> wird() async {
     return _get(_wirdBookKey, _wirdPageKey);
   }
