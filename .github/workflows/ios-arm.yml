@@ -1,0 +1,53 @@
+name: Build iOS IPA (unsigned)
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build-ios:
+    name: Build unsigned IPA
+    # macos-15: the arm64 macOS runner pool was not acquirable on
+    # 2026-12-07 (3 consecutive runs cancelled after 15 min with zero
+    # steps: "job was not acquired by Runner"). Intel pool is separate.
+    runs-on: macos-15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.35.7'
+          channel: stable
+          cache: true
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Analyze
+        run: flutter analyze
+
+      - name: Build iOS (no codesign)
+        run: flutter build ios --release --no-codesign
+
+      - name: Package IPA
+        run: |
+          mkdir -p Payload
+          cp -r build/ios/iphoneos/Runner.app Payload/
+          # v2.6.0: ship WITHOUT the widget app extension
+          # (MushafWidget.appex), per Yousef's order 2026-12-10
+          # ("بلاش ويدجيت"). The extension target, its source
+          # (ios/MushafWidget/) and its App Group registration stay
+          # in the repo — delete these lines to ship it again.
+          rm -rf Payload/Runner.app/PlugIns/MushafWidget.appex
+          rmdir Payload/Runner.app/PlugIns 2>/dev/null || true
+          ls Payload/Runner.app/PlugIns/ 2>/dev/null || echo "no PlugIns left (extension removed)"
+          zip -r Mushaf.ipa Payload
+          ls -lh Mushaf.ipa
+
+      - name: Upload IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Mushaf-ipa
+          path: Mushaf.ipa
+          retention-days: 30
