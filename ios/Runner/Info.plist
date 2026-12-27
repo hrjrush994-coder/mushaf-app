@@ -14,58 +14,47 @@
 	<dict>
 		<key>CFBundleAlternateIcons</key>
 		<dict>
-			<key>AppIconBurgundy</key>
+			<key>AppIconKaaba</key>
 			<dict>
 				<key>CFBundleIconFiles</key>
 				<array>
-					<string>AppIconBurgundy</string>
+					<string>AppIconKaaba</string>
 				</array>
 				<key>CFBundleIconName</key>
-				<string>AppIconBurgundy</string>
+				<string>AppIconKaaba</string>
 				<key>UIPrerenderedIcon</key>
 				<false/>
 			</dict>
-			<key>AppIconSunset</key>
+			<key>AppIconTasbih</key>
 			<dict>
 				<key>CFBundleIconFiles</key>
 				<array>
-					<string>AppIconSunset</string>
+					<string>AppIconTasbih</string>
 				</array>
 				<key>CFBundleIconName</key>
-				<string>AppIconSunset</string>
+				<string>AppIconTasbih</string>
 				<key>UIPrerenderedIcon</key>
 				<false/>
 			</dict>
-			<key>AppIconTeal</key>
+			<key>AppIconPages</key>
 			<dict>
 				<key>CFBundleIconFiles</key>
 				<array>
-					<string>AppIconTeal</string>
+					<string>AppIconPages</string>
 				</array>
 				<key>CFBundleIconName</key>
-				<string>AppIconTeal</string>
+				<string>AppIconPages</string>
 				<key>UIPrerenderedIcon</key>
 				<false/>
 			</dict>
-			<key>AppIconTurquoise</key>
+			<key>AppIconDome</key>
 			<dict>
 				<key>CFBundleIconFiles</key>
 				<array>
-					<string>AppIconTurquoise</string>
+					<string>AppIconDome</string>
 				</array>
 				<key>CFBundleIconName</key>
-				<string>AppIconTurquoise</string>
-				<key>UIPrerenderedIcon</key>
-				<false/>
-			</dict>
-			<key>AppIconViolet</key>
-			<dict>
-				<key>CFBundleIconFiles</key>
-				<array>
-					<string>AppIconViolet</string>
-				</array>
-				<key>CFBundleIconName</key>
-				<string>AppIconViolet</string>
+				<string>AppIconDome</string>
 				<key>UIPrerenderedIcon</key>
 				<false/>
 			</dict>
@@ -86,58 +75,47 @@
 	<dict>
 		<key>CFBundleAlternateIcons</key>
 		<dict>
-			<key>AppIconBurgundy</key>
+			<key>AppIconKaaba</key>
 			<dict>
 				<key>CFBundleIconFiles</key>
 				<array>
-					<string>AppIconBurgundy</string>
+					<string>AppIconKaaba</string>
 				</array>
 				<key>CFBundleIconName</key>
-				<string>AppIconBurgundy</string>
+				<string>AppIconKaaba</string>
 				<key>UIPrerenderedIcon</key>
 				<false/>
 			</dict>
-			<key>AppIconSunset</key>
+			<key>AppIconTasbih</key>
 			<dict>
 				<key>CFBundleIconFiles</key>
 				<array>
-					<string>AppIconSunset</string>
+					<string>AppIconTasbih</string>
 				</array>
 				<key>CFBundleIconName</key>
-				<string>AppIconSunset</string>
+				<string>AppIconTasbih</string>
 				<key>UIPrerenderedIcon</key>
 				<false/>
 			</dict>
-			<key>AppIconTeal</key>
+			<key>AppIconPages</key>
 			<dict>
 				<key>CFBundleIconFiles</key>
 				<array>
-					<string>AppIconTeal</string>
+					<string>AppIconPages</string>
 				</array>
 				<key>CFBundleIconName</key>
-				<string>AppIconTeal</string>
+				<string>AppIconPages</string>
 				<key>UIPrerenderedIcon</key>
 				<false/>
 			</dict>
-			<key>AppIconTurquoise</key>
+			<key>AppIconDome</key>
 			<dict>
 				<key>CFBundleIconFiles</key>
 				<array>
-					<string>AppIconTurquoise</string>
+					<string>AppIconDome</string>
 				</array>
 				<key>CFBundleIconName</key>
-				<string>AppIconTurquoise</string>
-				<key>UIPrerenderedIcon</key>
-				<false/>
-			</dict>
-			<key>AppIconViolet</key>
-			<dict>
-				<key>CFBundleIconFiles</key>
-				<array>
-					<string>AppIconViolet</string>
-				</array>
-				<key>CFBundleIconName</key>
-				<string>AppIconViolet</string>
+				<string>AppIconDome</string>
 				<key>UIPrerenderedIcon</key>
 				<false/>
 			</dict>

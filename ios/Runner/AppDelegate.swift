@@ -52,9 +52,9 @@ import UIKit
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)
   }
 
-  /// أسماء الأيقونات البديلة المعلنة للتطبيق (null = الأصلية).
+  /// أسماء الأيقونات البديلة المعلنة للتطبيق (null = الفانوس الأساسية).
   static let alternateIconNames: Set<String> = [
-    "AppIconTeal", "AppIconBurgundy", "AppIconViolet", "AppIconTurquoise", "AppIconSunset",
+    "AppIconKaaba", "AppIconTasbih", "AppIconPages", "AppIconDome",
   ]
 
   /// تبديل أيقونة الشاشة الرئيسية؛ أي فشل يرجع FlutterError

@@ -361,25 +361,6 @@ class _HomeScreenState extends State<HomeScreen>
       ),
       body: Column(
         children: [
-          // Header banner: سطر العدد فقط؛ علامات الحفظ في
-          // الدرج الجانبي حتى لا تأخذ من الشاشة الرئيسية.
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 16),
-            decoration: BoxDecoration(
-              // ليلي: أخضر رمادي غامق هادئ بدل الأخضر الصريح.
-              color: _dark ? const Color(0xFF16305C) : green,
-              borderRadius: const BorderRadius.only(
-                bottomLeft: Radius.circular(24),
-                bottomRight: Radius.circular(24),
-              ),
-            ),
-            child: const Text(
-              '21 مصحفًا بروايات القراءات العشر • 3 متون',
-              textAlign: TextAlign.center,
-              style: TextStyle(color: Colors.white70, fontSize: 13),
-            ),
-          ),
           // تحذير انتهاء شهادة AltStore (يظهر قبل الانتهاء بيومين).
           if (_certWarning != null && !_certDismissed)
             Container(

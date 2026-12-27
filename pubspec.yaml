@@ -1,7 +1,7 @@
 name: mushaf
 description: مصاحف القراءات العشر — 21 مصحفًا بروايات القراءات العشر مع قسم المتون.
 publish_to: 'none'
-version: 2.10.3+18
+version: 2.11.0+19
 
 environment:
   sdk: ^3.5.0
@@ -33,13 +33,12 @@ flutter:
   uses-material-design: true
 
   assets:
-    # أيقونات التطبيق (الأصلية والبدائل) لمنتقي الإعدادات.
+    # أيقونات التطبيق (الفانوس الأساسية + الكعبة/السبحة/الصفحات/القبة) لمنتقي الإعدادات.
     - assets/icon/icon.png
-    - assets/icon/icon-teal.png
-    - assets/icon/icon-burgundy.png
-    - assets/icon/icon-violet.png
-    - assets/icon/icon-turquoise.png
-    - assets/icon/icon-sunset.png
+    - assets/icon/icon-kaaba.png
+    - assets/icon/icon-tasbih.png
+    - assets/icon/icon-pages.png
+    - assets/icon/icon-dome.png
     - assets/mushaf-01-qaloon.pdf
     - assets/mushaf-02-warsh.pdf
     - assets/mushaf-03-albuzi.pdf

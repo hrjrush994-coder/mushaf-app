@@ -77,7 +77,7 @@ final ValueNotifier<bool> keywordsShownNotifier = ValueNotifier<bool>(true);
 
 /// خيار أيقونة لشاشة الآيفون الرئيسية. [nativeName] هو اسم
 /// مجموعة الأيقونة البديلة في كتالوج الأصول
-/// (`AppIconTeal.appiconset` مثلًا) كما هو معلَن في Info.plist
+/// (`AppIconKaaba.appiconset` مثلًا) كما هو معلَن في Info.plist
 /// وإعدادات البناء؛ null = الأيقونة الأصلية الأساسية.
 class AppIconOption {
   const AppIconOption({
@@ -91,31 +91,28 @@ class AppIconOption {
   final String asset;
 }
 
-/// الأيقونات المعروضة في الإعدادات: الأصلية + أربع بدائل
-/// مولّدة من نفس رسم الأيقونة الأصلية بألوان مختلفة.
+/// الأيقونات المعروضة في الإعدادات: الفانوس الأساسية +
+/// أربع بدائل (الكعبة، السبحة، الصفحات، القبة) — اختارها
+/// يوسف 2026-12-27 وحُذفت كل الأيقونات القديمة.
 const List<AppIconOption> appIconOptions = <AppIconOption>[
   AppIconOption(
-      nativeName: null, label: 'الأصلية', asset: 'assets/icon/icon.png'),
+      nativeName: null, label: 'الفانوس', asset: 'assets/icon/icon.png'),
   AppIconOption(
-      nativeName: 'AppIconTeal',
-      label: 'خضراء مزرقة',
-      asset: 'assets/icon/icon-teal.png'),
+      nativeName: 'AppIconKaaba',
+      label: 'الكعبة',
+      asset: 'assets/icon/icon-kaaba.png'),
   AppIconOption(
-      nativeName: 'AppIconBurgundy',
-      label: 'عنابية',
-      asset: 'assets/icon/icon-burgundy.png'),
+      nativeName: 'AppIconTasbih',
+      label: 'السبحة',
+      asset: 'assets/icon/icon-tasbih.png'),
   AppIconOption(
-      nativeName: 'AppIconViolet',
-      label: 'بنفسجية',
-      asset: 'assets/icon/icon-violet.png'),
+      nativeName: 'AppIconPages',
+      label: 'الصفحات',
+      asset: 'assets/icon/icon-pages.png'),
   AppIconOption(
-      nativeName: 'AppIconTurquoise',
-      label: 'فيروزية',
-      asset: 'assets/icon/icon-turquoise.png'),
-  AppIconOption(
-      nativeName: 'AppIconSunset',
-      label: 'غروب',
-      asset: 'assets/icon/icon-sunset.png'),
+      nativeName: 'AppIconDome',
+      label: 'القبة',
+      asset: 'assets/icon/icon-dome.png'),
 ];
 
 /// خطأ تغيير أيقونة التطبيق، برسالة عربية جاهزة للعرض.

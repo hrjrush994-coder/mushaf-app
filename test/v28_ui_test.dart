@@ -140,18 +140,17 @@ void main() {
   });
 
   group('أيقونات التطبيق البديلة', () {
-    test('خمسة خيارات: أصلية + أربع بدائل بأسماء معلنة وملفات موجودة', () {
-      expect(appIconOptions.length, 6);
+    test('خمسة خيارات: فانوس أساسية + أربع بدائل بأسماء معلنة وملفات موجودة', () {
+      expect(appIconOptions.length, 5);
       expect(appIconOptions.first.nativeName, isNull);
       final names = appIconOptions.skip(1).map((o) => o.nativeName).toList();
       expect(
         names,
         <String>[
-          'AppIconTeal',
-          'AppIconBurgundy',
-          'AppIconViolet',
-          'AppIconTurquoise',
-          'AppIconSunset',
+          'AppIconKaaba',
+          'AppIconTasbih',
+          'AppIconPages',
+          'AppIconDome',
         ],
       );
       for (final option in appIconOptions) {
@@ -231,12 +230,11 @@ void main() {
     // منتقي الأيقونة بخياراته الخمسة.
     expect(find.text('أيقونة التطبيق'), findsOneWidget);
     for (final label in <String>[
-      'الأصلية',
-      'خضراء مزرقة',
-      'عنابية',
-      'بنفسجية',
-      'فيروزية',
-      'غروب',
+      'الفانوس',
+      'الكعبة',
+      'السبحة',
+      'الصفحات',
+      'القبة',
     ]) {
       expect(find.text(label), findsOneWidget, reason: label);
     }
@@ -276,11 +274,11 @@ void main() {
     await tester.pumpAndSettle();
 
     // اختيار الذهبية: تتبدل فعليًا ويُحفظ الاختيار.
-    await tester.tap(find.text('خضراء مزرقة'));
+    await tester.tap(find.text('الكعبة'));
     await tester.pumpAndSettle();
-    expect(systemIcon, 'AppIconTeal');
+    expect(systemIcon, 'AppIconKaaba');
     var prefs = await SharedPreferences.getInstance();
-    expect(prefs.getString(AppIconStore.prefsKey), 'AppIconTeal');
+    expect(prefs.getString(AppIconStore.prefsKey), 'AppIconKaaba');
     expect(find.textContaining('تم تغيير أيقونة التطبيق'), findsOneWidget);
     // إفساح المجال لرسالة الخطأ التالية (الرسائل تتتابع).
     await tester.pump(const Duration(seconds: 5));
@@ -288,11 +286,11 @@ void main() {
 
     // فشل تبديل الليلية: رسالة خطأ والاختيار المحفوظ كما هو.
     failNext = true;
-    await tester.tap(find.text('بنفسجية'));
+    await tester.tap(find.text('السبحة'));
     await tester.pumpAndSettle();
-    expect(systemIcon, 'AppIconTeal');
+    expect(systemIcon, 'AppIconKaaba');
     prefs = await SharedPreferences.getInstance();
-    expect(prefs.getString(AppIconStore.prefsKey), 'AppIconTeal');
+    expect(prefs.getString(AppIconStore.prefsKey), 'AppIconKaaba');
     expect(
       find.text('تعذّر تغيير أيقونة التطبيق، حاول مرة أخرى.'),
       findsOneWidget,
