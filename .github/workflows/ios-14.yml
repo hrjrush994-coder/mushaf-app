@@ -9,7 +9,7 @@ jobs:
     # macos-15: the arm64 macOS runner pool was not acquirable on
     # 2026-12-07 (3 consecutive runs cancelled after 15 min with zero
     # steps: "job was not acquired by Runner"). Intel pool is separate.
-    runs-on: macos-14
+    runs-on: macos-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v4
