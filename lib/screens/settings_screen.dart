@@ -7,6 +7,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../data/bookmarks.dart';
+import '../data/books.dart';
 import '../data/enlarged_text.dart';
 import '../data/launch_mode.dart';
 
@@ -409,6 +411,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   // أيقونة الشاشة الرئيسية الحالية (null = الأصلية)، وحارس
   // أثناء تبديلها حتى لا تتداخل نقرتان.
   String? _appIconName;
+  Map<BookmarkKind, Bookmark?> _marks = <BookmarkKind, Bookmark?>{};
   bool _changingAppIcon = false;
 
   @override
@@ -438,6 +441,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     AppIconStore.currentName().then((name) {
       if (mounted) setState(() => _appIconName = name);
     });
+    _loadMarks();
   }
 
   Future<void> _setAppIcon(AppIconOption option) async {
@@ -461,6 +465,49 @@ class _SettingsScreenState extends State<SettingsScreen> {
     }
   }
 
+  Future<void> _loadMarks() async {
+    final marks = <BookmarkKind, Bookmark?>{};
+    for (final kind in BookmarkKind.values) {
+      marks[kind] = await BookmarkStore.get(kind);
+    }
+    if (mounted) setState(() => _marks = marks);
+  }
+
+  Future<void> _deleteMark(BookmarkKind kind) async {
+    await BookmarkStore.clear(kind);
+    await _loadMarks();
+  }
+
+  Future<void> _deleteAllMarks() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('حذف الأربع علامات؟'),
+        content: const Text(
+          'سيتم حذف علامة 1 وعلامة 2 والورد والإجازة كلها.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('إلغاء'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('حذف'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    await BookmarkStore.clearAll();
+    await _loadMarks();
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('تم حذف الأربع علامات')),
+      );
+    }
+  }
+
   Future<void> _setMode(LaunchMode mode) async {
     setState(() => _mode = mode);
     await LaunchModeStore.set(mode);
@@ -468,46 +515,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    // لون التمييز من الثيم: أخضر في النهاري، وأخضر مزرقّ فاتح
-    // على الرمادي الغامق في الليلي.
     final green = Theme.of(context).colorScheme.primary;
     return Scaffold(
       appBar: AppBar(title: const Text('الإعدادات')),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          const _SectionTitle('عند فتح التطبيق'),
-          Card(
-            child: RadioGroup<LaunchMode>(
-              groupValue: _loaded ? _mode : null,
-              onChanged: (mode) {
-                if (mode != null) _setMode(mode);
-              },
-              child: Column(
-                children: [
-                  RadioListTile<LaunchMode>(
-                    title: const Text('فتح آخر موضع'),
-                    subtitle: const Text(
-                      'يفتح التطبيق على آخر مصحف أو متن قُرئ، وعلى صفحته.',
-                    ),
-                    value: LaunchMode.last,
-                    activeColor: green,
-                  ),
-                  const Divider(height: 1),
-                  RadioListTile<LaunchMode>(
-                    title: const Text('فتح الشاشة الرئيسية'),
-                    subtitle: const Text(
-                      'يفتح التطبيق دائمًا على قائمة المصاحف والمتون.',
-                    ),
-                    value: LaunchMode.home,
-                    activeColor: green,
-                  ),
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(height: 24),
-          const _SectionTitle('المظهر والصفحة'),
+          // 1) المظهر: الوضع الليلي وثيماته الستة + أيقونة التطبيق.
+          const _SectionTitle('المظهر', Icons.palette_outlined),
           Card(
             child: Column(
               children: [
@@ -555,6 +570,49 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ),
                 ),
                 const Divider(height: 1),
+                Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'أيقونة التطبيق',
+                        style: TextStyle(fontWeight: FontWeight.bold),
+                      ),
+                      const SizedBox(height: 4),
+                      const Text(
+                        'اختر شكل أيقونة التطبيق على الشاشة الرئيسية للآيفون.',
+                      ),
+                      const SizedBox(height: 16),
+                      Wrap(
+                        spacing: 16,
+                        runSpacing: 16,
+                        children: [
+                          for (final option in appIconOptions)
+                            _AppIconChoice(
+                              option: option,
+                              selected: option.nativeName == _appIconName,
+                              enabled: !_changingAppIcon,
+                              onTap: () => _setAppIcon(option),
+                            ),
+                        ],
+                      ),
+                      if (_changingAppIcon) ...[
+                        const SizedBox(height: 16),
+                        const LinearProgressIndicator(),
+                      ],
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 24),
+          // 2) المصحف والقراءة.
+          const _SectionTitle('المصحف والقراءة', Icons.menu_book_outlined),
+          Card(
+            child: Column(
+              children: [
                 VisibleSwitchListTile(
                   title: const Text('الكلمات المفتاحية'),
                   subtitle: Text(
@@ -580,66 +638,134 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     await UiPrefsStore.setRiwayaSubtitleShown(value);
                   },
                 ),
+                const Divider(height: 1),
+                VisibleSwitchListTile(
+                  title: const Text('تكبير نص المصاحف'),
+                  subtitle: const Text(
+                    'يكبّر نص صفحات المصاحف الواحد والعشرين كلها مع بقاء إطار كل مصحف وصندوق ألوانه، لتسهيل القراءة. أوقفها للعودة للعرض العادي.',
+                  ),
+                  value: _enlarged,
+                  onChanged: (value) async {
+                    setState(() => _enlarged = value);
+                    await EnlargedTextStore.set(value);
+                  },
+                ),
+                const Divider(height: 1),
+                const ListTile(
+                  leading: Icon(Icons.contrast_outlined),
+                  title: Text('خلفية الصفحة'),
+                  subtitle: Text(
+                    'بيضاء دائمًا؛ صفحات المصاحف والمتون لا يغيّرها أي ثيم.',
+                  ),
+                ),
               ],
             ),
           ),
           const SizedBox(height: 24),
-          const _SectionTitle('أيقونة التطبيق'),
+          // 3) العلامات والحفظ: الأربع علامات وحذفها.
+          const _SectionTitle('العلامات والحفظ', Icons.bookmark_outline),
           Card(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text(
-                    'اختر شكل أيقونة التطبيق على الشاشة الرئيسية للآيفون.',
+            child: Column(
+              children: [
+                for (final kind in BookmarkKind.values) ...[
+                  ListTile(
+                    leading: Icon(
+                      Icons.bookmark,
+                      color: Color(kind.colorValue),
+                    ),
+                    title: Text(kind.label),
+                    subtitle: Text(
+                      _marks[kind] == null
+                          ? 'غير محفوظة'
+                          : '${findBook(_marks[kind]!.bookId)?.title ?? _marks[kind]!.bookId} — صفحة ${_marks[kind]!.page}',
+                    ),
+                    trailing: _marks[kind] == null
+                        ? null
+                        : IconButton(
+                            icon: const Icon(Icons.delete_outline),
+                            tooltip: 'حذف ${kind.label}',
+                            onPressed: () => _deleteMark(kind),
+                          ),
                   ),
-                  const SizedBox(height: 16),
-                  Wrap(
-                    spacing: 16,
-                    runSpacing: 16,
+                  const Divider(height: 1),
+                ],
+                ListTile(
+                  leading: const Icon(Icons.delete_sweep_outlined),
+                  title: const Text('حذف الأربع علامات'),
+                  onTap: _deleteAllMarks,
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 24),
+          // 4) المتون والشرح.
+          const _SectionTitle('المتون والشرح', Icons.library_books_outlined),
+          Card(
+            child: Column(
+              children: [
+                ListTile(
+                  leading: Icon(Icons.menu_book_outlined, color: green),
+                  title: const Text('شروح المتون ومصادرها'),
+                  subtitle: const Text(
+                    'الوافي في شرح الشاطبية، والمنح الفكرية في شرح الجزرية، وفتح ذي الجلال في شرح تحفة الأطفال — تفاصيلها في لمحة والمصادر.',
+                  ),
+                  trailing: const Icon(Icons.chevron_left),
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => const _AboutScreen()),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 24),
+          // 5) عام: عند فتح التطبيق + لمحة والمصادر.
+          const _SectionTitle('عام', Icons.settings_outlined),
+          Card(
+            child: Column(
+              children: [
+                RadioGroup<LaunchMode>(
+                  groupValue: _loaded ? _mode : null,
+                  onChanged: (mode) {
+                    if (mode != null) _setMode(mode);
+                  },
+                  child: Column(
                     children: [
-                      for (final option in appIconOptions)
-                        _AppIconChoice(
-                          option: option,
-                          selected: option.nativeName == _appIconName,
-                          enabled: !_changingAppIcon,
-                          onTap: () => _setAppIcon(option),
+                      const ListTile(
+                        title: Text(
+                          'عند فتح التطبيق',
+                          style: TextStyle(fontWeight: FontWeight.bold),
                         ),
+                      ),
+                      RadioListTile<LaunchMode>(
+                        title: const Text('فتح آخر موضع'),
+                        subtitle: const Text(
+                          'يفتح التطبيق على آخر مصحف أو متن قُرئ، وعلى صفحته.',
+                        ),
+                        value: LaunchMode.last,
+                        activeColor: green,
+                      ),
+                      const Divider(height: 1),
+                      RadioListTile<LaunchMode>(
+                        title: const Text('فتح الشاشة الرئيسية'),
+                        subtitle: const Text(
+                          'يفتح التطبيق دائمًا على قائمة المصاحف والمتون.',
+                        ),
+                        value: LaunchMode.home,
+                        activeColor: green,
+                      ),
                     ],
                   ),
-                  if (_changingAppIcon) ...[
-                    const SizedBox(height: 16),
-                    const LinearProgressIndicator(),
-                  ],
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(height: 24),
-          const _SectionTitle('تكبير نص المصحف'),
-          Card(
-            child: VisibleSwitchListTile(
-              title: const Text('تكبير نص المصاحف'),
-              subtitle: const Text(
-                'يكبّر نص صفحات المصاحف الواحد والعشرين كلها مع بقاء إطار كل مصحف وصندوق ألوانه، لتسهيل القراءة. أوقفها للعودة للعرض العادي.',
-              ),
-              value: _enlarged,
-              onChanged: (value) async {
-                setState(() => _enlarged = value);
-                await EnlargedTextStore.set(value);
-              },
-            ),
-          ),
-          const SizedBox(height: 24),
-          Card(
-            child: ListTile(
-              leading: Icon(Icons.info_outline, color: green),
-              title: const Text('لمحة'),
-              trailing: const Icon(Icons.chevron_left),
-              onTap: () => Navigator.of(context).push(
-                MaterialPageRoute(builder: (_) => const _AboutScreen()),
-              ),
+                ),
+                const Divider(height: 1),
+                ListTile(
+                  leading: Icon(Icons.info_outline, color: green),
+                  title: const Text('لمحة والمصادر'),
+                  trailing: const Icon(Icons.chevron_left),
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => const _AboutScreen()),
+                  ),
+                ),
+              ],
             ),
           ),
         ],
@@ -818,21 +944,31 @@ class _AppIconChoice extends StatelessWidget {
 }
 
 class _SectionTitle extends StatelessWidget {
-  const _SectionTitle(this.title);
+  const _SectionTitle(this.title, [this.icon]);
 
   final String title;
+  final IconData? icon;
 
   @override
   Widget build(BuildContext context) {
+    final color = Theme.of(context).colorScheme.primary;
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
-      child: Text(
-        title,
-        style: TextStyle(
-          fontSize: 18,
-          fontWeight: FontWeight.bold,
-          color: Theme.of(context).colorScheme.primary,
-        ),
+      child: Row(
+        children: [
+          if (icon != null) ...[
+            Icon(icon, color: color, size: 22),
+            const SizedBox(width: 8),
+          ],
+          Text(
+            title,
+            style: TextStyle(
+              fontSize: 18,
+              fontWeight: FontWeight.bold,
+              color: color,
+            ),
+          ),
+        ],
       ),
     );
   }
