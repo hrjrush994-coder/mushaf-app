@@ -19,7 +19,9 @@ import '../data/launch_mode.dart';
 /// المصحف المعروضة في القارئ وحده.
 class UiPrefsStore {
   static const String darkModeKey = 'dark_mode';
+  static const String darkPaletteKey = 'dark_palette';
   static const String keywordsShownKey = 'keywords_shown';
+  static const String riwayaSubtitleKey = 'riwaya_subtitle_shown';
 
   /// مفتاح لون الصفحة الأصفر في الإصدارات السابقة؛ يُحذف عند
   /// التحميل حتى تعود الصفحة بيضاء عند من كان مفعّله.
@@ -39,7 +41,23 @@ class UiPrefsStore {
   }
 
   static Future<bool> darkMode() => _get(darkModeKey, false);
+
+  static Future<DarkPalette> darkPalette() async {
+    final prefs = await SharedPreferences.getInstance();
+    return darkPaletteById(prefs.getString(darkPaletteKey));
+  }
+
+  /// اختيار ثيم ليلي يفعّل الوضع الليلي معه فورًا.
+  static Future<void> setDarkPalette(DarkPalette palette) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(darkPaletteKey, palette.id);
+    await prefs.setBool(darkModeKey, true);
+    darkPaletteNotifier.value = palette;
+    darkModeNotifier.value = true;
+  }
+
   static Future<bool> keywordsShown() => _get(keywordsShownKey, true);
+  static Future<bool> riwayaSubtitleShown() => _get(riwayaSubtitleKey, true);
 
   static Future<void> setDarkMode(bool value) async {
     // الحفظ أولًا ثم الإشعار: القارئ يعيد التصيير عند الإشعار
@@ -53,13 +71,20 @@ class UiPrefsStore {
     keywordsShownNotifier.value = value;
   }
 
+  static Future<void> setRiwayaSubtitleShown(bool value) async {
+    await _set(riwayaSubtitleKey, value);
+    riwayaSubtitleNotifier.value = value;
+  }
+
   /// يحمّل القيم المحفوظة في المُشعِرات الحية (عند إقلاع
   /// التطبيق وفتح الإعدادات والقارئ) حتى تنعكس فورًا بلا إعادة
   /// تشغيل. يفشل بصمت إن غابت المنصة (اختبارات بلا mock).
   static Future<void> load() async {
     try {
       darkModeNotifier.value = await darkMode();
+      darkPaletteNotifier.value = await darkPalette();
       keywordsShownNotifier.value = await keywordsShown();
+      riwayaSubtitleNotifier.value = await riwayaSubtitleShown();
       // ترحيل صامت: حذف اختيار الأصفر القديم (الصفحة بيضاء الآن).
       final prefs = await SharedPreferences.getInstance();
       await prefs.remove(_legacyPageBgYellowKey);
@@ -73,7 +98,119 @@ class UiPrefsStore {
 /// (الكلمات المفتاحية) فتتحدث الواجهة لحظيًا عند تبديل أي خيار
 /// من الإعدادات.
 final ValueNotifier<bool> darkModeNotifier = ValueNotifier<bool>(false);
+final ValueNotifier<DarkPalette> darkPaletteNotifier =
+    ValueNotifier<DarkPalette>(darkPalettes.first);
+
+/// ثيم ليلي واحد من الستة التي اختارها يوسف 2026-12-27.
+/// يلوّن واجهة التطبيق والقوائم فقط؛ صفحات المصاحف والمتون
+/// بيضاء كما هي لا يمسّها أي ثيم.
+class DarkPalette {
+  const DarkPalette({
+    required this.id,
+    required this.label,
+    required this.bg,
+    required this.surface,
+    required this.card,
+    required this.outline,
+    required this.accent,
+    required this.secondary,
+    required this.onSurface,
+    required this.muted,
+  });
+
+  final String id;
+  final String label;
+  final Color bg;
+  final Color surface;
+  final Color card;
+  final Color outline;
+  final Color accent;
+  final Color secondary;
+  final Color onSurface;
+  final Color muted;
+}
+
+const List<DarkPalette> darkPalettes = <DarkPalette>[
+  DarkPalette(
+    id: 'emerald',
+    label: 'زمردي وذهبي',
+    bg: Color(0xFF041F18),
+    surface: Color(0xFF073227),
+    card: Color(0xFF0B4232),
+    outline: Color(0xFF1E5C48),
+    accent: Color(0xFFD9A441),
+    secondary: Color(0xFF7FD1B9),
+    onSurface: Color(0xFFF4EFE2),
+    muted: Color(0xFFA8CBBE),
+  ),
+  DarkPalette(
+    id: 'charcoal',
+    label: 'فحمي وذهبي',
+    bg: Color(0xFF0B0B0D),
+    surface: Color(0xFF16161A),
+    card: Color(0xFF1F1F24),
+    outline: Color(0xFF3A3A42),
+    accent: Color(0xFFD9A441),
+    secondary: Color(0xFFE8C87A),
+    onSurface: Color(0xFFF5F1E8),
+    muted: Color(0xFFB8B4AA),
+  ),
+  DarkPalette(
+    id: 'burgundy',
+    label: 'عنابي وذهبي',
+    bg: Color(0xFF20060E),
+    surface: Color(0xFF320A16),
+    card: Color(0xFF421020),
+    outline: Color(0xFF6B2438),
+    accent: Color(0xFFE0B45C),
+    secondary: Color(0xFFE8A0B4),
+    onSurface: Color(0xFFF7ECEC),
+    muted: Color(0xFFD3A7B0),
+  ),
+  DarkPalette(
+    id: 'petrol',
+    label: 'بترولي وكريمي',
+    bg: Color(0xFF04252B),
+    surface: Color(0xFF07363F),
+    card: Color(0xFF0B4752),
+    outline: Color(0xFF1E6373),
+    accent: Color(0xFFF2E3C6),
+    secondary: Color(0xFF7FD1C9),
+    onSurface: Color(0xFFF2EDE0),
+    muted: Color(0xFFA9CFC9),
+  ),
+  DarkPalette(
+    id: 'bronze',
+    label: 'بني برونزي وذهبي',
+    bg: Color(0xFF1D1208),
+    surface: Color(0xFF2C1B0E),
+    card: Color(0xFF3A2514),
+    outline: Color(0xFF5C3D22),
+    accent: Color(0xFFD9A441),
+    secondary: Color(0xFFE8C87A),
+    onSurface: Color(0xFFF5EBDD),
+    muted: Color(0xFFCBB59A),
+  ),
+  DarkPalette(
+    id: 'mint',
+    label: 'أخضر أسود ونعناعي',
+    bg: Color(0xFF020D09),
+    surface: Color(0xFF051A12),
+    card: Color(0xFF08261A),
+    outline: Color(0xFF17402E),
+    accent: Color(0xFFA8E6C5),
+    secondary: Color(0xFFD9A441),
+    onSurface: Color(0xFFEAF7EF),
+    muted: Color(0xFF9CC9B2),
+  ),
+];
+
+DarkPalette darkPaletteById(String? id) => darkPalettes.firstWhere(
+      (palette) => palette.id == id,
+      orElse: () => darkPalettes.first,
+    );
 final ValueNotifier<bool> keywordsShownNotifier = ValueNotifier<bool>(true);
+final ValueNotifier<bool> riwayaSubtitleNotifier = ValueNotifier<bool>(true);
 
 /// خيار أيقونة لشاشة الآيفون الرئيسية. [nativeName] هو اسم
 /// مجموعة الأيقونة البديلة في كتالوج الأصول
@@ -265,7 +402,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   // المظهر والصفحة.
   bool _darkMode = darkModeNotifier.value;
+  DarkPalette _darkPalette = darkPaletteNotifier.value;
   bool _keywordsShown = keywordsShownNotifier.value;
+  bool _riwayaSubtitle = riwayaSubtitleNotifier.value;
 
   // أيقونة الشاشة الرئيسية الحالية (null = الأصلية)، وحارس
   // أثناء تبديلها حتى لا تتداخل نقرتان.
@@ -290,7 +429,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
       if (mounted) {
         setState(() {
           _darkMode = darkModeNotifier.value;
+          _darkPalette = darkPaletteNotifier.value;
           _keywordsShown = keywordsShownNotifier.value;
+          _riwayaSubtitle = riwayaSubtitleNotifier.value;
         });
       }
     });
@@ -373,13 +514,45 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 VisibleSwitchListTile(
                   title: const Text('الوضع الليلي'),
                   subtitle: const Text(
-                    'رمادي غامق لواجهة التطبيق فقط؛ صفحات المصاحف والمتون تبقى كما هي دون أي تغيير.',
+                    'لواجهة التطبيق فقط؛ صفحات المصاحف والمتون تبقى بيضاء كما هي دون أي تغيير. اختر الثيم الليلي من تحت.',
                   ),
                   value: _darkMode,
                   onChanged: (value) async {
                     setState(() => _darkMode = value);
                     await UiPrefsStore.setDarkMode(value);
                   },
+                ),
+                const Divider(height: 1),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'الثيم الليلي',
+                        style: TextStyle(fontWeight: FontWeight.bold),
+                      ),
+                      const SizedBox(height: 12),
+                      Wrap(
+                        spacing: 12,
+                        runSpacing: 12,
+                        children: [
+                          for (final palette in darkPalettes)
+                            _DarkPaletteChoice(
+                              palette: palette,
+                              selected: palette.id == _darkPalette.id,
+                              onTap: () async {
+                                setState(() {
+                                  _darkPalette = palette;
+                                  _darkMode = true;
+                                });
+                                await UiPrefsStore.setDarkPalette(palette);
+                              },
+                            ),
+                        ],
+                      ),
+                    ],
+                  ),
                 ),
                 const Divider(height: 1),
                 VisibleSwitchListTile(
@@ -393,6 +566,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   onChanged: (value) async {
                     setState(() => _keywordsShown = value);
                     await UiPrefsStore.setKeywordsShown(value);
+                  },
+                ),
+                const Divider(height: 1),
+                VisibleSwitchListTile(
+                  title: const Text('اسم الرواية تحت اسم السورة'),
+                  subtitle: const Text(
+                    'يظهر اسم الرواية بين قوسين بخط صغير هادئ تحت اسم السورة في الشريط العلوي للقارئ.',
+                  ),
+                  value: _riwayaSubtitle,
+                  onChanged: (value) async {
+                    setState(() => _riwayaSubtitle = value);
+                    await UiPrefsStore.setRiwayaSubtitleShown(value);
                   },
                 ),
               ],
@@ -458,6 +643,92 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// اختيار واحد في منتقي الثيم الليلي: معاينة بألوان الثيم
+/// (خلفية وبطاقة وتمييز) واسمه، وإطار وعلامة ✓ على المختار.
+class _DarkPaletteChoice extends StatelessWidget {
+  const _DarkPaletteChoice({
+    required this.palette,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final DarkPalette palette;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final accent = Theme.of(context).colorScheme.primary;
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(14),
+      child: Container(
+        width: 96,
+        padding: const EdgeInsets.all(8),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(
+            color: selected ? accent : Theme.of(context).dividerColor,
+            width: selected ? 2.5 : 1,
+          ),
+        ),
+        child: Column(
+          children: [
+            Stack(
+              children: [
+                Container(
+                  width: 72,
+                  height: 52,
+                  decoration: BoxDecoration(
+                    color: palette.bg,
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: palette.outline),
+                  ),
+                  child: Align(
+                    alignment: Alignment.bottomCenter,
+                    child: Container(
+                      margin: const EdgeInsets.all(6),
+                      height: 16,
+                      decoration: BoxDecoration(
+                        color: palette.card,
+                        borderRadius: BorderRadius.circular(5),
+                        border: Border.all(color: palette.accent, width: 1.5),
+                      ),
+                    ),
+                  ),
+                ),
+                if (selected)
+                  Positioned(
+                    top: 2,
+                    left: 2,
+                    child: CircleAvatar(
+                      radius: 10,
+                      backgroundColor: accent,
+                      child: Icon(
+                        Icons.check,
+                        size: 13,
+                        color: Theme.of(context).colorScheme.onPrimary,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            Text(
+              palette.label,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: selected ? FontWeight.bold : FontWeight.normal,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

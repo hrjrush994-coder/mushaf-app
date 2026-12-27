@@ -217,7 +217,7 @@ void main() {
     // مغلقًا ≠ مسارها، في الحالتين معًا.
     final tiles =
         tester.widgetList<SwitchListTile>(find.byType(SwitchListTile)).toList();
-    expect(tiles.length, 3);
+    expect(tiles.length, 4);
     for (final tile in tiles) {
       expect(tile.activeThumbColor, isNotNull);
       expect(tile.activeTrackColor, isNotNull);
@@ -225,6 +225,20 @@ void main() {
       expect(tile.inactiveThumbColor, isNotNull);
       expect(tile.inactiveTrackColor, isNotNull);
       expect(tile.inactiveThumbColor, isNot(tile.inactiveTrackColor));
+    }
+
+    // منتقي الثيم الليلي بثيماته الستة (الزمردي افتراضيًا).
+    expect(darkPalettes.length, 6);
+    expect(darkPaletteNotifier.value.id, 'emerald');
+    for (final label in <String>[
+      'زمردي وذهبي',
+      'فحمي وذهبي',
+      'عنابي وذهبي',
+      'بترولي وكريمي',
+      'بني برونزي وذهبي',
+      'أخضر أسود ونعناعي',
+    ]) {
+      expect(find.text(label), findsOneWidget, reason: label);
     }
 
     // منتقي الأيقونة بخياراته الخمسة.

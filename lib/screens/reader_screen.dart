@@ -393,6 +393,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
     // تبديل لاحق من الإعدادات ينعكس هنا فورًا. (الصفحة بيضاء
     // دائمًا منذ v2.8، لا خيار لون.)
     keywordsShownNotifier.addListener(_onUiPrefsChanged);
+    riwayaSubtitleNotifier.addListener(_onUiPrefsChanged);
     UiPrefsStore.load();
     _compareScrollPrimary.addListener(
       () => _onCompareScroll(
@@ -414,6 +415,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
   @override
   void dispose() {
     keywordsShownNotifier.removeListener(_onUiPrefsChanged);
+    riwayaSubtitleNotifier.removeListener(_onUiPrefsChanged);
     _compareScrollPrimary.dispose();
     _compareScrollSecondary.dispose();
     _isZoomed.dispose();
@@ -1122,11 +1124,13 @@ class _ReaderScreenState extends State<ReaderScreen> {
           : Container(
               width: double.infinity,
               decoration: BoxDecoration(
-                color: dark ? const Color(0xFF0E2447) : const Color(0xFFF5F5F0),
+                color: dark
+                    ? Theme.of(context).colorScheme.surface
+                    : const Color(0xFFF5F5F0),
                 border: Border(
                   top: BorderSide(
                     color: dark
-                        ? const Color(0xFFD9A441)
+                        ? Theme.of(context).colorScheme.primary
                         : const Color(0xFF0B6B4F),
                     width: 1.5,
                   ),
@@ -1141,7 +1145,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
                       leading: Icon(
                         icon,
                         color: dark
-                            ? const Color(0xFFD9A441)
+                            ? Theme.of(context).colorScheme.primary
                             : const Color(0xFF0B6B4F),
                       ),
                       title: Text(label),
@@ -1432,14 +1436,39 @@ class _ReaderScreenState extends State<ReaderScreen> {
       // نفسها لا تتغير)، وأبيض في النهاري للمصحف (الصفحة
       // بيضاء دائمًا)، ورمادي فاتح للمتون.
       backgroundColor: dark
-          ? const Color(0xFF081A33)
+          ? Theme.of(context).scaffoldBackgroundColor
           : _primary.book.isMushaf
               ? UiPrefsStore.pageWhite
               : const Color(0xFFF2F3F5),
       appBar: hideChrome
           ? null
           : AppBar(
-              title: Text(appBarTitle),
+              title: (secondary == null &&
+                      _primary.book.isMushaf &&
+                      riwayaSubtitleNotifier.value)
+                  ? Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        Text(
+                          appBarTitle,
+                          style: const TextStyle(height: 1.05),
+                        ),
+                        Text(
+                          '(${_primary.book.title})',
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            height: 1.05,
+                            fontWeight: FontWeight.normal,
+                            color: Theme.of(context)
+                                .colorScheme
+                                .onSurfaceVariant
+                                .withValues(alpha: 0.75),
+                          ),
+                        ),
+                      ],
+                    )
+                  : Text(appBarTitle),
               actions: [
                 if (!_primary.book.isMushaf) ...[
                   IconButton(
@@ -1560,7 +1589,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
               child: Center(
                 child: Material(
                   color: Theme.of(context).brightness == Brightness.dark
-                      ? const Color(0xFFD9A441)
+                      ? Theme.of(context).colorScheme.primary
                       : const Color(0xFF0B6B4F),
                   elevation: 3,
                   clipBehavior: Clip.antiAlias,
@@ -1582,7 +1611,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
                             Icons.keyboard_arrow_up,
                             color:
                                 Theme.of(context).brightness == Brightness.dark
-                                    ? const Color(0xFF081A33)
+                                    ? Theme.of(context).scaffoldBackgroundColor
                                     : Colors.white,
                             size: 26,
                           ),
@@ -1644,10 +1673,14 @@ class _ReaderScreenState extends State<ReaderScreen> {
         _buildQuickMenuPanel(),
         Container(
           decoration: BoxDecoration(
-            color: dark ? const Color(0xFF0E2447) : const Color(0xFFF5F5F0),
+            color: dark
+                ? Theme.of(context).colorScheme.surface
+                : const Color(0xFFF5F5F0),
             border: Border(
               top: BorderSide(
-                color: dark ? const Color(0xFF6FB1E8) : const Color(0xFF0B6B4F),
+                color: dark
+                    ? Theme.of(context).colorScheme.secondary
+                    : const Color(0xFF0B6B4F),
                 width: 2,
               ),
             ),
@@ -1816,7 +1849,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
                       height: 2,
                       thickness: 2,
                       color: dark
-                          ? const Color(0xFF2E4E82)
+                          ? Theme.of(context).colorScheme.outline
                           : const Color(0xFF0B6B4F),
                     ),
                     Expanded(
@@ -1901,7 +1934,9 @@ class _ReaderScreenState extends State<ReaderScreen> {
     return Container(
       width: double.infinity,
       // ليلي: أخضر رمادي غامق؛ نهاري: الأخضر.
-      color: dark ? const Color(0xFF16305C) : const Color(0xFF0B6B4F),
+      color: dark
+          ? Theme.of(context).colorScheme.surfaceContainerHighest
+          : const Color(0xFF0B6B4F),
       padding: const EdgeInsets.only(top: 6, bottom: 4),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -2031,7 +2066,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
       margin: const EdgeInsets.fromLTRB(8, 4, 8, 8),
       decoration: BoxDecoration(
         color: Theme.of(context).brightness == Brightness.dark
-            ? const Color(0xFF16305C)
+            ? Theme.of(context).colorScheme.surfaceContainerHighest
             : Colors.white,
         borderRadius: BorderRadius.circular(12),
         boxShadow: const [
@@ -2521,7 +2556,7 @@ class _BookPageState extends State<_BookPage> {
   /// ورمادي فاتح للمتون.
   Color _frameColor(BuildContext context) {
     if (Theme.of(context).brightness == Brightness.dark) {
-      return const Color(0xFF081A33);
+      return Theme.of(context).scaffoldBackgroundColor;
     }
     if (!widget.isMushaf) return const Color(0xFFF2F3F5);
     return UiPrefsStore.pageWhite;

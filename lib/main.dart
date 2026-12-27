@@ -108,24 +108,29 @@ class _MushafAppState extends State<MushafApp> {
     return ValueListenableBuilder<bool>(
       valueListenable: darkModeNotifier,
       builder: (context, dark, _) {
-        return MaterialApp(
-          title: 'مصاحف القراءات العشر',
-          navigatorKey: navigatorKey,
-          debugShowCheckedModeBanner: false,
-          locale: const Locale('ar'),
-          supportedLocales: const [Locale('ar'), Locale('en')],
-          localizationsDelegates: const [
-            GlobalMaterialLocalizations.delegate,
-            GlobalWidgetsLocalizations.delegate,
-            GlobalCupertinoLocalizations.delegate,
-          ],
-          theme: _lightTheme(),
-          darkTheme: _darkTheme(),
-          // الوضع الليلي من الإعدادات (dark_mode): رمادي غامق
-          // لواجهة التطبيق فقط؛ صفحات المصاحف والمتون صور كما هي
-          // لا يمسّها الثيم.
-          themeMode: dark ? ThemeMode.dark : ThemeMode.light,
-          home: const HomeScreen(),
+        return ValueListenableBuilder<DarkPalette>(
+          valueListenable: darkPaletteNotifier,
+          builder: (context, palette, _) {
+            return MaterialApp(
+              title: 'مصاحف القراءات العشر',
+              navigatorKey: navigatorKey,
+              debugShowCheckedModeBanner: false,
+              locale: const Locale('ar'),
+              supportedLocales: const [Locale('ar'), Locale('en')],
+              localizationsDelegates: const [
+                GlobalMaterialLocalizations.delegate,
+                GlobalWidgetsLocalizations.delegate,
+                GlobalCupertinoLocalizations.delegate,
+              ],
+              theme: _lightTheme(),
+              darkTheme: _darkTheme(palette),
+              // الوضع الليلي من الإعدادات (dark_mode): رمادي غامق
+              // لواجهة التطبيق فقط؛ صفحات المصاحف والمتون صور كما هي
+              // لا يمسّها الثيم.
+              themeMode: dark ? ThemeMode.dark : ThemeMode.light,
+              home: const HomeScreen(),
+            );
+          },
         );
       },
     );
@@ -139,14 +144,19 @@ class _MushafAppState extends State<MushafApp> {
 /// مسار رمادي متوسط بحدّ أوضح منه، مع علامة ✓/✕ داخلها.
 /// (إعدادات التطبيق تفرض نفس الألوان صراحة في
 /// VisibleSwitchListTile؛ هذا الثيم لأي مفتاح آخر.)
-SwitchThemeData mushafSwitchTheme({required bool dark}) {
-  final activeTrack = dark ? const Color(0xFFD9A441) : const Color(0xFF0B6B4F);
-  final activeThumb = dark ? const Color(0xFF0A1E3C) : Colors.white;
-  final inactiveTrack =
-      dark ? const Color(0xFF2A3F63) : const Color(0xFF7A8288);
+SwitchThemeData mushafSwitchTheme({required bool dark, DarkPalette? palette}) {
+  final activeTrack = dark
+      ? (palette?.accent ?? darkPalettes.first.accent)
+      : const Color(0xFF0B6B4F);
+  final activeThumb =
+      dark ? (palette?.bg ?? darkPalettes.first.bg) : Colors.white;
+  final inactiveTrack = dark
+      ? (palette?.outline ?? darkPalettes.first.outline)
+      : const Color(0xFF7A8288);
   const inactiveThumb = Colors.white;
-  final inactiveOutline =
-      dark ? const Color(0xFF7FA8D9) : const Color(0xFF5F6368);
+  final inactiveOutline = dark
+      ? (palette?.muted ?? darkPalettes.first.muted)
+      : const Color(0xFF5F6368);
   return SwitchThemeData(
     thumbColor: WidgetStateProperty.resolveWith(
       (states) =>
@@ -197,19 +207,22 @@ ThemeData _lightTheme() {
 /// فحمية، وبطاقات رمادية أفتح قليلًا بحدود هادئة، وتمييز أخضر
 /// مزرقّ ناعم. لا يُطبَّق على صفحات المصاحف ولا المتون (صور
 /// تُعرض كما هي داخل إطار الواجهة).
-ThemeData _darkTheme() {
-  const bg = Color(0xFF081A33);
-  const surface = Color(0xFF0E2447);
-  const card = Color(0xFF16305C);
-  const outline = Color(0xFF2E4E82);
-  const accent = Color(0xFFD9A441);
-  const onSurface = Color(0xFFF4EFE2);
-  const muted = Color(0xFFA9C6E8);
+ThemeData _darkTheme(DarkPalette palette) {
+  final bg = palette.bg;
+  final surface = palette.surface;
+  final card = palette.card;
+  final outline = palette.outline;
+  final accent = palette.accent;
+  final onSurface = palette.onSurface;
+  final muted = palette.muted;
   final scheme = ColorScheme.fromSeed(
     seedColor: accent,
     brightness: Brightness.dark,
     primary: accent,
-    secondary: const Color(0xFF6FB1E8),
+    secondary: palette.secondary,
+    onPrimary: bg,
+    surfaceContainerHighest: card,
+    surfaceContainer: card,
     surface: surface,
     onSurface: onSurface,
     onSurfaceVariant: muted,
@@ -221,7 +234,7 @@ ThemeData _darkTheme() {
     brightness: Brightness.dark,
     colorScheme: scheme,
     scaffoldBackgroundColor: bg,
-    appBarTheme: const AppBarTheme(
+    appBarTheme: AppBarTheme(
       backgroundColor: surface,
       foregroundColor: onSurface,
       centerTitle: true,
@@ -233,11 +246,11 @@ ThemeData _darkTheme() {
       elevation: 0,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
-        side: const BorderSide(color: outline),
+        side: BorderSide(color: outline),
       ),
     ),
-    dividerTheme: const DividerThemeData(color: outline),
-    bottomNavigationBarTheme: const BottomNavigationBarThemeData(
+    dividerTheme: DividerThemeData(color: outline),
+    bottomNavigationBarTheme: BottomNavigationBarThemeData(
       backgroundColor: surface,
       selectedItemColor: accent,
       unselectedItemColor: muted,
@@ -246,63 +259,61 @@ ThemeData _darkTheme() {
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
       fillColor: card,
-      hintStyle: const TextStyle(color: muted),
+      hintStyle: TextStyle(color: muted),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(color: outline),
+        borderSide: BorderSide(color: outline),
       ),
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(color: outline),
+        borderSide: BorderSide(color: outline),
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(color: accent),
+        borderSide: BorderSide(color: accent),
       ),
     ),
-    dialogTheme: const DialogThemeData(
+    dialogTheme: DialogThemeData(
       backgroundColor: card,
       surfaceTintColor: Colors.transparent,
     ),
-    popupMenuTheme: const PopupMenuThemeData(
+    popupMenuTheme: PopupMenuThemeData(
       color: card,
       surfaceTintColor: Colors.transparent,
     ),
-    bottomSheetTheme: const BottomSheetThemeData(
+    bottomSheetTheme: BottomSheetThemeData(
       backgroundColor: surface,
       surfaceTintColor: Colors.transparent,
     ),
-    snackBarTheme: const SnackBarThemeData(
+    snackBarTheme: SnackBarThemeData(
       backgroundColor: card,
       contentTextStyle: TextStyle(color: onSurface),
     ),
-    listTileTheme: const ListTileThemeData(
+    listTileTheme: ListTileThemeData(
       textColor: onSurface,
       iconColor: muted,
     ),
-    sliderTheme: const SliderThemeData(
+    sliderTheme: SliderThemeData(
       activeTrackColor: accent,
       thumbColor: accent,
       inactiveTrackColor: outline,
     ),
-    switchTheme: mushafSwitchTheme(dark: true),
+    switchTheme: mushafSwitchTheme(dark: true, palette: palette),
     segmentedButtonTheme: SegmentedButtonThemeData(
       style: ButtonStyle(
         backgroundColor: WidgetStateProperty.resolveWith(
           (states) => states.contains(WidgetState.selected) ? accent : card,
         ),
         foregroundColor: WidgetStateProperty.resolveWith(
-          (states) => states.contains(WidgetState.selected)
-              ? const Color(0xFF081A33)
-              : onSurface,
+          (states) => states.contains(WidgetState.selected) ? bg : onSurface,
         ),
-        side: const WidgetStatePropertyAll(BorderSide(color: outline)),
+        side: WidgetStatePropertyAll(BorderSide(color: outline)),
       ),
     ),
-    floatingActionButtonTheme: const FloatingActionButtonThemeData(
+    floatingActionButtonTheme: FloatingActionButtonThemeData(
       backgroundColor: accent,
-      foregroundColor: Color(0xFF081A33),
+      foregroundColor: bg,
     ),
-    progressIndicatorTheme: const ProgressIndicatorThemeData(color: accent),
+    progressIndicatorTheme: ProgressIndicatorThemeData(color: accent),
   );
 }

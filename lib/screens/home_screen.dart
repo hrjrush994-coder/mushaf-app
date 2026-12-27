@@ -52,7 +52,9 @@ class _HomeScreenState extends State<HomeScreen>
   /// ألوان الواجهة بحسب الثيم (الليلي رمادي غامق، والنهاري
   /// كما كان) — تخصّ واجهة التطبيق فقط لا الصفحات.
   bool get _dark => Theme.of(context).brightness == Brightness.dark;
-  Color get _cardColor => _dark ? const Color(0xFF16305C) : Colors.white;
+  Color get _cardColor => _dark
+      ? Theme.of(context).colorScheme.surfaceContainerHighest
+      : Colors.white;
   Color get _muted => Theme.of(context).colorScheme.onSurfaceVariant;
   Color get _primary => Theme.of(context).colorScheme.primary;
   Color get _secondary => Theme.of(context).colorScheme.secondary;
@@ -278,8 +280,11 @@ class _HomeScreenState extends State<HomeScreen>
 
   @override
   Widget build(BuildContext context) {
-    final green = _dark ? const Color(0xFFD9A441) : const Color(0xFF0B6B4F);
-    final teal = _dark ? const Color(0xFF6FB1E8) : const Color(0xFF00897B);
+    final green =
+        _dark ? Theme.of(context).colorScheme.primary : const Color(0xFF0B6B4F);
+    final teal = _dark
+        ? Theme.of(context).colorScheme.secondary
+        : const Color(0xFF00897B);
 
     return Scaffold(
       key: _scaffoldKey,
@@ -328,7 +333,9 @@ class _HomeScreenState extends State<HomeScreen>
           return FloatingActionButton.extended(
             onPressed: () => _openBookmark(target),
             backgroundColor: green,
-            foregroundColor: _dark ? const Color(0xFF081A33) : Colors.white,
+            foregroundColor: _dark
+                ? Theme.of(context).scaffoldBackgroundColor
+                : Colors.white,
             icon: const Icon(Icons.play_arrow),
             label: const Text(
               'أكمل القراءة',
@@ -345,7 +352,8 @@ class _HomeScreenState extends State<HomeScreen>
             onTap: (index) => _tabController.animateTo(index),
             selectedItemColor: teal,
             unselectedItemColor: _muted,
-            backgroundColor: _dark ? const Color(0xFF0E2447) : Colors.white,
+            backgroundColor:
+                _dark ? Theme.of(context).colorScheme.surface : Colors.white,
             items: const [
               BottomNavigationBarItem(
                 icon: Icon(Icons.menu_book),
@@ -472,20 +480,25 @@ class _HomeScreenState extends State<HomeScreen>
       (kind: BookmarkKind.ijazah, bookmark: _ijazah, icon: Icons.school),
     ];
     return Drawer(
-      backgroundColor: _dark ? const Color(0xFF0E2447) : Colors.white,
+      backgroundColor:
+          _dark ? Theme.of(context).colorScheme.surface : Colors.white,
       child: SafeArea(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
-              color: _dark ? const Color(0xFF16305C) : const Color(0xFF0B6B4F),
+              color: _dark
+                  ? Theme.of(context).colorScheme.surfaceContainerHighest
+                  : const Color(0xFF0B6B4F),
               child: Text(
                 'علامات الحفظ',
                 style: TextStyle(
                   fontSize: 20,
                   fontWeight: FontWeight.bold,
-                  color: _dark ? const Color(0xFFD9A441) : Colors.white,
+                  color: _dark
+                      ? Theme.of(context).colorScheme.primary
+                      : Colors.white,
                 ),
               ),
             ),
@@ -549,10 +562,14 @@ class _HomeScreenState extends State<HomeScreen>
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
           decoration: BoxDecoration(
-            color: _dark ? const Color(0xFF16305C) : const Color(0xFFF2F7F4),
+            color: _dark
+                ? Theme.of(context).colorScheme.surfaceContainerHighest
+                : const Color(0xFFF2F7F4),
             borderRadius: BorderRadius.circular(14),
             border: Border.all(
-              color: _dark ? const Color(0xFF2E4E82) : Colors.black12,
+              color: _dark
+                  ? Theme.of(context).colorScheme.outline
+                  : Colors.black12,
             ),
           ),
           child: Row(
@@ -637,8 +654,9 @@ class _HomeScreenState extends State<HomeScreen>
       children: [
         ListTile(
           leading: CircleAvatar(
-            backgroundColor:
-                _dark ? const Color(0xFF1B3A6B) : const Color(0xFF0B6B4F),
+            backgroundColor: _dark
+                ? Theme.of(context).colorScheme.surfaceContainerHighest
+                : const Color(0xFF0B6B4F),
             foregroundColor: Colors.white,
             child: Text('${mushafs.indexOf(book) + 1}'),
           ),
@@ -732,7 +750,9 @@ class _HomeScreenState extends State<HomeScreen>
     if (pinnedBooks.isNotEmpty) {
       // المثبّتة في كارت لوحده (كحلي أفتح وحد دهبي) مفصول بمسافة
       // وخط فاصل عن قائمة القراءات اللي تحته، عشان ما تبانش لازقة فيها.
-      final gold = _dark ? const Color(0xFFD9A441) : const Color(0xFFB8860B);
+      final gold = _dark
+          ? Theme.of(context).colorScheme.primary
+          : const Color(0xFFB8860B);
       slivers.add(
         SliverToBoxAdapter(
           child: Padding(
@@ -740,7 +760,7 @@ class _HomeScreenState extends State<HomeScreen>
             child: Container(
               decoration: BoxDecoration(
                 color: _dark
-                    ? const Color(0xFF16305C)
+                    ? Theme.of(context).colorScheme.surfaceContainerHighest
                     : const Color(0xFFF7F3E8),
                 borderRadius: BorderRadius.circular(18),
                 border: Border.all(color: gold, width: 1),
@@ -844,7 +864,9 @@ class _HomeScreenState extends State<HomeScreen>
                 color: _cardColor,
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(
-                  color: _dark ? const Color(0xFF2E4E82) : Colors.black12,
+                  color: _dark
+                      ? Theme.of(context).colorScheme.outline
+                      : Colors.black12,
                 ),
               ),
               child: Row(
@@ -878,7 +900,7 @@ class _HomeScreenState extends State<HomeScreen>
                     borderRadius: BorderRadius.circular(16),
                     border: Border.all(
                       color: _dark
-                          ? const Color(0xFF2E4E82)
+                          ? Theme.of(context).colorScheme.outline
                           : const Color(0xFF00897B),
                       width: 1.5,
                     ),
