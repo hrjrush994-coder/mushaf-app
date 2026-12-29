@@ -30,7 +30,7 @@ const Set<String> shawahidRiwayat = {
 /// هنا كلما اكتمل تدقيقها؛ الزرار لا يظهر إلا حيث توجد بيانات.
 const Map<String, List<(String, int, int)>> shawahidSources = {
   'albuzi': [('assets/shawahid/juz1-albuzi.json', 1, 21), ('assets/shawahid/juz2-albuzi.json', 22, 41), ('assets/shawahid/juz3-albuzi.json', 42, 61), ('assets/shawahid/juz4-albuzi.json', 62, 81)],
-  'alhareth': [('assets/shawahid/juz1-alhareth.json', 1, 21), ('assets/shawahid/juz2-alhareth.json', 22, 41), ('assets/shawahid/juz3-alhareth.json', 42, 61), ('assets/shawahid/juz4-alhareth.json', 62, 81)],
+  'alhareth': [('assets/shawahid/juz1-alhareth.json', 1, 21), ('assets/shawahid/juz2-alhareth.json', 22, 41), ('assets/shawahid/juz3-alhareth.json', 42, 61), ('assets/shawahid/juz4-alhareth.json', 62, 81), ('assets/shawahid/juz5-alhareth.json', 82, 101)],
   'alsosi': [('assets/shawahid/juz1-alsosi.json', 1, 21), ('assets/shawahid/juz2-alsosi.json', 22, 41), ('assets/shawahid/juz3-alsosi.json', 42, 61), ('assets/shawahid/juz4-alsosi.json', 62, 81)],
   'dori-abi-amr': [('assets/shawahid/juz1-dori-abi-amr.json', 1, 21), ('assets/shawahid/juz2-dori-abi-amr.json', 22, 41), ('assets/shawahid/juz3-dori-abi-amr.json', 42, 61), ('assets/shawahid/juz4-dori-abi-amr.json', 62, 81), ('assets/shawahid/juz5-dori-abi-amr.json', 82, 101)],
   'dori-kisai': [('assets/shawahid/juz1-dori-kisai.json', 1, 21), ('assets/shawahid/juz2-dori-kisai.json', 22, 41), ('assets/shawahid/juz3-dori-kisai.json', 42, 61), ('assets/shawahid/juz4-dori-kisai.json', 62, 81), ('assets/shawahid/juz5-dori-kisai.json', 82, 101)],

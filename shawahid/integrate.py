@@ -27,8 +27,9 @@ for f in sorted(src.glob('juz*-*.json')):
                      e.get('color_meaning',''),
                      [b['n'] for b in e.get('bayt', [])]])
     unc = d.get('uncertain') or []
+    seen = {(r[0], r[2]) for r in rows}
     for e in unc:
-        if isinstance(e, dict) and 'page' in e and 'word' in e:
+        if isinstance(e, dict) and 'page' in e and 'word' in e and (e['page'], e['word']) not in seen:
             rows.append([e['page'], e.get('verse',''), e['word'],
                          e.get('color_meaning',''), []])
     if not rows: continue  # e.g. uncolored Hafs: no button
@@ -38,7 +39,7 @@ for f in sorted(src.glob('juz*-*.json')):
     (dst/f.name).write_text(json.dumps(out, ensure_ascii=False, separators=(',',':')))
     lo, hi = (int(x) for x in str(d['pages']).split('-'))
     sources.setdefault(book, []).append((f'assets/shawahid/{f.name}', lo, hi))
-    total += len(rows); verified += len(d.get('entries', [])); uncertain += len(rows)-len(d.get('entries', []))
+    total += len(rows); verified += sum(1 for e in d.get('entries', []) if e.get('sharh_verified')); uncertain += len(rows)-sum(1 for e in d.get('entries', []) if e.get('sharh_verified'))
 lines = []
 for book in sorted(sources):
     items = ', '.join(f"('{a}', {lo}, {hi})" for a, lo, hi in sorted(sources[book], key=lambda x: x[1]))
