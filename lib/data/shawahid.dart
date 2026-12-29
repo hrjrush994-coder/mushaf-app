@@ -9,10 +9,32 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show rootBundle;
 
-/// هل تظهر «الشواهد» لهذا الكتاب وهذه الصفحة؟ التجربة لورش
-/// الرئيسي فقط، صفحات الجزء الأول 1–21.
+/// روايات القراءات السبع في الشاطبية (حتى الكسائي) — لها شواهد
+/// من الشاطبية. ما عداها (أبو جعفر، يعقوب، خلف العاشر، ورش
+/// الأصبهاني) لا شواهد له من الشاطبية، فيختفي الزرار تمامًا
+/// (طلب يوسف 2026-12-29، تُضاف مستقبلًا من مصادرها).
+const Set<String> shawahidRiwayat = {
+  'qaloon', 'warsh', // نافع
+  'albuzi', 'qunbol', // ابن كثير
+  'dori-abi-amr', 'alsosi', // أبو عمرو
+  'hesham', 'thakwaan', // ابن عامر
+  'shuaba', 'hafs', // عاصم
+  'khalaf', 'khallad', // حمزة
+  'alhareth', 'dori-kisai', // الكسائي
+};
+
+/// مصادر بيانات الشواهد الجاهزة والمدققة من شرح الوافي:
+/// bookId -> (asset, أول صفحة, آخر صفحة). تُضاف الأجزاء/الروايات
+/// هنا كلما اكتمل تدقيقها؛ الزرار لا يظهر إلا حيث توجد بيانات.
+const Map<String, List<(String, int, int)>> shawahidSources = {
+  'warsh': [('assets/shawahid/juz1-warsh.json', 1, 21)],
+};
+
+/// هل تظهر «الشواهد» لهذا الكتاب وهذه الصفحة؟
 bool shawahidAvailable(String bookId, int page) =>
-    bookId == 'warsh' && page >= 1 && page <= 21;
+    shawahidRiwayat.contains(bookId) &&
+    (shawahidSources[bookId] ?? const [])
+        .any((src) => page >= src.$2 && page <= src.$3);
 
 class ShawahidBayt {
   const ShawahidBayt({required this.n, required this.text});
@@ -77,20 +99,24 @@ class ShawahidEntry {
       );
 }
 
-List<ShawahidEntry>? _cache;
+final Map<String, List<ShawahidEntry>> _cache = {};
 
-/// كل مواضع الجزء الأول (تُحمَّل مرة واحدة وتُخزَّن).
-Future<List<ShawahidEntry>> loadShawahid() async {
-  if (_cache != null) return _cache!;
-  final raw = await rootBundle.loadString('assets/shawahid/juz1-warsh.json');
-  final decoded = jsonDecode(raw) as Map<String, dynamic>;
-  _cache = [
-    for (final e in decoded['entries'] as List)
-      ShawahidEntry.fromJson(e as Map<String, dynamic>),
-  ];
-  return _cache!;
+/// كل مواضع رواية من مصادرها المدققة (تُحمَّل مرة وتُخزَّن).
+Future<List<ShawahidEntry>> loadShawahid(String bookId) async {
+  final cached = _cache[bookId];
+  if (cached != null) return cached;
+  final entries = <ShawahidEntry>[];
+  for (final src in shawahidSources[bookId] ?? const <(String, int, int)>[]) {
+    final raw = await rootBundle.loadString(src.$1);
+    final decoded = jsonDecode(raw) as Map<String, dynamic>;
+    entries.addAll([
+      for (final e in decoded['entries'] as List)
+        ShawahidEntry.fromJson(e as Map<String, dynamic>),
+    ]);
+  }
+  return _cache[bookId] = entries;
 }
 
 /// مواضع صفحة واحدة بترتيب ورودها في الصفحة.
-Future<List<ShawahidEntry>> shawahidForPage(int page) async =>
-    [for (final e in await loadShawahid()) if (e.page == page) e];
+Future<List<ShawahidEntry>> shawahidForPage(String bookId, int page) async =>
+    [for (final e in await loadShawahid(bookId)) if (e.page == page) e];

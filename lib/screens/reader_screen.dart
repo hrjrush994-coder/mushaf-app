@@ -1498,13 +1498,19 @@ class _ReaderScreenState extends State<ReaderScreen> {
                     },
                   ),
                 ],
-                // «الشواهد» (تجربة الجزء الأول لورش، 2026-12-29):
-                // تظهر لورش الرئيسي صفحات 1–21 فقط، وتختفي غير ذلك.
+                // «الشواهد»: تظهر فقط لروايات القراءات السبع في
+                // الشاطبية حيث توجد بيانات مدققة من شرح الوافي،
+                // وتختفي تمامًا في غيرها (2026-12-29).
                 if (secondary == null &&
                     shawahidAvailable(_primary.book.id, _currentPage))
                   TextButton(
                     onPressed: () =>
-                        showShawahidSheet(context, page: _currentPage),
+                        showShawahidSheet(
+                          context,
+                          bookId: _primary.book.id,
+                          bookTitle: _primary.book.title,
+                          page: _currentPage,
+                        ),
                     child: const Text(
                       'الشواهد',
                       style: TextStyle(

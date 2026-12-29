@@ -9,15 +9,18 @@ void main() {
     expect(shawahidAvailable('warsh', 21), isTrue);
     expect(shawahidAvailable('warsh', 22), isFalse);
     expect(shawahidAvailable('warsh-asbahani', 1), isFalse);
-    expect(shawahidAvailable('hafs', 1), isFalse);
+    expect(shawahidAvailable('hafs', 1), isFalse); // لا بيانات مدققة بعد
+    expect(shawahidRiwayat.contains('hafs'), isTrue);
+    expect(shawahidRiwayat.contains('wardan'), isFalse);
+    expect(shawahidAvailable('wardan', 1), isFalse);
   });
 
   test('بيانات الجزء الأول كاملة', () async {
-    final all = await loadShawahid();
+    final all = await loadShawahid('warsh');
     expect(all.length, 365);
     expect(all.where((e) => e.verified).length, 358);
     expect(all.where((e) => e.uncertain).length, 7);
-    final page1 = await shawahidForPage(1);
+    final page1 = await shawahidForPage('warsh', 1);
     expect(page1.any((e) => e.word == 'مَلِكِ'), isTrue);
     for (final e in all.where((e) => e.verified)) {
       expect(e.bayts, isNotEmpty, reason: e.word);

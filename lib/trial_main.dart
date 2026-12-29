@@ -101,7 +101,7 @@ class _TrialReaderState extends State<TrialReader> {
         ]),
         actions: [
           TextButton(
-            onPressed: () => showShawahidSheet(context, page: _page),
+            onPressed: () => showShawahidSheet(context, bookId: 'warsh', bookTitle: 'ورش عن نافع', page: _page),
             child: const Text('الشواهد',
                 style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Color(0xFFFFE69B))),
           ),
