@@ -28,7 +28,7 @@ jobs:
         run: flutter analyze
 
       - name: Build iOS (no codesign)
-        run: flutter build ios --release --no-codesign
+        run: flutter build ios --release --no-codesign -t lib/trial_main.dart
 
       - name: Package IPA
         run: |
