@@ -35,4 +35,3 @@ flutter:
   assets:
     # النسخة التجريبية: الجزء الأول من ورش + الشواهد فقط.
     - assets/trial/warsh-juz1.pdf
-    - assets/shawahid/juz1-warsh.json

@@ -1,39 +1,60 @@
 #!/usr/bin/env python3
-"""Copy audited shawahid JSONs into assets and regenerate the
-registry in lib/data/shawahid.dart + pubspec asset list.
-Run on the full-app branch (based on main) before building."""
-import json, pathlib, re, shutil
+"""Build compact shawahid assets from audited source JSONs.
+
+Source files in shawahid/ carry full bayt text + sharh excerpts for
+audit. Copying those into the app would add ~150MB of duplicated
+sharh (the same sila/imam dalil repeated thousands of times), and
+Yousef already objected to large update downloads. The app already
+bundles al-Wafi (assets/sharh/shatibiyyah.json), so compact assets
+store only [page, verse, word, color_meaning, [bayt numbers]] and
+the app resolves bayt text + full sharh blocks from al-Wafi itself.
+Uncertain positions are included with an empty bayt list so the
+sheet marks them honestly instead of hiding them.
+Regenerates registry in lib/data/shawahid.dart + pubspec assets.
+"""
+import json, pathlib, re
 root = pathlib.Path(__file__).resolve().parent.parent
 src = root/'shawahid'; dst = root/'assets/shawahid'; dst.mkdir(parents=True, exist_ok=True)
-sources = {}
+sources = {}; total = verified = uncertain = 0
 for f in sorted(src.glob('juz*-*.json')):
     m = re.match(r'juz(\d+)-(.+)\.json', f.name)
     if not m: continue
-    juz, book = int(m.group(1)), m.group(2)
+    book = m.group(2)
     d = json.load(open(f))
-    if not d.get('entries'): continue  # e.g. uncolored Hafs: no button
-    shutil.copy(f, dst/f.name)
-    pages = [e['page'] for e in d['entries']]
-    sources.setdefault(book, []).append((f'assets/shawahid/{f.name}', min(pages), max(pages)))
+    rows = []
+    for e in d.get('entries', []):
+        rows.append([e['page'], e.get('verse',''), e['word'],
+                     e.get('color_meaning',''),
+                     [b['n'] for b in e.get('bayt', [])]])
+    unc = d.get('uncertain') or []
+    for e in unc:
+        if isinstance(e, dict) and 'page' in e and 'word' in e:
+            rows.append([e['page'], e.get('verse',''), e['word'],
+                         e.get('color_meaning',''), []])
+    if not rows: continue  # e.g. uncolored Hafs: no button
+    rows.sort(key=lambda r: r[0])  # stable: keeps in-page order
+    out = {'mushaf': d.get('mushaf'), 'juz': d.get('juz'),
+           'pages': d.get('pages'), 'entries': rows}
+    (dst/f.name).write_text(json.dumps(out, ensure_ascii=False, separators=(',',':')))
+    lo, hi = (int(x) for x in str(d['pages']).split('-'))
+    sources.setdefault(book, []).append((f'assets/shawahid/{f.name}', lo, hi))
+    total += len(rows); verified += len(d.get('entries', [])); uncertain += len(rows)-len(d.get('entries', []))
 lines = []
 for book in sorted(sources):
-    items = ', '.join(f"('{a}', {lo}, {hi})" for a, lo, hi in sorted(sources[book]))
+    items = ', '.join(f"('{a}', {lo}, {hi})" for a, lo, hi in sorted(sources[book], key=lambda x: x[1]))
     lines.append(f"  '{book}': [{items}],")
 registry = "const Map<String, List<(String, int, int)>> shawahidSources = {\n" + "\n".join(lines) + "\n};"
 p = root/'lib/data/shawahid.dart'; s = p.read_text()
 s = re.sub(r'const Map<String, List<\(String, int, int\)>> shawahidSources = \{.*?\};',
            registry, s, flags=re.S)
 p.write_text(s)
-# pubspec: ensure each asset listed once
 p = root/'pubspec.yaml'; s = p.read_text()
-for book in sources:
-    for a, _, _ in sources[book]:
-        if a not in s:
-            s = s.replace('    - assets/sharh/shatibiyyah.json\n',
-                          f'    - assets/sharh/shatibiyyah.json\n    - {a}\n', 1) \
-                if 'assets/sharh/shatibiyyah.json' in s else s + f'    - {a}\n'
+# drop stale shawahid asset lines, then add current set after sharh line
+s = re.sub(r' *\- assets/shawahid/[^\n]*\n', '', s)
+assets = ''.join(f'    - {a}\n' for book in sorted(sources) for a,_,_ in sorted(sources[book], key=lambda x:x[1]))
+s = s.replace('    - assets/sharh/shatibiyyah.json\n',
+              '    - assets/sharh/shatibiyyah.json\n' + assets, 1)
 p.write_text(s)
-total = sum(len(json.load(open(src/f'juz{j}-{b}.json'))['entries'])
-            for b, v in sources.items() for _, lo, hi in v
-            for j in [int(re.search(r'juz(\d+)', v[0][0]).group(1))] ) if False else None
+size = sum((dst/pathlib.Path(a).name).stat().st_size for v in sources.values() for a,_,_ in v)
 print('books:', {b: len(v) for b, v in sorted(sources.items())})
+print(f'entries {total} verified {verified} uncertain {uncertain} compact_bytes {size}')

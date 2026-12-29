@@ -9,6 +9,8 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show rootBundle;
 
+import 'sharh.dart';
+
 /// روايات القراءات السبع في الشاطبية (حتى الكسائي) — لها شواهد
 /// من الشاطبية. ما عداها (أبو جعفر، يعقوب، خلف العاشر، ورش
 /// الأصبهاني) لا شواهد له من الشاطبية، فيختفي الزرار تمامًا
@@ -27,7 +29,19 @@ const Set<String> shawahidRiwayat = {
 /// bookId -> (asset, أول صفحة, آخر صفحة). تُضاف الأجزاء/الروايات
 /// هنا كلما اكتمل تدقيقها؛ الزرار لا يظهر إلا حيث توجد بيانات.
 const Map<String, List<(String, int, int)>> shawahidSources = {
-  'warsh': [('assets/shawahid/juz1-warsh.json', 1, 21)],
+  'albuzi': [('assets/shawahid/juz1-albuzi.json', 1, 21), ('assets/shawahid/juz2-albuzi.json', 22, 41)],
+  'alhareth': [('assets/shawahid/juz1-alhareth.json', 1, 21), ('assets/shawahid/juz2-alhareth.json', 22, 41), ('assets/shawahid/juz3-alhareth.json', 42, 61), ('assets/shawahid/juz4-alhareth.json', 62, 81)],
+  'alsosi': [('assets/shawahid/juz1-alsosi.json', 1, 21), ('assets/shawahid/juz2-alsosi.json', 22, 41), ('assets/shawahid/juz3-alsosi.json', 42, 61), ('assets/shawahid/juz4-alsosi.json', 62, 81)],
+  'dori-abi-amr': [('assets/shawahid/juz1-dori-abi-amr.json', 1, 21), ('assets/shawahid/juz2-dori-abi-amr.json', 22, 41), ('assets/shawahid/juz3-dori-abi-amr.json', 42, 61), ('assets/shawahid/juz4-dori-abi-amr.json', 62, 81)],
+  'dori-kisai': [('assets/shawahid/juz1-dori-kisai.json', 1, 21), ('assets/shawahid/juz2-dori-kisai.json', 22, 41), ('assets/shawahid/juz3-dori-kisai.json', 42, 61), ('assets/shawahid/juz4-dori-kisai.json', 62, 81)],
+  'hesham': [('assets/shawahid/juz1-hesham.json', 1, 21), ('assets/shawahid/juz2-hesham.json', 22, 41), ('assets/shawahid/juz3-hesham.json', 42, 61), ('assets/shawahid/juz4-hesham.json', 62, 81)],
+  'khalaf': [('assets/shawahid/juz1-khalaf.json', 1, 21), ('assets/shawahid/juz2-khalaf.json', 22, 41)],
+  'khallad': [('assets/shawahid/juz1-khallad.json', 1, 21), ('assets/shawahid/juz2-khallad.json', 22, 41), ('assets/shawahid/juz3-khallad.json', 42, 61), ('assets/shawahid/juz4-khallad.json', 62, 81)],
+  'qaloon': [('assets/shawahid/juz1-qaloon.json', 1, 21), ('assets/shawahid/juz2-qaloon.json', 22, 41), ('assets/shawahid/juz3-qaloon.json', 42, 61), ('assets/shawahid/juz4-qaloon.json', 62, 81)],
+  'qunbol': [('assets/shawahid/juz1-qunbol.json', 1, 21), ('assets/shawahid/juz2-qunbol.json', 22, 41), ('assets/shawahid/juz3-qunbol.json', 42, 61)],
+  'shuaba': [('assets/shawahid/juz1-shuaba.json', 1, 21), ('assets/shawahid/juz2-shuaba.json', 22, 41), ('assets/shawahid/juz3-shuaba.json', 42, 61), ('assets/shawahid/juz4-shuaba.json', 62, 81)],
+  'thakwaan': [('assets/shawahid/juz1-thakwaan.json', 1, 21), ('assets/shawahid/juz2-thakwaan.json', 22, 41), ('assets/shawahid/juz3-thakwaan.json', 42, 61), ('assets/shawahid/juz4-thakwaan.json', 62, 81)],
+  'warsh': [('assets/shawahid/juz1-warsh.json', 1, 21), ('assets/shawahid/juz2-warsh.json', 22, 41), ('assets/shawahid/juz3-warsh.json', 42, 61), ('assets/shawahid/juz4-warsh.json', 62, 81), ('assets/shawahid/juz5-warsh.json', 82, 101), ('assets/shawahid/juz6-warsh.json', 102, 121), ('assets/shawahid/juz7-warsh.json', 122, 141), ('assets/shawahid/juz8-warsh.json', 142, 161), ('assets/shawahid/juz10-warsh.json', 182, 201), ('assets/shawahid/juz12-warsh.json', 222, 241)],
 };
 
 /// هل تظهر «الشواهد» لهذا الكتاب وهذه الصفحة؟
@@ -73,7 +87,13 @@ class ShawahidEntry {
 
   /// لون الكلمة كما في المصحف حسب دليل الألوان أسفل الصفحة.
   Color get color => switch (colorMeaning) {
-        'الحرف المخالف لحفص' => const Color(0xFFC2188B),
+        'الحرف المخالف لحفص' ||
+        'الكلمة المخالفة لحفص' =>
+          const Color(0xFFC2188B),
+        'هاء الضمير المخالفة لحفص' => const Color(0xFF1A3FA0),
+        'الإمالة' => const Color(0xFFC62828),
+        'السكت' => const Color(0xFF0097B7),
+        'إشمام الصاد صوت الزاي' => const Color(0xFFEF7D00),
         'الإدغام' => const Color(0xFF1A3FA0),
         'التقليل' => const Color(0xFFC62828),
         'مد البدل' => const Color(0xFF0097B7),
@@ -84,39 +104,71 @@ class ShawahidEntry {
         _ => const Color(0xFF0B6B4F),
       };
 
-  factory ShawahidEntry.fromJson(Map<String, dynamic> json) => ShawahidEntry(
-        page: json['page'] as int,
-        verse: json['verse'] as String? ?? '',
-        word: json['word'] as String,
-        colorMeaning: json['color_meaning'] as String? ?? '',
-        bab: json['bab'] as String?,
-        bayts: [
-          for (final b in (json['bayt'] as List? ?? const []))
-            ShawahidBayt.fromJson(b as Map<String, dynamic>),
-        ],
-        sharh: json['sharh'] as String? ?? '',
-        verified: json['sharh_verified'] as bool? ?? false,
-      );
+  /// صف مدمج [صفحة، آية، كلمة، معنى اللون، [أرقام الأبيات]]
+  /// يُحَلّ نص الأبيات وشرحها من الوافي المضمّن في التطبيق.
+  factory ShawahidEntry.fromRow(List<dynamic> row, SharhBook wafi) {
+    final baytNs = (row[4] as List).cast<int>();
+    final bayts = <ShawahidBayt>[];
+    final seenBlocks = <String>{};
+    final sharhParts = <String>[];
+    String? bab;
+    for (final n in baytNs) {
+      final b = wafi.baytByNumber(n);
+      if (b == null) continue;
+      bab ??= b.c;
+      bayts.add(ShawahidBayt(n: b.n, text: b.t));
+      for (final ref in b.refs) {
+        if (seenBlocks.add(ref)) {
+          final block = wafi.blocks[ref];
+          if (block != null) sharhParts.add(block.text);
+        }
+      }
+    }
+    return ShawahidEntry(
+      page: row[0] as int,
+      verse: row[1] as String? ?? '',
+      word: row[2] as String,
+      colorMeaning: row[3] as String? ?? '',
+      bab: bab,
+      bayts: bayts,
+      sharh: sharhParts.join('\n\n'),
+      verified: baytNs.isNotEmpty && bayts.length == baytNs.length,
+    );
+  }
 }
 
 final Map<String, List<ShawahidEntry>> _cache = {};
 
-/// كل مواضع رواية من مصادرها المدققة (تُحمَّل مرة وتُخزَّن).
-Future<List<ShawahidEntry>> loadShawahid(String bookId) async {
-  final cached = _cache[bookId];
+Future<List<ShawahidEntry>> _loadSource(String asset) async {
+  final cached = _cache[asset];
   if (cached != null) return cached;
-  final entries = <ShawahidEntry>[];
-  for (final src in shawahidSources[bookId] ?? const <(String, int, int)>[]) {
-    final raw = await rootBundle.loadString(src.$1);
-    final decoded = jsonDecode(raw) as Map<String, dynamic>;
-    entries.addAll([
-      for (final e in decoded['entries'] as List)
-        ShawahidEntry.fromJson(e as Map<String, dynamic>),
-    ]);
-  }
-  return _cache[bookId] = entries;
+  final wafi = await loadSharh('shatibiyyah');
+  final raw = await rootBundle.loadString(asset);
+  final decoded = jsonDecode(raw) as Map<String, dynamic>;
+  final entries = [
+    for (final row in decoded['entries'] as List)
+      ShawahidEntry.fromRow(row as List<dynamic>, wafi),
+  ];
+  return _cache[asset] = entries;
 }
 
-/// مواضع صفحة واحدة بترتيب ورودها في الصفحة.
-Future<List<ShawahidEntry>> shawahidForPage(String bookId, int page) async =>
-    [for (final e in await loadShawahid(bookId)) if (e.page == page) e];
+/// كل مواضع رواية من مصادرها المدققة.
+Future<List<ShawahidEntry>> loadShawahid(String bookId) async {
+  final entries = <ShawahidEntry>[];
+  for (final src in shawahidSources[bookId] ?? const <(String, int, int)>[]) {
+    entries.addAll(await _loadSource(src.$1));
+  }
+  return entries;
+}
+
+/// مواضع صفحة واحدة بترتيب ورودها — يحمّل ملف الجزء الذي فيه
+/// الصفحة فقط، لا كل أجزاء الرواية.
+Future<List<ShawahidEntry>> shawahidForPage(String bookId, int page) async {
+  for (final src in shawahidSources[bookId] ?? const <(String, int, int)>[]) {
+    if (page >= src.$2 && page <= src.$3) {
+      final all = await _loadSource(src.$1);
+      return [for (final e in all) if (e.page == page) e];
+    }
+  }
+  return const [];
+}
