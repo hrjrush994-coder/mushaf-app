@@ -20,7 +20,7 @@ const Set<String> shawahidRiwayat = {
   'albuzi', 'qunbol', // ابن كثير
   'dori-abi-amr', 'alsosi', // أبو عمرو
   'hesham', 'thakwaan', // ابن عامر
-  'shuaba', 'hafs', // عاصم
+  'shuaba', // عاصم
   'khalaf', 'khallad', // حمزة
   'alhareth', 'dori-kisai', // الكسائي
 };

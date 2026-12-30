@@ -11,7 +11,7 @@ void main() {
     expect(shawahidAvailable('ruwis', 1), isFalse);
     // مصحف حفص غير ملون أصلًا فلا زرار له.
     expect(shawahidAvailable('hafs', 1), isFalse);
-    expect(shawahidRiwayat.length, 14);
+    expect(shawahidRiwayat.length, 13);
   });
 
   test('مواضع الصفحة الأولى لورش بدليلها وشرحها من الوافي', () async {
