@@ -224,12 +224,15 @@ flutter:
     - assets/shawahid/juz9-hesham.json
     - assets/shawahid/juz10-hesham.json
     - assets/shawahid/juz11-hesham.json
+    - assets/shawahid/juz12-hesham.json
     - assets/shawahid/juz13-hesham.json
     - assets/shawahid/juz14-hesham.json
     - assets/shawahid/juz15-hesham.json
     - assets/shawahid/juz16-hesham.json
     - assets/shawahid/juz17-hesham.json
+    - assets/shawahid/juz18-hesham.json
     - assets/shawahid/juz19-hesham.json
+    - assets/shawahid/juz20-hesham.json
     - assets/shawahid/juz21-hesham.json
     - assets/shawahid/juz22-hesham.json
     - assets/shawahid/juz23-hesham.json
@@ -248,7 +251,10 @@ flutter:
     - assets/shawahid/juz6-khalaf.json
     - assets/shawahid/juz7-khalaf.json
     - assets/shawahid/juz8-khalaf.json
+    - assets/shawahid/juz9-khalaf.json
     - assets/shawahid/juz10-khalaf.json
+    - assets/shawahid/juz11-khalaf.json
+    - assets/shawahid/juz12-khalaf.json
     - assets/shawahid/juz13-khalaf.json
     - assets/shawahid/juz14-khalaf.json
     - assets/shawahid/juz15-khalaf.json
