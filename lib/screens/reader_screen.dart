@@ -11,12 +11,14 @@ import '../data/books.dart';
 import '../data/enlarged_page.dart';
 import '../data/enlarged_text.dart';
 import '../data/page_cache.dart';
+import '../data/shawahid.dart';
 import '../data/surahs.dart';
 import '../data/widget_sync.dart';
 import 'listen_button.dart';
 import 'settings_screen.dart';
 import 'mutun_search_screen.dart';
 import 'sharh_sheet.dart';
+import 'shawahid_sheet.dart';
 
 /// قبة نصف دائرية لزرار سهم القائمة: القوس لأعلى والقاعدة
 /// المسطحة لأسفل تستقر على الخط الأزرق أعلى الشريط السفلي
@@ -1496,6 +1498,27 @@ class _ReaderScreenState extends State<ReaderScreen> {
                     },
                   ),
                 ],
+                // «الشواهد»: تظهر فقط لروايات القراءات السبع في
+                // الشاطبية حيث توجد بيانات مدققة من شرح الوافي،
+                // وتختفي تمامًا في غيرها (2026-12-29).
+                if (secondary == null &&
+                    shawahidAvailable(_primary.book.id, _currentPage))
+                  TextButton(
+                    onPressed: () =>
+                        showShawahidSheet(
+                          context,
+                          bookId: _primary.book.id,
+                          bookTitle: _primary.book.title,
+                          page: _currentPage,
+                        ),
+                    child: const Text(
+                      'الشواهد',
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
                 if (_primary.book.isMushaf && secondary == null)
                   IconButton(
                     icon: const Icon(Icons.compare_arrows),

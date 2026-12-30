@@ -1,0 +1,174 @@
+// شواهد الشاطبية للكلمات الملونة — تجربة الجزء الأول من مصحف ورش
+// (صفحات 1–21، طلب يوسف 2026-12-29). البيانات في
+// assets/shawahid/juz1-warsh.json: كل موضع ملون بدليله من
+// الشاطبية متحققًا منه من شرح الوافي، والشرح في حقل مستقل
+// لزرار «إظهار الشرح». المواضع غير المؤكدة بلا شاهد مُدّعى.
+
+import 'dart:convert';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show rootBundle;
+
+import 'sharh.dart';
+
+/// روايات القراءات السبع في الشاطبية (حتى الكسائي) — لها شواهد
+/// من الشاطبية. ما عداها (أبو جعفر، يعقوب، خلف العاشر، ورش
+/// الأصبهاني) لا شواهد له من الشاطبية، فيختفي الزرار تمامًا
+/// (طلب يوسف 2026-12-29، تُضاف مستقبلًا من مصادرها).
+const Set<String> shawahidRiwayat = {
+  'qaloon', 'warsh', // نافع
+  'albuzi', 'qunbol', // ابن كثير
+  'dori-abi-amr', 'alsosi', // أبو عمرو
+  'hesham', 'thakwaan', // ابن عامر
+  'shuaba', 'hafs', // عاصم
+  'khalaf', 'khallad', // حمزة
+  'alhareth', 'dori-kisai', // الكسائي
+};
+
+/// مصادر بيانات الشواهد الجاهزة والمدققة من شرح الوافي:
+/// bookId -> (asset, أول صفحة, آخر صفحة). تُضاف الأجزاء/الروايات
+/// هنا كلما اكتمل تدقيقها؛ الزرار لا يظهر إلا حيث توجد بيانات.
+const Map<String, List<(String, int, int)>> shawahidSources = {
+  'albuzi': [('assets/shawahid/juz1-albuzi.json', 1, 21), ('assets/shawahid/juz2-albuzi.json', 22, 41), ('assets/shawahid/juz3-albuzi.json', 42, 61), ('assets/shawahid/juz4-albuzi.json', 62, 81), ('assets/shawahid/juz5-albuzi.json', 82, 101), ('assets/shawahid/juz6-albuzi.json', 102, 121), ('assets/shawahid/juz7-albuzi.json', 122, 141), ('assets/shawahid/juz8-albuzi.json', 142, 161), ('assets/shawahid/juz9-albuzi.json', 162, 181), ('assets/shawahid/juz10-albuzi.json', 182, 201), ('assets/shawahid/juz11-albuzi.json', 202, 221), ('assets/shawahid/juz12-albuzi.json', 222, 241), ('assets/shawahid/juz13-albuzi.json', 242, 261), ('assets/shawahid/juz15-albuzi.json', 282, 301), ('assets/shawahid/juz16-albuzi.json', 302, 321), ('assets/shawahid/juz18-albuzi.json', 342, 361), ('assets/shawahid/juz19-albuzi.json', 362, 381), ('assets/shawahid/juz20-albuzi.json', 382, 401), ('assets/shawahid/juz22-albuzi.json', 422, 441)],
+  'alhareth': [('assets/shawahid/juz1-alhareth.json', 1, 21), ('assets/shawahid/juz2-alhareth.json', 22, 41), ('assets/shawahid/juz3-alhareth.json', 42, 61), ('assets/shawahid/juz4-alhareth.json', 62, 81), ('assets/shawahid/juz5-alhareth.json', 82, 101), ('assets/shawahid/juz6-alhareth.json', 102, 121), ('assets/shawahid/juz7-alhareth.json', 122, 141), ('assets/shawahid/juz8-alhareth.json', 142, 161), ('assets/shawahid/juz9-alhareth.json', 162, 181), ('assets/shawahid/juz11-alhareth.json', 202, 221), ('assets/shawahid/juz12-alhareth.json', 222, 241), ('assets/shawahid/juz13-alhareth.json', 242, 261), ('assets/shawahid/juz14-alhareth.json', 262, 281), ('assets/shawahid/juz15-alhareth.json', 282, 301), ('assets/shawahid/juz16-alhareth.json', 302, 321), ('assets/shawahid/juz17-alhareth.json', 322, 341), ('assets/shawahid/juz18-alhareth.json', 342, 361), ('assets/shawahid/juz19-alhareth.json', 362, 381), ('assets/shawahid/juz20-alhareth.json', 382, 401)],
+  'alsosi': [('assets/shawahid/juz1-alsosi.json', 1, 21), ('assets/shawahid/juz2-alsosi.json', 22, 41), ('assets/shawahid/juz3-alsosi.json', 42, 61), ('assets/shawahid/juz4-alsosi.json', 62, 81), ('assets/shawahid/juz5-alsosi.json', 82, 101), ('assets/shawahid/juz6-alsosi.json', 102, 121), ('assets/shawahid/juz7-alsosi.json', 122, 141), ('assets/shawahid/juz8-alsosi.json', 142, 161), ('assets/shawahid/juz9-alsosi.json', 162, 181), ('assets/shawahid/juz10-alsosi.json', 182, 201), ('assets/shawahid/juz12-alsosi.json', 222, 241), ('assets/shawahid/juz13-alsosi.json', 242, 261), ('assets/shawahid/juz14-alsosi.json', 262, 281), ('assets/shawahid/juz15-alsosi.json', 282, 301), ('assets/shawahid/juz16-alsosi.json', 302, 321), ('assets/shawahid/juz17-alsosi.json', 322, 341), ('assets/shawahid/juz18-alsosi.json', 342, 361), ('assets/shawahid/juz19-alsosi.json', 362, 381), ('assets/shawahid/juz20-alsosi.json', 382, 401), ('assets/shawahid/juz21-alsosi.json', 402, 421), ('assets/shawahid/juz22-alsosi.json', 422, 441)],
+  'dori-abi-amr': [('assets/shawahid/juz1-dori-abi-amr.json', 1, 21), ('assets/shawahid/juz2-dori-abi-amr.json', 22, 41), ('assets/shawahid/juz3-dori-abi-amr.json', 42, 61), ('assets/shawahid/juz4-dori-abi-amr.json', 62, 81), ('assets/shawahid/juz5-dori-abi-amr.json', 82, 101), ('assets/shawahid/juz6-dori-abi-amr.json', 102, 121), ('assets/shawahid/juz7-dori-abi-amr.json', 122, 141), ('assets/shawahid/juz8-dori-abi-amr.json', 142, 161), ('assets/shawahid/juz9-dori-abi-amr.json', 162, 181), ('assets/shawahid/juz10-dori-abi-amr.json', 182, 201), ('assets/shawahid/juz11-dori-abi-amr.json', 202, 221), ('assets/shawahid/juz13-dori-abi-amr.json', 242, 261), ('assets/shawahid/juz16-dori-abi-amr.json', 302, 321), ('assets/shawahid/juz17-dori-abi-amr.json', 322, 341), ('assets/shawahid/juz18-dori-abi-amr.json', 342, 361), ('assets/shawahid/juz19-dori-abi-amr.json', 362, 381), ('assets/shawahid/juz20-dori-abi-amr.json', 382, 401), ('assets/shawahid/juz21-dori-abi-amr.json', 402, 421), ('assets/shawahid/juz22-dori-abi-amr.json', 422, 441)],
+  'dori-kisai': [('assets/shawahid/juz1-dori-kisai.json', 1, 21), ('assets/shawahid/juz2-dori-kisai.json', 22, 41), ('assets/shawahid/juz3-dori-kisai.json', 42, 61), ('assets/shawahid/juz4-dori-kisai.json', 62, 81), ('assets/shawahid/juz5-dori-kisai.json', 82, 101), ('assets/shawahid/juz6-dori-kisai.json', 102, 121), ('assets/shawahid/juz7-dori-kisai.json', 122, 141), ('assets/shawahid/juz8-dori-kisai.json', 142, 161), ('assets/shawahid/juz9-dori-kisai.json', 162, 181), ('assets/shawahid/juz10-dori-kisai.json', 182, 201), ('assets/shawahid/juz11-dori-kisai.json', 202, 221), ('assets/shawahid/juz13-dori-kisai.json', 242, 261), ('assets/shawahid/juz14-dori-kisai.json', 262, 281), ('assets/shawahid/juz15-dori-kisai.json', 282, 301), ('assets/shawahid/juz18-dori-kisai.json', 342, 361), ('assets/shawahid/juz19-dori-kisai.json', 362, 381), ('assets/shawahid/juz20-dori-kisai.json', 382, 401), ('assets/shawahid/juz21-dori-kisai.json', 402, 421)],
+  'hesham': [('assets/shawahid/juz1-hesham.json', 1, 21), ('assets/shawahid/juz2-hesham.json', 22, 41), ('assets/shawahid/juz3-hesham.json', 42, 61), ('assets/shawahid/juz4-hesham.json', 62, 81), ('assets/shawahid/juz5-hesham.json', 82, 101), ('assets/shawahid/juz6-hesham.json', 102, 121), ('assets/shawahid/juz7-hesham.json', 122, 141), ('assets/shawahid/juz8-hesham.json', 142, 161), ('assets/shawahid/juz9-hesham.json', 162, 181), ('assets/shawahid/juz10-hesham.json', 182, 201), ('assets/shawahid/juz11-hesham.json', 202, 221), ('assets/shawahid/juz13-hesham.json', 242, 261), ('assets/shawahid/juz14-hesham.json', 262, 281), ('assets/shawahid/juz15-hesham.json', 282, 301), ('assets/shawahid/juz16-hesham.json', 302, 321), ('assets/shawahid/juz17-hesham.json', 322, 341), ('assets/shawahid/juz19-hesham.json', 362, 381), ('assets/shawahid/juz21-hesham.json', 402, 421)],
+  'khalaf': [('assets/shawahid/juz1-khalaf.json', 1, 21), ('assets/shawahid/juz2-khalaf.json', 22, 41), ('assets/shawahid/juz3-khalaf.json', 42, 61), ('assets/shawahid/juz4-khalaf.json', 62, 81), ('assets/shawahid/juz5-khalaf.json', 82, 101), ('assets/shawahid/juz6-khalaf.json', 102, 121), ('assets/shawahid/juz7-khalaf.json', 122, 141), ('assets/shawahid/juz8-khalaf.json', 142, 161), ('assets/shawahid/juz10-khalaf.json', 182, 201), ('assets/shawahid/juz14-khalaf.json', 262, 281), ('assets/shawahid/juz17-khalaf.json', 322, 341), ('assets/shawahid/juz18-khalaf.json', 342, 361), ('assets/shawahid/juz21-khalaf.json', 402, 421)],
+  'khallad': [('assets/shawahid/juz1-khallad.json', 1, 21), ('assets/shawahid/juz2-khallad.json', 22, 41), ('assets/shawahid/juz3-khallad.json', 42, 61), ('assets/shawahid/juz4-khallad.json', 62, 81), ('assets/shawahid/juz5-khallad.json', 82, 101), ('assets/shawahid/juz6-khallad.json', 102, 121), ('assets/shawahid/juz7-khallad.json', 122, 141), ('assets/shawahid/juz8-khallad.json', 142, 161), ('assets/shawahid/juz9-khallad.json', 162, 181), ('assets/shawahid/juz10-khallad.json', 182, 201), ('assets/shawahid/juz11-khallad.json', 202, 221), ('assets/shawahid/juz12-khallad.json', 222, 241), ('assets/shawahid/juz14-khallad.json', 262, 281), ('assets/shawahid/juz15-khallad.json', 282, 301), ('assets/shawahid/juz17-khallad.json', 322, 341), ('assets/shawahid/juz19-khallad.json', 362, 381)],
+  'qaloon': [('assets/shawahid/juz1-qaloon.json', 1, 21), ('assets/shawahid/juz2-qaloon.json', 22, 41), ('assets/shawahid/juz3-qaloon.json', 42, 61), ('assets/shawahid/juz4-qaloon.json', 62, 81), ('assets/shawahid/juz5-qaloon.json', 82, 101), ('assets/shawahid/juz6-qaloon.json', 102, 121), ('assets/shawahid/juz7-qaloon.json', 122, 141), ('assets/shawahid/juz8-qaloon.json', 142, 161), ('assets/shawahid/juz9-qaloon.json', 162, 181), ('assets/shawahid/juz10-qaloon.json', 182, 201), ('assets/shawahid/juz11-qaloon.json', 202, 221), ('assets/shawahid/juz12-qaloon.json', 222, 241), ('assets/shawahid/juz13-qaloon.json', 242, 261), ('assets/shawahid/juz14-qaloon.json', 262, 281), ('assets/shawahid/juz15-qaloon.json', 282, 301), ('assets/shawahid/juz16-qaloon.json', 302, 321), ('assets/shawahid/juz17-qaloon.json', 322, 341), ('assets/shawahid/juz18-qaloon.json', 342, 361), ('assets/shawahid/juz19-qaloon.json', 362, 381), ('assets/shawahid/juz20-qaloon.json', 382, 401), ('assets/shawahid/juz22-qaloon.json', 422, 441)],
+  'qunbol': [('assets/shawahid/juz1-qunbol.json', 1, 21), ('assets/shawahid/juz2-qunbol.json', 22, 41), ('assets/shawahid/juz3-qunbol.json', 42, 61), ('assets/shawahid/juz4-qunbol.json', 62, 81), ('assets/shawahid/juz5-qunbol.json', 82, 101), ('assets/shawahid/juz6-qunbol.json', 102, 121), ('assets/shawahid/juz7-qunbol.json', 122, 141), ('assets/shawahid/juz8-qunbol.json', 142, 161), ('assets/shawahid/juz10-qunbol.json', 182, 201), ('assets/shawahid/juz11-qunbol.json', 202, 221), ('assets/shawahid/juz12-qunbol.json', 222, 241), ('assets/shawahid/juz14-qunbol.json', 262, 281), ('assets/shawahid/juz16-qunbol.json', 302, 321), ('assets/shawahid/juz17-qunbol.json', 322, 341), ('assets/shawahid/juz18-qunbol.json', 342, 361), ('assets/shawahid/juz19-qunbol.json', 362, 381), ('assets/shawahid/juz20-qunbol.json', 382, 401), ('assets/shawahid/juz22-qunbol.json', 422, 441)],
+  'shuaba': [('assets/shawahid/juz1-shuaba.json', 1, 21), ('assets/shawahid/juz2-shuaba.json', 22, 41), ('assets/shawahid/juz3-shuaba.json', 42, 61), ('assets/shawahid/juz4-shuaba.json', 62, 81), ('assets/shawahid/juz5-shuaba.json', 82, 101), ('assets/shawahid/juz6-shuaba.json', 102, 121), ('assets/shawahid/juz7-shuaba.json', 122, 141), ('assets/shawahid/juz8-shuaba.json', 142, 161), ('assets/shawahid/juz9-shuaba.json', 162, 181), ('assets/shawahid/juz10-shuaba.json', 182, 201), ('assets/shawahid/juz12-shuaba.json', 222, 241), ('assets/shawahid/juz13-shuaba.json', 242, 261), ('assets/shawahid/juz14-shuaba.json', 262, 281), ('assets/shawahid/juz15-shuaba.json', 282, 301), ('assets/shawahid/juz16-shuaba.json', 302, 321), ('assets/shawahid/juz17-shuaba.json', 322, 341), ('assets/shawahid/juz18-shuaba.json', 342, 361), ('assets/shawahid/juz19-shuaba.json', 362, 381), ('assets/shawahid/juz20-shuaba.json', 382, 401), ('assets/shawahid/juz21-shuaba.json', 402, 421)],
+  'thakwaan': [('assets/shawahid/juz1-thakwaan.json', 1, 21), ('assets/shawahid/juz2-thakwaan.json', 22, 41), ('assets/shawahid/juz3-thakwaan.json', 42, 61), ('assets/shawahid/juz4-thakwaan.json', 62, 81), ('assets/shawahid/juz5-thakwaan.json', 82, 101), ('assets/shawahid/juz6-thakwaan.json', 102, 121), ('assets/shawahid/juz7-thakwaan.json', 122, 141), ('assets/shawahid/juz8-thakwaan.json', 142, 161), ('assets/shawahid/juz9-thakwaan.json', 162, 181), ('assets/shawahid/juz10-thakwaan.json', 182, 201), ('assets/shawahid/juz11-thakwaan.json', 202, 221), ('assets/shawahid/juz12-thakwaan.json', 222, 241), ('assets/shawahid/juz14-thakwaan.json', 262, 281), ('assets/shawahid/juz15-thakwaan.json', 282, 301), ('assets/shawahid/juz16-thakwaan.json', 302, 321), ('assets/shawahid/juz17-thakwaan.json', 322, 341), ('assets/shawahid/juz19-thakwaan.json', 362, 381), ('assets/shawahid/juz21-thakwaan.json', 402, 421)],
+  'warsh': [('assets/shawahid/juz1-warsh.json', 1, 21), ('assets/shawahid/juz2-warsh.json', 22, 41), ('assets/shawahid/juz3-warsh.json', 42, 61), ('assets/shawahid/juz4-warsh.json', 62, 81), ('assets/shawahid/juz5-warsh.json', 82, 101), ('assets/shawahid/juz6-warsh.json', 102, 121), ('assets/shawahid/juz7-warsh.json', 122, 141), ('assets/shawahid/juz8-warsh.json', 142, 161), ('assets/shawahid/juz9-warsh.json', 162, 181), ('assets/shawahid/juz10-warsh.json', 182, 201), ('assets/shawahid/juz11-warsh.json', 202, 221), ('assets/shawahid/juz12-warsh.json', 222, 241), ('assets/shawahid/juz13-warsh.json', 242, 261), ('assets/shawahid/juz14-warsh.json', 262, 281), ('assets/shawahid/juz15-warsh.json', 282, 301), ('assets/shawahid/juz16-warsh.json', 302, 321), ('assets/shawahid/juz17-warsh.json', 322, 341), ('assets/shawahid/juz18-warsh.json', 342, 361), ('assets/shawahid/juz19-warsh.json', 362, 381), ('assets/shawahid/juz20-warsh.json', 382, 401), ('assets/shawahid/juz21-warsh.json', 402, 421), ('assets/shawahid/juz22-warsh.json', 422, 441), ('assets/shawahid/juz23-warsh.json', 442, 461), ('assets/shawahid/juz24-warsh.json', 462, 481), ('assets/shawahid/juz25-warsh.json', 482, 501), ('assets/shawahid/juz27-warsh.json', 522, 541), ('assets/shawahid/juz28-warsh.json', 542, 561), ('assets/shawahid/juz29-warsh.json', 562, 581), ('assets/shawahid/juz30-warsh.json', 582, 604)],
+};
+
+/// هل تظهر «الشواهد» لهذا الكتاب وهذه الصفحة؟
+bool shawahidAvailable(String bookId, int page) =>
+    shawahidRiwayat.contains(bookId) &&
+    (shawahidSources[bookId] ?? const [])
+        .any((src) => page >= src.$2 && page <= src.$3);
+
+class ShawahidBayt {
+  const ShawahidBayt({required this.n, required this.text});
+
+  final int n;
+  final String text;
+
+  factory ShawahidBayt.fromJson(Map<String, dynamic> json) => ShawahidBayt(
+        n: json['n'] as int,
+        text: json['text'] as String,
+      );
+}
+
+class ShawahidEntry {
+  const ShawahidEntry({
+    required this.page,
+    required this.verse,
+    required this.word,
+    required this.colorMeaning,
+    required this.bab,
+    required this.bayts,
+    required this.sharh,
+    required this.verified,
+  });
+
+  final int page;
+  final String verse;
+  final String word;
+  final String colorMeaning;
+  final String? bab;
+  final List<ShawahidBayt> bayts;
+  final String sharh;
+  final bool verified;
+
+  bool get uncertain => !verified || bayts.isEmpty;
+
+  /// لون الكلمة كما في المصحف حسب دليل الألوان أسفل الصفحة.
+  Color get color => switch (colorMeaning) {
+        'الحرف المخالف لحفص' ||
+        'الكلمة المخالفة لحفص' =>
+          const Color(0xFFC2188B),
+        'هاء الضمير المخالفة لحفص' => const Color(0xFF1A3FA0),
+        'الإمالة' => const Color(0xFFC62828),
+        'السكت' => const Color(0xFF0097B7),
+        'إشمام الصاد صوت الزاي' => const Color(0xFFEF7D00),
+        'الإدغام' => const Color(0xFF1A3FA0),
+        'التقليل' => const Color(0xFFC62828),
+        'مد البدل' => const Color(0xFF0097B7),
+        'الراءات المرققة' => const Color(0xFF2E7D32),
+        'اللامات المغلظة' => const Color(0xFF1976D2),
+        'صلة ميم الجمع' => const Color(0xFFEF7D00),
+        'مد اللين' => const Color(0xFF808000),
+        _ => const Color(0xFF0B6B4F),
+      };
+
+  /// صف مدمج [صفحة، آية، كلمة، معنى اللون، [أرقام الأبيات]]
+  /// يُحَلّ نص الأبيات وشرحها من الوافي المضمّن في التطبيق.
+  factory ShawahidEntry.fromRow(List<dynamic> row, SharhBook wafi) {
+    final baytNs = (row[4] as List).cast<int>();
+    final bayts = <ShawahidBayt>[];
+    final seenBlocks = <String>{};
+    final sharhParts = <String>[];
+    String? bab;
+    for (final n in baytNs) {
+      final b = wafi.baytByNumber(n);
+      if (b == null) continue;
+      bab ??= b.c;
+      bayts.add(ShawahidBayt(n: b.n, text: b.t));
+      for (final ref in b.refs) {
+        if (seenBlocks.add(ref)) {
+          final block = wafi.blocks[ref];
+          if (block != null) sharhParts.add(block.text);
+        }
+      }
+    }
+    return ShawahidEntry(
+      page: row[0] as int,
+      verse: row[1] as String? ?? '',
+      word: row[2] as String,
+      colorMeaning: row[3] as String? ?? '',
+      bab: bab,
+      bayts: bayts,
+      sharh: sharhParts.join('\n\n'),
+      verified: baytNs.isNotEmpty && bayts.length == baytNs.length,
+    );
+  }
+}
+
+final Map<String, List<ShawahidEntry>> _cache = {};
+
+Future<List<ShawahidEntry>> _loadSource(String asset) async {
+  final cached = _cache[asset];
+  if (cached != null) return cached;
+  final wafi = await loadSharh('shatibiyyah');
+  final raw = await rootBundle.loadString(asset);
+  final decoded = jsonDecode(raw) as Map<String, dynamic>;
+  final entries = [
+    for (final row in decoded['entries'] as List)
+      ShawahidEntry.fromRow(row as List<dynamic>, wafi),
+  ];
+  return _cache[asset] = entries;
+}
+
+/// كل مواضع رواية من مصادرها المدققة.
+Future<List<ShawahidEntry>> loadShawahid(String bookId) async {
+  final entries = <ShawahidEntry>[];
+  for (final src in shawahidSources[bookId] ?? const <(String, int, int)>[]) {
+    entries.addAll(await _loadSource(src.$1));
+  }
+  return entries;
+}
+
+/// مواضع صفحة واحدة بترتيب ورودها — يحمّل ملف الجزء الذي فيه
+/// الصفحة فقط، لا كل أجزاء الرواية.
+Future<List<ShawahidEntry>> shawahidForPage(String bookId, int page) async {
+  for (final src in shawahidSources[bookId] ?? const <(String, int, int)>[]) {
+    if (page >= src.$2 && page <= src.$3) {
+      final all = await _loadSource(src.$1);
+      return [for (final e in all) if (e.page == page) e];
+    }
+  }
+  return const [];
+}
