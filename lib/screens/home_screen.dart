@@ -197,8 +197,8 @@ class _HomeScreenState extends State<HomeScreen>
   }
 
   /// ضغطة مطوّلة على إمام أو رواية: قائمة بخيارين فقط — التثبيت
-  /// والسيرة الذاتية. تثبيت الإمام يثبّت روايتيه معًا (أو يلغي
-  /// تثبيتهما إن كانتا مثبّتتين).
+  /// والسيرة الذاتية. تثبيت الإمام يثبّت مصاحفه كلها معًا (أو
+  /// يلغي تثبيتها إن كانت كلها مثبّتة).
   void _showLongPressMenu({
     required String bioId,
     Book? book,
@@ -247,7 +247,7 @@ class _HomeScreenState extends State<HomeScreen>
     );
   }
 
-  /// تثبيت روايتي إمام معًا أو إلغاء تثبيتهما.
+  /// تثبيت مصاحف إمام كلها معًا أو إلغاء تثبيتها.
   Future<void> _togglePinGroup(ImamGroup group) async {
     final allPinned = group.books.every((b) => _pins.contains(b.id));
     for (final book in group.books) {
@@ -261,8 +261,8 @@ class _HomeScreenState extends State<HomeScreen>
         SnackBar(
           content: Text(
             allPinned
-                ? 'تم إلغاء تثبيت روايتي ${group.name}'
-                : 'تم تثبيت روايتي ${group.name} في أعلى القائمة',
+                ? 'تم إلغاء تثبيت مصاحف ${group.name}'
+                : 'تم تثبيت مصاحف ${group.name} في أعلى القائمة',
           ),
         ),
       );
@@ -624,7 +624,13 @@ class _HomeScreenState extends State<HomeScreen>
               fontWeight: FontWeight.bold,
             ),
           ),
-          subtitle: const Text('روايتان'),
+          subtitle: Text(
+            group.sections.isNotEmpty
+                ? 'روايتان بمذهبين'
+                : group.bookIds.length == 2
+                    ? 'روايتان'
+                    : '${group.bookIds.length} مصاحف',
+          ),
           trailing: Icon(
             expanded ? Icons.keyboard_arrow_up : Icons.keyboard_arrow_down,
             color: _secondary,
@@ -646,7 +652,22 @@ class _HomeScreenState extends State<HomeScreen>
     );
   }
 
-  /// صف رواية واحدة في القائمة (مع رقمها الأصلي 1–21).
+  /// عنوان قسم فرعي داخل مجموعة إمام (مذهبا حمزة).
+  Widget _sectionHeading(String title) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 14, 20, 6),
+      child: Text(
+        title,
+        style: TextStyle(
+          fontSize: 16,
+          fontWeight: FontWeight.bold,
+          color: _secondary,
+        ),
+      ),
+    );
+  }
+
+  /// صف رواية واحدة في القائمة (مع رقمها في القائمة).
   Widget _mushafTile(Book book) {
     final lastPage = _lastPages[book.id];
     final pinned = _pins.contains(book.id);
@@ -810,18 +831,41 @@ class _HomeScreenState extends State<HomeScreen>
     for (final group in imamGroups) {
       slivers.add(SliverToBoxAdapter(child: _imamRow(group)));
       if (_expandedGroups.contains(group.name)) {
-        final books = group.books;
-        slivers.add(
-          SliverList(
-            delegate: SliverChildBuilderDelegate(
-              (context, index) => Padding(
-                padding: const EdgeInsets.only(right: 20),
-                child: _mushafTile(books[index]),
+        if (group.sections.isEmpty) {
+          final books = group.books;
+          slivers.add(
+            SliverList(
+              delegate: SliverChildBuilderDelegate(
+                (context, index) => Padding(
+                  padding: const EdgeInsets.only(right: 20),
+                  child: _mushafTile(books[index]),
+                ),
+                childCount: books.length,
               ),
-              childCount: books.length,
             ),
-          ),
-        );
+          );
+        } else {
+          // أقسام بعناوين داخل المجموعة (حمزة: مذهب أبي
+          // الفتح فارس ثم مذهب أبي الحسن طاهر بن غلبون،
+          // وتحت كل عنوان خلف وخلاد).
+          for (final section in group.sections) {
+            slivers.add(
+              SliverToBoxAdapter(child: _sectionHeading(section.title)),
+            );
+            final books = section.books;
+            slivers.add(
+              SliverList(
+                delegate: SliverChildBuilderDelegate(
+                  (context, index) => Padding(
+                    padding: const EdgeInsets.only(right: 20),
+                    child: _mushafTile(books[index]),
+                  ),
+                  childCount: books.length,
+                ),
+              ),
+            );
+          }
+        }
       }
     }
 

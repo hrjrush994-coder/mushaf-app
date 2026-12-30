@@ -21,9 +21,25 @@ const Set<String> shawahidRiwayat = {
   'dori-abi-amr', 'alsosi', // أبو عمرو
   'hesham', 'thakwaan', // ابن عامر
   'shuaba', // عاصم
-  'khalaf', 'khallad', // حمزة
+  'khalaf', 'khallad', // حمزة — مذهب أبي الفتح فارس
+  'khalaf-hasan', 'khallad-hasan', // حمزة — مذهب أبي الحسن
   'alhareth', 'dori-kisai', // الكسائي
+  'kisai1', 'kisai2', // الكسائي — المذهبان (أصلهما أبو الحارث)
 };
+
+/// شواهد المذاهب الجديدة من بيانات أصلها: مذهبا حمزة من
+/// بيانات خلف/خلاد، ومذهبا الكسائي من بيانات أبي الحارث
+/// (أصلهما) — لا من الدوري الذي له بياناته وحده.
+const Map<String, String> shawahidDataAliases = <String, String>{
+  'khalaf-hasan': 'khalaf',
+  'khallad-hasan': 'khallad',
+  'kisai1': 'alhareth',
+  'kisai2': 'alhareth',
+};
+
+/// معرّف بيانات الشواهد لكتاب (يحلّ أسماء المذاهب البديلة).
+String shawahidDataId(String bookId) =>
+    shawahidDataAliases[bookId] ?? bookId;
 
 /// مصادر بيانات الشواهد الجاهزة والمدققة من شرح الوافي:
 /// bookId -> (asset, أول صفحة, آخر صفحة). تُضاف الأجزاء/الروايات
@@ -47,7 +63,7 @@ const Map<String, List<(String, int, int)>> shawahidSources = {
 /// هل تظهر «الشواهد» لهذا الكتاب وهذه الصفحة؟
 bool shawahidAvailable(String bookId, int page) =>
     shawahidRiwayat.contains(bookId) &&
-    (shawahidSources[bookId] ?? const [])
+    (shawahidSources[shawahidDataId(bookId)] ?? const [])
         .any((src) => page >= src.$2 && page <= src.$3);
 
 class ShawahidBayt {
@@ -101,7 +117,13 @@ class ShawahidEntry {
         'اللامات المغلظة' => const Color(0xFF1976D2),
         'صلة ميم الجمع' => const Color(0xFFEF7D00),
         'مد اللين' => const Color(0xFF808000),
+        // سماوي كما في مصحف البزي (وَلَا تَيَمَّمُوا ص45).
         'تشديد التاءات' => const Color(0xFF0097B7),
+        // الإظهار غير ملون في المصحف ولا لون له في دليله
+        // (طسم أول الشعراء/القصص عند حمزة: س م سوداوان،
+        // والأحمر إمالة الطاء) فلونه أسود النص نفسه، لا
+        // أزرق الإدغام الذي يعني الحكم المقابل.
+        'الإظهار' => const Color(0xFF212121),
         'إمالة هاء التأنيث وقفًا' => const Color(0xFF2E7D32),
         _ => const Color(0xFF0B6B4F),
       };
@@ -157,7 +179,8 @@ Future<List<ShawahidEntry>> _loadSource(String asset) async {
 /// كل مواضع رواية من مصادرها المدققة.
 Future<List<ShawahidEntry>> loadShawahid(String bookId) async {
   final entries = <ShawahidEntry>[];
-  for (final src in shawahidSources[bookId] ?? const <(String, int, int)>[]) {
+  for (final src in shawahidSources[shawahidDataId(bookId)] ??
+      const <(String, int, int)>[]) {
     entries.addAll(await _loadSource(src.$1));
   }
   return entries;
@@ -166,7 +189,8 @@ Future<List<ShawahidEntry>> loadShawahid(String bookId) async {
 /// مواضع صفحة واحدة بترتيب ورودها — يحمّل ملف الجزء الذي فيه
 /// الصفحة فقط، لا كل أجزاء الرواية.
 Future<List<ShawahidEntry>> shawahidForPage(String bookId, int page) async {
-  for (final src in shawahidSources[bookId] ?? const <(String, int, int)>[]) {
+  for (final src in shawahidSources[shawahidDataId(bookId)] ??
+      const <(String, int, int)>[]) {
     if (page >= src.$2 && page <= src.$3) {
       final all = await _loadSource(src.$1);
       return [for (final e in all) if (e.page == page) e];

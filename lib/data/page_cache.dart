@@ -79,9 +79,17 @@ class PageDiskCache {
     bool enlarged,
     PageRenderOptions options,
   ) {
-    if (!enlarged) return '${bookId}_${page}_p.jpg';
+    // khalaf/khallad بقيا بمعرّفيهما لمذهب أبي الفتح فارس
+    // لكن ملفيهما تغيّرا؛ اسم ذاكرة مختلف حتى لا تُقرأ
+    // صور الصفحات القديمة المحفوظة على الجهاز أبدًا.
+    final cacheId = switch (bookId) {
+      'khalaf' => 'khalaf-fath',
+      'khallad' => 'khallad-fath',
+      _ => bookId,
+    };
+    if (!enlarged) return '${cacheId}_${page}_p.jpg';
     final kw = options.keywordsShown ? 'k' : 'n';
-    return '${bookId}_${page}_e$kw.jpg';
+    return '${cacheId}_${page}_e$kw.jpg';
   }
 
   static Future<PageRenderOptions> _options(

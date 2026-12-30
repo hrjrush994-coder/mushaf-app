@@ -1,3 +1,4 @@
+import 'package:flutter/material.dart' show Color;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mushaf/data/shawahid.dart';
 
@@ -11,7 +12,40 @@ void main() {
     expect(shawahidAvailable('ruwis', 1), isFalse);
     // مصحف حفص غير ملون أصلًا فلا زرار له.
     expect(shawahidAvailable('hafs', 1), isFalse);
-    expect(shawahidRiwayat.length, 13);
+    expect(shawahidRiwayat.length, 17);
+    // المذاهب الجديدة شواهدها من بيانات أصلها.
+    expect(shawahidDataId('khalaf'), 'khalaf');
+    expect(shawahidDataId('khalaf-hasan'), 'khalaf');
+    expect(shawahidDataId('khallad-hasan'), 'khallad');
+    expect(shawahidDataId('kisai1'), 'alhareth');
+    expect(shawahidDataId('kisai2'), 'alhareth');
+    expect(shawahidDataId('dori-kisai'), 'dori-kisai');
+    for (final id in <String>[
+      'khalaf-hasan',
+      'khallad-hasan',
+      'kisai1',
+      'kisai2',
+    ]) {
+      expect(shawahidAvailable(id, 1), isTrue, reason: id);
+      expect(shawahidAvailable(id, 604), isTrue, reason: id);
+    }
+  });
+
+  test('ألوان تشديد التاءات والإظهار كما في المصحف', () {
+    ShawahidEntry entry(String meaning) => ShawahidEntry(
+          page: 1,
+          verse: '',
+          word: 'كلمة',
+          colorMeaning: meaning,
+          bab: null,
+          bayts: const [],
+          sharh: '',
+          verified: false,
+        );
+    // سماوي البزي، وأسود النص للإظهار غير الملون أصلًا.
+    expect(entry('تشديد التاءات').color, const Color(0xFF0097B7));
+    expect(entry('الإظهار').color, const Color(0xFF212121));
+    expect(entry('الإظهار').color, isNot(entry('الإدغام').color));
   });
 
   test('مواضع الصفحة الأولى لورش بدليلها وشرحها من الوافي', () async {
@@ -25,5 +59,14 @@ void main() {
     final page4 = await shawahidForPage('warsh', 4);
     final kafirin = page4.firstWhere((e) => e.word.contains('كَافِرِين'));
     expect(kafirin.bayts.map((b) => b.n), contains(323));
+  });
+
+  test('شواهد المذاهب الجديدة هي شواهد أصلها نفسها', () async {
+    Future<List<String>> words(String id) async =>
+        (await shawahidForPage(id, 1)).map((e) => e.word).toList();
+    expect(await words('khalaf-hasan'), await words('khalaf'));
+    expect(await words('khallad-hasan'), await words('khallad'));
+    expect(await words('kisai1'), await words('alhareth'));
+    expect(await words('kisai2'), await words('alhareth'));
   });
 }

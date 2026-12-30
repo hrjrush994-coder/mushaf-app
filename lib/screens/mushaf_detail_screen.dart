@@ -7,7 +7,7 @@ import 'reader_screen.dart';
 
 /// صفحة مصحف واحد: فهرس السور + الأجزاء مباشرة تحت شريط العنوان.
 /// فهرس السور والأجزاء على ترقيم المصحف المدني (604 صفحات) وينطبق على
-/// المصاحف الـ 21 جميعًا.
+/// المصاحف الـ 25 جميعًا.
 class MushafDetailScreen extends StatefulWidget {
   const MushafDetailScreen({super.key, required this.book});
 

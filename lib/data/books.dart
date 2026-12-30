@@ -1,4 +1,11 @@
-// بيانات كتب التطبيق: مصاحف القراءات العشر (21 مصحفًا) والمتون (3 متون).
+// بيانات كتب التطبيق: مصاحف القراءات العشر (25 مصحفًا) والمتون (3 متون).
+//
+// حمزة بمذهبين (أبي الفتح فارس / أبي الحسن طاهر بن غلبون)،
+// ولكل مذهب خلف وخلاد؛ والكسائي: أبو الحارث والدوري كما
+// كانا، زائد «المذهب الأول» و«المذهب الثاني» (أصلهما أبو
+// الحارث). المعرّفات القديمة khalaf/khallad باقية لمذهب
+// أبي الفتح فارس، فعلامات الحفظ والاستئناف والتثبيت
+// المحفوظة من الإصدارات السابقة تفتح المذهب نفسه بلا ترحيل.
 //
 // المصاحف كلها على ترقيم المصحف المدني (604 صفحات) ففهرس السور والأجزاء
 // في [surahs.dart] ينطبق عليها جميعًا.
@@ -139,18 +146,35 @@ const List<Book> mushafs = <Book>[
     asset: 'assets/mushaf-10-hafs.pdf',
     totalPages: 604,
   ),
+  // حمزة — مذهب أبي الفتح فارس: المعرّفات القديمة نفسها
+  // (khalaf/khallad) حتى تبقى العلامات والاستئناف كما هي.
   Book(
     id: 'khalaf',
     title: 'خلف عن حمزة',
-    subtitle: 'القارئ: حمزة الكوفي',
-    asset: 'assets/mushaf-11-khalaf.pdf',
+    subtitle: 'القارئ: حمزة الكوفي — مذهب أبي الفتح فارس',
+    asset: 'assets/mushaf-11a-khalaf-fath.pdf',
+    totalPages: 604,
+  ),
+  // حمزة — مذهب أبي الحسن طاهر بن غلبون.
+  Book(
+    id: 'khalaf-hasan',
+    title: 'خلف عن حمزة',
+    subtitle: 'القارئ: حمزة الكوفي — مذهب أبي الحسن طاهر بن غلبون',
+    asset: 'assets/mushaf-11b-khalaf-hasan.pdf',
     totalPages: 604,
   ),
   Book(
     id: 'khallad',
     title: 'خلاد عن حمزة',
-    subtitle: 'القارئ: حمزة الكوفي',
-    asset: 'assets/mushaf-12-khallad.pdf',
+    subtitle: 'القارئ: حمزة الكوفي — مذهب أبي الفتح فارس',
+    asset: 'assets/mushaf-12a-khallad-fath.pdf',
+    totalPages: 604,
+  ),
+  Book(
+    id: 'khallad-hasan',
+    title: 'خلاد عن حمزة',
+    subtitle: 'القارئ: حمزة الكوفي — مذهب أبي الحسن طاهر بن غلبون',
+    asset: 'assets/mushaf-12b-khallad-hasan.pdf',
     totalPages: 604,
   ),
   Book(
@@ -158,6 +182,22 @@ const List<Book> mushafs = <Book>[
     title: 'أبي الحارث عن الكسائي',
     subtitle: 'القارئ: الكسائي الكوفي',
     asset: 'assets/mushaf-13-alhareth.pdf',
+    totalPages: 604,
+  ),
+  // الكسائي — المذهبان (أصلهما أبو الحارث) مع بقاء أبي
+  // الحارث والدوري كما هما.
+  Book(
+    id: 'kisai1',
+    title: 'أبي الحارث عن الكسائي — المذهب الأول',
+    subtitle: 'القارئ: الكسائي الكوفي — المذهب الأول',
+    asset: 'assets/mushaf-13a-kisai1.pdf',
+    totalPages: 604,
+  ),
+  Book(
+    id: 'kisai2',
+    title: 'أبي الحارث عن الكسائي — المذهب الثاني',
+    subtitle: 'القارئ: الكسائي الكوفي — المذهب الثاني',
+    asset: 'assets/mushaf-13b-kisai2.pdf',
     totalPages: 604,
   ),
   Book(
@@ -371,21 +411,45 @@ const List<Book> mutun = <Book>[
 /// كل الكتب (مصاحف + متون) في قائمة واحدة للبحث بالمعرّف.
 const List<Book> allBooks = <Book>[...mushafs, ...mutun];
 
-/// مجموعة روايات لإمام واحد من أئمة القراءات العشر.
-class ImamGroup {
-  const ImamGroup({required this.name, required this.bookIds});
+/// قسم فرعي داخل مجموعة إمام (حمزة: مذهب أبي الفتح فارس
+/// ومذهب أبي الحسن طاهر بن غلبون، وتحت كلٍّ خلف وخلاد).
+class ImamSection {
+  const ImamSection({required this.title, required this.bookIds});
 
-  /// اسم الإمام، مثل: نافع المدني.
-  final String name;
+  /// عنوان القسم الظاهر فوق رواياته.
+  final String title;
 
-  /// معرّفات الروايات التابعة له (بالترتيب المعتمد).
+  /// معرّفات روايات هذا القسم (بالترتيب المعتمد).
   final List<String> bookIds;
 
   List<Book> get books =>
       bookIds.map((id) => findBook(id)!).toList(growable: false);
 }
 
-/// تجميع المصاحف الـ 21 على الأئمة العشرة. الاستثناء الوحيد: ورش عن
+/// مجموعة روايات لإمام واحد من أئمة القراءات العشر.
+class ImamGroup {
+  const ImamGroup({
+    required this.name,
+    required this.bookIds,
+    this.sections = const <ImamSection>[],
+  });
+
+  /// اسم الإمام، مثل: نافع المدني.
+  final String name;
+
+  /// معرّفات الروايات التابعة له (بالترتيب المعتمد للعرض).
+  /// عند وجود [sections] فهي روايات الأقسام كلها بنفس ترتيبها.
+  final List<String> bookIds;
+
+  /// أقسام فرعية بعناوين داخل المجموعة (حمزة فقط حاليًا)؛
+  /// فارغة لباقي الأئمة فتُعرض رواياتهم مباشرة.
+  final List<ImamSection> sections;
+
+  List<Book> get books =>
+      bookIds.map((id) => findBook(id)!).toList(growable: false);
+}
+
+/// تجميع المصاحف الـ 25 على الأئمة العشرة. الاستثناء الوحيد: ورش عن
 /// نافع من طريق الأصبهاني ليس في أي مجموعة؛ يبقى وحده في آخر القائمة.
 const List<ImamGroup> imamGroups = <ImamGroup>[
   ImamGroup(name: 'نافع المدني', bookIds: <String>['qaloon', 'warsh']),
@@ -396,10 +460,23 @@ const List<ImamGroup> imamGroups = <ImamGroup>[
   ),
   ImamGroup(name: 'ابن عامر الشامي', bookIds: <String>['hesham', 'thakwaan']),
   ImamGroup(name: 'عاصم الكوفي', bookIds: <String>['shuaba', 'hafs']),
-  ImamGroup(name: 'حمزة الكوفي', bookIds: <String>['khalaf', 'khallad']),
+  ImamGroup(
+    name: 'حمزة الكوفي',
+    bookIds: <String>['khalaf', 'khallad', 'khalaf-hasan', 'khallad-hasan'],
+    sections: <ImamSection>[
+      ImamSection(
+        title: 'مذهب أبي الفتح فارس',
+        bookIds: <String>['khalaf', 'khallad'],
+      ),
+      ImamSection(
+        title: 'مذهب أبي الحسن طاهر بن غلبون',
+        bookIds: <String>['khalaf-hasan', 'khallad-hasan'],
+      ),
+    ],
+  ),
   ImamGroup(
     name: 'الكسائي الكوفي',
-    bookIds: <String>['alhareth', 'dori-kisai'],
+    bookIds: <String>['alhareth', 'kisai1', 'kisai2', 'dori-kisai'],
   ),
   ImamGroup(name: 'أبو جعفر المدني', bookIds: <String>['wardan', 'jammaz']),
   ImamGroup(name: 'يعقوب البصري', bookIds: <String>['ruwis', 'rawh']),
@@ -409,9 +486,22 @@ const List<ImamGroup> imamGroups = <ImamGroup>[
 /// ورش عن نافع من طريق الأصبهاني: رواية منفردة في آخر القائمة.
 const String asbahaniId = 'warsh-asbahani';
 
+/// أسماء بديلة لمعرّفات الكتب: مذهب أبي الفتح فارس معرّفاه
+/// القديمين khalaf/khallad (حتى لا تضيع علامات واستئناف
+/// الإصدارات السابقة)، ويُقبل اسماه الصريحان أيضًا في
+/// الروابط/المحفوظات فيُحَلّان إلى الكتاب نفسه.
+const Map<String, String> bookIdAliases = <String, String>{
+  'khalaf-fath': 'khalaf',
+  'khallad-fath': 'khallad',
+};
+
+/// المعرّف المعتمد لكتاب (يحلّ الأسماء البديلة).
+String canonicalBookId(String id) => bookIdAliases[id] ?? id;
+
 Book? findBook(String id) {
+  final canonical = canonicalBookId(id);
   for (final book in allBooks) {
-    if (book.id == id) return book;
+    if (book.id == canonical) return book;
   }
   return null;
 }

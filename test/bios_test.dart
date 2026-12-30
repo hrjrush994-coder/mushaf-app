@@ -22,7 +22,7 @@ void main() {
     }
   });
 
-  test('رواة المصاحف الـ 21 كلهم موجودون بصفة راوٍ', () async {
+  test('رواة المصاحف الـ 25 كلهم موجودون بصفة راوٍ', () async {
     final bios = await loadBios();
     for (final book in mushafs) {
       final bioId = rawiBioIdForBook[book.id];
@@ -31,7 +31,7 @@ void main() {
       expect(bio, isNotNull, reason: 'سيرة مفقودة: $bioId');
       expect(bio!.role, 'راوٍ');
     }
-    // الأصبهاني صاحب طريق المصحف الـ 21.
+    // الأصبهاني صاحب طريق مصحف ورش من طريق الأصبهاني.
     expect(bios['الأصبهاني'], isNotNull);
     expect(bios['الأصبهاني']!.role, 'راوٍ');
   });

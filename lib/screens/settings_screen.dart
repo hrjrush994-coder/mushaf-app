@@ -642,7 +642,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 VisibleSwitchListTile(
                   title: const Text('تكبير نص المصاحف'),
                   subtitle: const Text(
-                    'يكبّر نص صفحات المصاحف الواحد والعشرين كلها مع بقاء إطار كل مصحف وصندوق ألوانه، لتسهيل القراءة. أوقفها للعودة للعرض العادي.',
+                    'يكبّر نص صفحات المصاحف كلها مع بقاء إطار كل مصحف وصندوق ألوانه، لتسهيل القراءة. أوقفها للعودة للعرض العادي.',
                   ),
                   value: _enlarged,
                   onChanged: (value) async {

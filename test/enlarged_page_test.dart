@@ -62,6 +62,16 @@ const List<String> _allBooks = <String>[
   'warsh-asbahani',
 ];
 
+/// المذاهب الجديدة الأربعة: لا عيّنات صور لها في testdata
+/// (خط الأنابيب بالصور على الـ21 الأصلية)، لكن بوابة
+/// التفعيل والهندسة تشملها.
+const List<String> _newBooks = <String>[
+  'khalaf-hasan',
+  'khallad-hasan',
+  'kisai1',
+  'kisai2',
+];
+
 const List<int> _samplePages = <int>[2, 100, 342, 500, 604];
 
 /// صورة صناعية بيضاء فيها مستطيلات حبر/حدّ كما يُطلب.
@@ -138,13 +148,13 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   group('بوابة التفعيل', () {
-    test('المصاحف الـ21 كلها، كل الصفحات', () {
-      for (final book in _allBooks) {
+    test('المصاحف الـ25 كلها، كل الصفحات', () {
+      for (final book in <String>[..._allBooks, ..._newBooks]) {
         for (final page in <int>[1, 2, 100, 342, 500, 604]) {
           expect(isEnlargedPage(book, page), isTrue, reason: book);
         }
       }
-      expect(enlargedMushafIds.length, 21);
+      expect(enlargedMushafIds.length, 25);
     });
 
     test('المتون ليست مصاحف', () {
@@ -165,11 +175,12 @@ void main() {
   });
 
   group('جدول الهندسات', () {
-    test('21 ملفًا في ثلاث عائلات', () {
-      expect(mushafProfiles.length, 21);
+    test('25 ملفًا في ثلاث عائلات', () {
+      expect(mushafProfiles.length, 25);
       const green = <String>{
         'qaloon', 'warsh', 'qunbol', 'hesham',
         'shuaba', 'khalaf', 'khallad', 'alhareth',
+        'khalaf-hasan', 'khallad-hasan', 'kisai1', 'kisai2',
       };
       const bare = <String>{
         'albuzi', 'dori-abi-amr', 'alsosi',
@@ -191,7 +202,35 @@ void main() {
         expect(mushafProfiles[id]!.frame, MushafFrameKind.blueStar,
             reason: id);
       }
-      expect(green.length + bare.length + blueStar.length, 21);
+      expect(green.length + bare.length + blueStar.length, 25);
+      // هندسة المذاهب الجديدة نسخة من هندسة أصلها حرفيًا.
+      for (final (copy, base) in <(String, String)>[
+        ('khalaf-hasan', 'khalaf'),
+        ('khallad-hasan', 'khallad'),
+        ('kisai1', 'alhareth'),
+        ('kisai2', 'alhareth'),
+      ]) {
+        final c = mushafProfiles[copy]!;
+        final b = mushafProfiles[base]!;
+        expect(c.bookId, copy);
+        expect(
+          <Object?>[
+            c.frame, c.headerX0, c.headerX1, c.headerY0, c.headerY1,
+            c.verseX0, c.verseX1, c.hasLegend, c.legendX0, c.legendX1,
+            c.legendBoxX0, c.legendBoxX1, c.legendTop, c.legendBottom,
+            c.creditBottom, c.hasLogo, c.holeX0, c.holeX1,
+            c.occasionalLegend, c.footerTop,
+          ],
+          <Object?>[
+            b.frame, b.headerX0, b.headerX1, b.headerY0, b.headerY1,
+            b.verseX0, b.verseX1, b.hasLegend, b.legendX0, b.legendX1,
+            b.legendBoxX0, b.legendBoxX1, b.legendTop, b.legendBottom,
+            b.creditBottom, b.hasLogo, b.holeX0, b.holeX1,
+            b.occasionalLegend, b.footerTop,
+          ],
+          reason: '$copy vs $base',
+        );
+      }
     });
 
     test('شرائط الترويسة تحتوي الترويسات المقيسة', () {
@@ -609,7 +648,7 @@ void main() {
       expect(pageW / layout.contentWidth, greaterThan(1.2));
     });
 
-    test('تدقيق هندسي: 21 مصحفًا × أنواع صفحات × الحالتين',
+    test('تدقيق هندسي: 25 مصحفًا × أنواع صفحات × الحالتين',
         () {
       // أنواع صفحات ممثلة من تدقيق 604×21: صفحة كاملة،
       // قصيرة (فاتحة/أول بقرة)، وآيات نازلة لأسفل الصفحة.
@@ -623,7 +662,7 @@ void main() {
       const pageH = 3508;
       final canvas = canonicalCanvasSize(pageW);
       var audited = 0;
-      for (final book in _allBooks) {
+      for (final book in <String>[..._allBooks, ..._newBooks]) {
         final profile = mushafProfiles[book]!;
         for (final (vTop, vBottom) in pageTypes) {
           for (final shown in <bool>[true, false]) {
@@ -757,7 +796,7 @@ void main() {
           }
         }
       }
-      expect(audited, 21 * pageTypes.length * 2);
+      expect(audited, 25 * pageTypes.length * 2);
     });
   });
 
@@ -792,6 +831,16 @@ void main() {
           PageDiskCache.fileNameFor(
               'warsh', 2, false, const PageRenderOptions()),
           'warsh_2_p.jpg');
+      // khalaf/khallad تغيّر ملفاهما (مذهب أبي الفتح) فاسم
+      // ذاكرتهما مختلف حتى لا تُقرأ صور الصفحات القديمة.
+      expect(
+          PageDiskCache.fileNameFor(
+              'khalaf', 2, true, const PageRenderOptions()),
+          'khalaf-fath_2_ek.jpg');
+      expect(
+          PageDiskCache.fileNameFor(
+              'khallad', 2, false, const PageRenderOptions()),
+          'khallad-fath_2_p.jpg');
     });
 
     test('صندوق مكسور الحدّ: يُقصّ فوق قالبه ويختفي عند الإغلاق',

@@ -49,7 +49,7 @@ void main() {
     expect(find.text('قالون عن نافع'), findsNothing);
   });
 
-  testWidgets('البحث يجد كل الروايات الـ 21', (WidgetTester tester) async {
+  testWidgets('البحث يجد كل الروايات الـ 25', (WidgetTester tester) async {
     await tester.pumpWidget(const MushafApp());
     await tester.pumpAndSettle();
 
@@ -240,12 +240,12 @@ void main() {
   test('المصاحف الستة المستبدلة: النسخ المفضلة (604 صفحات)', () {
     // النسخ التي أرسلها يوسف لاستبدالها داخل التطبيق (كلها ~3 ميجا).
     const replaced = <String, int>{
-      'assets/mushaf-03-albuzi.pdf': 3006221,
-      'assets/mushaf-05-dori-abi-amr.pdf': 2991620,
+      'assets/mushaf-03-albuzi.pdf': 3010647,
+      'assets/mushaf-05-dori-abi-amr.pdf': 2996297,
       'assets/mushaf-06-alsosi.pdf': 3012530,
       'assets/mushaf-08-thakwaan.pdf': 2653766,
       'assets/mushaf-10-hafs.pdf': 2921022,
-      'assets/mushaf-14-dori-kisai.pdf': 2998786,
+      'assets/mushaf-14-dori-kisai.pdf': 3008665,
     };
     for (final entry in replaced.entries) {
       final file = File(entry.key);
@@ -277,20 +277,25 @@ void main() {
 
   test('تجميع المصاحف على الأئمة العشرة + الأصبهاني منفردًا', () {
     expect(imamGroups.length, 10);
-    // المجموعات تغطي 20 مصحفًا، والأصبهاني وحده في الآخر = 21.
+    // المجموعات تغطي 24 مصحفًا، والأصبهاني وحده في الآخر = 25.
     final groupedIds =
         imamGroups.expand((g) => g.bookIds).toList(growable: false);
-    expect(groupedIds.length, 20);
-    expect(groupedIds.toSet().length, 20);
+    expect(groupedIds.length, 24);
+    expect(groupedIds.toSet().length, 24);
     expect(groupedIds.contains(asbahaniId), isFalse);
     expect(
       <String>{...groupedIds, asbahaniId},
       mushafs.map((b) => b.id).toSet(),
     );
-    // كل مجموعة إمام لها راويان، ما عدا نافع (قالون وورش فقط).
+    // كل مجموعة إمام لها راويان، ما عدا حمزة (روايتان
+    // بمذهبين = 4) والكسائي (أبو الحارث والمذهبان والدوري = 4).
     for (final group in imamGroups) {
-      expect(group.bookIds.length, 2);
-      expect(group.books.length, 2);
+      final expected =
+          (group.name == 'حمزة الكوفي' || group.name == 'الكسائي الكوفي')
+              ? 4
+              : 2;
+      expect(group.bookIds.length, expected, reason: group.name);
+      expect(group.books.length, expected, reason: group.name);
     }
     expect(imamGroups.first.name, 'نافع المدني');
     expect(imamGroups.first.bookIds, <String>['qaloon', 'warsh']);
@@ -299,8 +304,69 @@ void main() {
     // (يُختبر هنا منطق القائمة فقط؛ التخزين نفسه في BookmarkStore.)
   });
 
+  test('حمزة بمذهبين والكسائي بالمذهبين مع بقاء الأصلين', () {
+    final hamza = imamGroups.firstWhere((g) => g.name == 'حمزة الكوفي');
+    expect(hamza.sections.map((s) => s.title), <String>[
+      'مذهب أبي الفتح فارس',
+      'مذهب أبي الحسن طاهر بن غلبون',
+    ]);
+    expect(hamza.sections[0].bookIds, <String>['khalaf', 'khallad']);
+    expect(
+        hamza.sections[1].bookIds, <String>['khalaf-hasan', 'khallad-hasan']);
+    expect(hamza.bookIds,
+        <String>['khalaf', 'khallad', 'khalaf-hasan', 'khallad-hasan']);
+    // المعرّفات القديمة لمذهب أبي الفتح: العلامات والاستئناف
+    // المحفوظة تفتح الكتاب نفسه، واسماه الصريحان يُحَلّان إليه.
+    expect(findBook('khalaf')!.asset, 'assets/mushaf-11a-khalaf-fath.pdf');
+    expect(findBook('khallad')!.asset, 'assets/mushaf-12a-khallad-fath.pdf');
+    expect(findBook('khalaf-fath')!.id, 'khalaf');
+    expect(findBook('khallad-fath')!.id, 'khallad');
+    expect(findBook('khalaf-hasan')!.asset,
+        'assets/mushaf-11b-khalaf-hasan.pdf');
+    expect(findBook('khallad-hasan')!.asset,
+        'assets/mushaf-12b-khallad-hasan.pdf');
+    expect(findBook('khalaf')!.subtitle, contains('مذهب أبي الفتح فارس'));
+    expect(findBook('khallad-hasan')!.subtitle,
+        contains('مذهب أبي الحسن طاهر بن غلبون'));
+
+    final kisai = imamGroups.firstWhere((g) => g.name == 'الكسائي الكوفي');
+    // أبو الحارث والدوري باقيان، والمذهبان بينهما.
+    expect(kisai.bookIds,
+        <String>['alhareth', 'kisai1', 'kisai2', 'dori-kisai']);
+    expect(findBook('alhareth')!.asset, 'assets/mushaf-13-alhareth.pdf');
+    expect(findBook('dori-kisai')!.asset, 'assets/mushaf-14-dori-kisai.pdf');
+    expect(findBook('kisai1')!.asset, 'assets/mushaf-13a-kisai1.pdf');
+    expect(findBook('kisai2')!.asset, 'assets/mushaf-13b-kisai2.pdf');
+    expect(findBook('kisai1')!.title, contains('المذهب الأول'));
+    expect(findBook('kisai2')!.title, contains('المذهب الثاني'));
+  });
+
+  testWidgets('توسيع حمزة يُظهر عنواني المذهبين وخلف وخلاد تحتهما',
+      (WidgetTester tester) async {
+    // سطح طويل حتى تظهر حمزة ومذهباه بلا تمرير.
+    tester.view.physicalSize = const Size(400, 2600);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() => tester.view.resetPhysicalSize());
+    await tester.pumpWidget(const MushafApp());
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('حمزة الكوفي'));
+    await tester.pumpAndSettle();
+    expect(find.text('مذهب أبي الفتح فارس'), findsOneWidget);
+    expect(find.text('مذهب أبي الحسن طاهر بن غلبون'), findsOneWidget);
+    // خلف وخلاد تحت كل مذهب.
+    expect(find.text('خلف عن حمزة'), findsNWidgets(2));
+    expect(find.text('خلاد عن حمزة'), findsNWidgets(2));
+    // والكسائي: أبو الحارث والمذهبان والدوري.
+    await tester.tap(find.text('الكسائي الكوفي'));
+    await tester.pumpAndSettle();
+    expect(find.text('أبي الحارث عن الكسائي'), findsOneWidget);
+    expect(find.text('أبي الحارث عن الكسائي — المذهب الأول'), findsOneWidget);
+    expect(find.text('أبي الحارث عن الكسائي — المذهب الثاني'), findsOneWidget);
+    expect(find.text('الدوري عن الكسائي'), findsOneWidget);
+  });
+
   test('بيانات المصاحف والمتون مكتملة', () {
-    expect(mushafs.length, 21);
+    expect(mushafs.length, 25);
     for (final book in mushafs) {
       expect(book.totalPages, 604);
       expect(book.isMushaf, isTrue);

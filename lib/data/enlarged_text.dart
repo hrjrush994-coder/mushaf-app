@@ -6,7 +6,7 @@
 // شريطًا كاملًا بعامل تناسبي واحد، وكلمات مفتاحية بين
 // خطّين متوازيين)، بلا الإطار الأخضر المزخرف وبلا
 // سطر/شعار إسلام ويب. يعمل على المصاحف
-// الواحد والعشرين كلها، وكل صفحاتها — لا على المتون.
+// الخمسة والعشرين كلها، وكل صفحاتها — لا على المتون.
 //
 // يُحفظ الخيار في SharedPreferences بالمفتاح `enlarged_text`
 // (قيمة منطقية، والافتراضي مفعّل).
@@ -32,7 +32,7 @@ class EnlargedTextStore {
   }
 }
 
-/// المصاحف الواحد والعشرون التي يُكبَّر نصّها (كل الصفحات).
+/// المصاحف الخمسة والعشرون التي يُكبَّر نصّها (كل الصفحات).
 /// المتون (shatibiyyah/jazariyyah/tuhfa) ليست منها.
 const Set<String> enlargedMushafIds = <String>{
   'qaloon',
@@ -46,8 +46,12 @@ const Set<String> enlargedMushafIds = <String>{
   'shuaba',
   'hafs',
   'khalaf',
+  'khalaf-hasan',
   'khallad',
+  'khallad-hasan',
   'alhareth',
+  'kisai1',
+  'kisai2',
   'dori-kisai',
   'wardan',
   'jammaz',
@@ -58,7 +62,7 @@ const Set<String> enlargedMushafIds = <String>{
   'warsh-asbahani',
 };
 
-/// هل تُكبَّر هذه الصفحة؟ أي مصحف من الواحد والعشرين، وأي
+/// هل تُكبَّر هذه الصفحة؟ أي مصحف من الخمسة والعشرين، وأي
 /// صفحة فيه. عند فشل إعادة الصياغة في أي صفحة يعرض القارئ
 /// الصورة الأصلية كما هي.
 bool isEnlargedPage(String bookId, int page) {

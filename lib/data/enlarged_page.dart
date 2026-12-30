@@ -365,7 +365,8 @@ class StarRingGeometry {
   static const double ringReferenceWidth = 1654;
 }
 
-/// هندسة المصاحف الواحد والعشرين. ورش هنا للمرجع فقط —
+/// هندسة المصاحف الخمسة والعشرين (المذاهب الجديدة نسخ من
+/// هندسة أصلها: خلف/خلاد وأبو الحارث). ورش هنا للمرجع فقط —
 /// مساره في `enlargeWarshPage` ثابت ولا يستخدم هذا الجدول.
 const Map<String, MushafProfile> mushafProfiles =
     <String, MushafProfile>{
@@ -493,6 +494,17 @@ const Map<String, MushafProfile> mushafProfiles =
     creditBottom: 0.948,
     holeX0: 0.0621, holeX1: 0.9355,
   ),
+  'khalaf-hasan': MushafProfile(
+    bookId: 'khalaf-hasan',
+    frame: MushafFrameKind.green,
+    headerX0: 0.595, headerX1: 0.890,
+    headerY0: 0.082, headerY1: 0.114,
+    verseX0: 0.138, verseX1: 0.859,
+    legendX0: 0.075, legendX1: 0.923,
+    legendTop: 0.8547, legendBottom: 0.9014,
+    creditBottom: 0.948,
+    holeX0: 0.0621, holeX1: 0.9355,
+  ),
   'khallad': MushafProfile(
     bookId: 'khallad',
     frame: MushafFrameKind.green,
@@ -504,8 +516,41 @@ const Map<String, MushafProfile> mushafProfiles =
     creditBottom: 0.948,
     holeX0: 0.0621, holeX1: 0.9355,
   ),
+  'khallad-hasan': MushafProfile(
+    bookId: 'khallad-hasan',
+    frame: MushafFrameKind.green,
+    headerX0: 0.590, headerX1: 0.900,
+    headerY0: 0.082, headerY1: 0.114,
+    verseX0: 0.138, verseX1: 0.859,
+    legendX0: 0.077, legendX1: 0.926,
+    legendTop: 0.8615, legendBottom: 0.9083,
+    creditBottom: 0.948,
+    holeX0: 0.0621, holeX1: 0.9355,
+  ),
   'alhareth': MushafProfile(
     bookId: 'alhareth',
+    frame: MushafFrameKind.green,
+    headerX0: 0.550, headerX1: 0.910,
+    headerY0: 0.078, headerY1: 0.114,
+    verseX0: 0.138, verseX1: 0.859,
+    legendX0: 0.091, legendX1: 0.911,
+    legendTop: 0.8513, legendBottom: 0.9071,
+    creditBottom: 0.948,
+    holeX0: 0.0621, holeX1: 0.9355,
+  ),
+  'kisai1': MushafProfile(
+    bookId: 'kisai1',
+    frame: MushafFrameKind.green,
+    headerX0: 0.550, headerX1: 0.910,
+    headerY0: 0.078, headerY1: 0.114,
+    verseX0: 0.138, verseX1: 0.859,
+    legendX0: 0.091, legendX1: 0.911,
+    legendTop: 0.8513, legendBottom: 0.9071,
+    creditBottom: 0.948,
+    holeX0: 0.0621, holeX1: 0.9355,
+  ),
+  'kisai2': MushafProfile(
+    bookId: 'kisai2',
     frame: MushafFrameKind.green,
     headerX0: 0.550, headerX1: 0.910,
     headerY0: 0.078, headerY1: 0.114,
