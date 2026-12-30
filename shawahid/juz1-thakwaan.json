@@ -7,21 +7,10 @@
   "D": "الإدغام",
   "I": "الإمالة"
  },
- "total_colored": 30,
+ "total_colored": 29,
  "mapped_verified": 29,
- "uncertain_count": 1,
+ "uncertain_count": 0,
  "entries": [
-  {
-   "page": 1,
-   "verse": "الفاتحة 4",
-   "word": "مَلِكِ",
-   "color_meaning": "الحرف المخالف لحفص",
-   "bab": null,
-   "bayt": [],
-   "sharh": "",
-   "sharh_verified": false,
-   "sharh_source": "غير مؤكد: الكلمة مطبوعة بالأسود ولا يظهر عليها إلا بقعة وردية صغيرة جدًا على الميم عند التصيير 100dpi — لا يُدَّعى لها بيت حتى يُتحقق من تلوين الصفحة"
-  },
   {
    "page": 3,
    "verse": "البقرة 10",

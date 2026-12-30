@@ -26,12 +26,8 @@ for f in sorted(src.glob('juz*-*.json')):
         rows.append([e['page'], e.get('verse',''), e['word'],
                      e.get('color_meaning',''),
                      [b['n'] for b in e.get('bayt', [])]])
-    unc = d.get('uncertain') or []
-    seen = {(r[0], r[2]) for r in rows}
-    for e in unc:
-        if isinstance(e, dict) and 'page' in e and 'word' in e and (e['page'], e['word']) not in seen:
-            rows.append([e['page'], e.get('verse',''), e['word'],
-                         e.get('color_meaning',''), []])
+    # uncertain positions already live in entries (sharh_verified=false);
+    # the legacy 'uncertain' list duplicates them — do not re-add (2.12.1).
     if not rows: continue  # e.g. uncolored Hafs: no button
     rows.sort(key=lambda r: r[0])  # stable: keeps in-page order
     out = {'mushaf': d.get('mushaf'), 'juz': d.get('juz'),

@@ -101,6 +101,8 @@ class ShawahidEntry {
         'اللامات المغلظة' => const Color(0xFF1976D2),
         'صلة ميم الجمع' => const Color(0xFFEF7D00),
         'مد اللين' => const Color(0xFF808000),
+        'تشديد التاءات' => const Color(0xFF0097B7),
+        'إمالة هاء التأنيث وقفًا' => const Color(0xFF2E7D32),
         _ => const Color(0xFF0B6B4F),
       };
 
