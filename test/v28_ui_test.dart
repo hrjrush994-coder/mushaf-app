@@ -19,6 +19,13 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   group('تقليب أسهم المقارنة يحفظ موضع التمرير', () {
+    test('سحب المقارنة: لليمين التالية ولليسار السابقة كالقارئ العادي', () {
+      expect(compareSwipeDelta(800), 1);
+      expect(compareSwipeDelta(-800), -1);
+      expect(compareSwipeDelta(100), 0);
+      expect(compareSwipeDelta(-100), 0);
+    });
+
     test('الصفحة التالية بنفس إزاحتي النصفين بالضبط', () {
       final plan = planCompareArrowFlip(
         currentPage: 37,
@@ -140,7 +147,8 @@ void main() {
   });
 
   group('أيقونات التطبيق البديلة', () {
-    test('خمسة خيارات: فانوس أساسية + أربع بدائل بأسماء معلنة وملفات موجودة', () {
+    test('خمسة خيارات: فانوس أساسية + أربع بدائل بأسماء معلنة وملفات موجودة',
+        () {
       expect(appIconOptions.length, 5);
       expect(appIconOptions.first.nativeName, isNull);
       final names = appIconOptions.skip(1).map((o) => o.nativeName).toList();
@@ -217,7 +225,7 @@ void main() {
     // مغلقًا ≠ مسارها، في الحالتين معًا.
     final tiles =
         tester.widgetList<SwitchListTile>(find.byType(SwitchListTile)).toList();
-    expect(tiles.length, 4);
+    expect(tiles.length, 5); // + المظهر الجديد
     for (final tile in tiles) {
       expect(tile.activeThumbColor, isNotNull);
       expect(tile.activeTrackColor, isNotNull);

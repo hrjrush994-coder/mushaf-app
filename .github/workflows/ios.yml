@@ -53,3 +53,28 @@ jobs:
           name: Mushaf-ipa
           path: Mushaf.ipa
           retention-days: 30
+
+      # النسخة الثانية: نفس التطبيق تمامًا لكن Bundle ID واسم
+      # مختلفين (com.yousef.mushaf.second / رَتِّل ٢) لتثبت
+      # بجانب الأصلية، وكلتاهما أساسية. كل إصلاح يصل للاثنتين
+      # لأنهما من نفس الكود والبيانات.
+      - name: Build second copy (different Bundle ID)
+        run: |
+          sed -i '' 's/com\.yousef\.mushaf/com.yousef.mushaf.second/g' ios/Runner.xcodeproj/project.pbxproj ios/Runner/Info.plist ios/Runner/Runner.entitlements ios/MushafWidget/MushafWidget.entitlements ios/MushafWidget/MushafWidget.swift
+          sed -i '' 's/>رَتِّل</>رَتِّل ٢</' ios/Runner/Info.plist
+          grep -A1 CFBundleDisplayName ios/Runner/Info.plist | head -2
+          grep -m1 PRODUCT_BUNDLE_IDENTIFIER ios/Runner.xcodeproj/project.pbxproj
+          flutter build ios --release --no-codesign
+          rm -rf Payload && mkdir -p Payload
+          cp -r build/ios/iphoneos/Runner.app Payload/
+          rm -rf Payload/Runner.app/PlugIns/MushafWidget.appex
+          rmdir Payload/Runner.app/PlugIns 2>/dev/null || true
+          zip -r Mushaf2.ipa Payload
+          ls -lh Mushaf2.ipa
+
+      - name: Upload second IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Mushaf2-ipa
+          path: Mushaf2.ipa
+          retention-days: 30

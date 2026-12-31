@@ -135,6 +135,15 @@ CompareFlipPlan planCompareArrowFlip({
 /// نفس الموضع بالضبط ما دام داخل النطاق، وأقرب حدّ ممكن
 /// إن كانت الصفحة الجديدة أقصر (لا قفز لأعلى الصفحة أبدًا
 /// ما دامت الإزاحة صالحة).
+/// اتجاه تقليب المقارنة بالسحب الأفقي، مطابقًا لقارئ الصفحات
+/// العادي في الاتجاه العربي (PageView): السحب لليمين =
+/// الصفحة التالية، والسحب لليسار = السابقة. (كان معكوسًا.)
+int compareSwipeDelta(double velocity) {
+  if (velocity > 250) return 1;
+  if (velocity < -250) return -1;
+  return 0;
+}
+
 double preservedCompareOffset({
   required double offset,
   required double minExtent,
@@ -1504,13 +1513,12 @@ class _ReaderScreenState extends State<ReaderScreen> {
                 if (secondary == null &&
                     shawahidAvailable(_primary.book.id, _currentPage))
                   TextButton(
-                    onPressed: () =>
-                        showShawahidSheet(
-                          context,
-                          bookId: _primary.book.id,
-                          bookTitle: _primary.book.title,
-                          page: _currentPage,
-                        ),
+                    onPressed: () => showShawahidSheet(
+                      context,
+                      bookId: _primary.book.id,
+                      bookTitle: _primary.book.title,
+                      page: _currentPage,
+                    ),
                     child: const Text(
                       'الشواهد',
                       style: TextStyle(
@@ -1901,7 +1909,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
   /// نصف المقارنة العمودية (فوق أو تحت): الصفحة الحالية
   /// مكبَّرة لعرض الشاشة كاملًا داخل تمرير رأسي متزامن مع
   /// النصف الآخر؛ السحب الأفقي السريع يقلّب الصفحة للطرفين
-  /// (للشمال = التالية، لليمين = السابقة)، والضغطة تُظهر
+  /// (لليمين = التالية، لليسار = السابقة، كالقارئ العادي)، والضغطة تُظهر
   /// الأشرطة وتخفيها.
   Widget _buildComparePortraitPane(
     _BookSession session, {
@@ -1910,12 +1918,8 @@ class _ReaderScreenState extends State<ReaderScreen> {
     return GestureDetector(
       behavior: HitTestBehavior.translucent,
       onHorizontalDragEnd: (details) {
-        final velocity = details.primaryVelocity ?? 0;
-        if (velocity < -250) {
-          _goToPage(_currentPage + 1);
-        } else if (velocity > 250) {
-          _goToPage(_currentPage - 1);
-        }
+        final delta = compareSwipeDelta(details.primaryVelocity ?? 0);
+        if (delta != 0) _goToPage(_currentPage + delta);
       },
       child: _BookPage(
         // مفتاح ثابت بلا رقم صفحة: حالة النصف (وتمريرة الرأسي)

@@ -44,4 +44,15 @@ void main() {
     expect(effective.accent, const Color(0xFF9EC5FF));
     expect(effective.card, isNot(effective.bg));
   });
+
+  test('المظهر الجديد يُحفظ ويُطفأ', () async {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    await UiPrefsStore.setNewLook(true);
+    expect(newLookNotifier.value, isTrue);
+    newLookNotifier.value = false;
+    await UiPrefsStore.load();
+    expect(newLookNotifier.value, isTrue);
+    await UiPrefsStore.setNewLook(false);
+    expect(newLookNotifier.value, isFalse);
+  });
 }

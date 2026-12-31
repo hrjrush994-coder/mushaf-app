@@ -26,6 +26,7 @@ class UiPrefsStore {
   static const String darkPaletteKey = 'dark_palette';
   static const String keywordsShownKey = 'keywords_shown';
   static const String riwayaSubtitleKey = 'riwaya_subtitle_shown';
+  static const String newLookKey = 'new_look';
 
   /// مفتاح لون الصفحة الأصفر في الإصدارات السابقة؛ يُحذف عند
   /// التحميل حتى تعود الصفحة بيضاء عند من كان مفعّله.
@@ -60,8 +61,7 @@ class UiPrefsStore {
     darkModeNotifier.value = true;
   }
 
-  static String themeCustomKey(String paletteId) =>
-      'theme_custom_$paletteId';
+  static String themeCustomKey(String paletteId) => 'theme_custom_$paletteId';
 
   static Future<void> setThemeCustom(
       String paletteId, ThemeCustom custom) async {
@@ -89,6 +89,13 @@ class UiPrefsStore {
     keywordsShownNotifier.value = value;
   }
 
+  static Future<bool> newLook() => _get(newLookKey, false);
+
+  static Future<void> setNewLook(bool value) async {
+    await _set(newLookKey, value);
+    newLookNotifier.value = value;
+  }
+
   static Future<void> setRiwayaSubtitleShown(bool value) async {
     await _set(riwayaSubtitleKey, value);
     riwayaSubtitleNotifier.value = value;
@@ -107,14 +114,15 @@ class UiPrefsStore {
         final raw = prefs0.getString(themeCustomKey(palette.id));
         if (raw != null) {
           try {
-            customs[palette.id] = ThemeCustom.fromJson(
-                jsonDecode(raw) as Map<String, dynamic>);
+            customs[palette.id] =
+                ThemeCustom.fromJson(jsonDecode(raw) as Map<String, dynamic>);
           } catch (_) {}
         }
       }
       themeCustomNotifier.value = customs;
       keywordsShownNotifier.value = await keywordsShown();
       riwayaSubtitleNotifier.value = await riwayaSubtitleShown();
+      newLookNotifier.value = await newLook();
       // ترحيل صامت: حذف اختيار الأصفر القديم (الصفحة بيضاء الآن).
       final prefs = await SharedPreferences.getInstance();
       await prefs.remove(_legacyPageBgYellowKey);
@@ -128,6 +136,9 @@ class UiPrefsStore {
 /// (الكلمات المفتاحية) فتتحدث الواجهة لحظيًا عند تبديل أي خيار
 /// من الإعدادات.
 final ValueNotifier<bool> darkModeNotifier = ValueNotifier<bool>(false);
+
+/// المظهر الجديد (زجاجي متدرج) — اختياري، يُطفأ من الإعدادات.
+final ValueNotifier<bool> newLookNotifier = ValueNotifier<bool>(false);
 final ValueNotifier<DarkPalette> darkPaletteNotifier =
     ValueNotifier<DarkPalette>(darkPalettes.first);
 
@@ -239,6 +250,7 @@ DarkPalette darkPaletteById(String? id) => darkPalettes.firstWhere(
       (palette) => palette.id == id,
       orElse: () => darkPalettes.first,
     );
+
 /// تخصيص ثيم ليلي واحد، محفوظ لكل ثيم على حدة: لون خلفية
 /// ولون أزرار/عناوين اختياريان، زخارف ونجوم خفيفة مع
 /// شفافيتها، توهج، دفء اللون، وغمق/فتح الألوان.
@@ -296,8 +308,7 @@ class ThemeCustom {
         bg: json['bg'] is int ? Color(json['bg'] as int) : null,
         accent: json['accent'] is int ? Color(json['accent'] as int) : null,
         ornaments: json['ornaments'] as bool? ?? true,
-        ornamentOpacity:
-            (json['ornamentOpacity'] as num?)?.toDouble() ?? 0.35,
+        ornamentOpacity: (json['ornamentOpacity'] as num?)?.toDouble() ?? 0.35,
         glow: (json['glow'] as num?)?.toDouble() ?? 0.0,
         warmth: (json['warmth'] as num?)?.toDouble() ?? 0.0,
         lightness: (json['lightness'] as num?)?.toDouble() ?? 0.0,
@@ -312,15 +323,12 @@ ThemeCustom themeCustomFor(String paletteId) =>
 
 Color _shiftLightness(Color color, double delta) {
   final hsl = HSLColor.fromColor(color);
-  return hsl
-      .withLightness((hsl.lightness + delta).clamp(0.02, 0.92))
-      .toColor();
+  return hsl.withLightness((hsl.lightness + delta).clamp(0.02, 0.92)).toColor();
 }
 
 Color _applyWarmth(Color color, double warmth) {
   if (warmth == 0) return color;
-  final target =
-      warmth > 0 ? const Color(0xFFFF8A3D) : const Color(0xFF3D7BFF);
+  final target = warmth > 0 ? const Color(0xFFFF8A3D) : const Color(0xFF3D7BFF);
   return Color.lerp(color, target, warmth.abs() * 0.16) ?? color;
 }
 
@@ -354,7 +362,8 @@ DarkPalette effectiveDarkPalette(DarkPalette palette, ThemeCustom custom) {
   );
 }
 
-/// زخارف ونجوم خفيفة فوق واجهة الوضع الليلي، لا تعيق اللمس.
+/// زخارف ونجوم خفيفة في خلفية الواجهة فقط (خلف المحتوى،
+/// فلا تظهر أبدًا فوق صفحة المصحف البيضاء)، لا تعيق اللمس.
 class OrnamentOverlay extends StatelessWidget {
   const OrnamentOverlay({
     super.key,
@@ -613,6 +622,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   DarkPalette _darkPalette = darkPaletteNotifier.value;
   bool _keywordsShown = keywordsShownNotifier.value;
   bool _riwayaSubtitle = riwayaSubtitleNotifier.value;
+  bool _newLook = newLookNotifier.value;
 
   // أيقونة الشاشة الرئيسية الحالية (null = الأصلية)، وحارس
   // أثناء تبديلها حتى لا تتداخل نقرتان.
@@ -641,6 +651,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           _darkPalette = darkPaletteNotifier.value;
           _keywordsShown = keywordsShownNotifier.value;
           _riwayaSubtitle = riwayaSubtitleNotifier.value;
+          _newLook = newLookNotifier.value;
         });
       }
     });
@@ -741,6 +752,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   onChanged: (value) async {
                     setState(() => _darkMode = value);
                     await UiPrefsStore.setDarkMode(value);
+                  },
+                ),
+                const Divider(height: 1),
+                VisibleSwitchListTile(
+                  title: const Text('المظهر الجديد'),
+                  subtitle: const Text(
+                    'شكل زجاجي متدرج للواجهة كلها مع نجوم في الخلفية فقط، لا فوق صفحة المصحف. أطفئه إن لم يعجبك فيعود الشكل الأصلي.',
+                  ),
+                  value: _newLook,
+                  onChanged: (value) async {
+                    setState(() => _newLook = value);
+                    await UiPrefsStore.setNewLook(value);
                   },
                 ),
                 const Divider(height: 1),
@@ -1296,16 +1319,32 @@ class _ThemeCustomScreenState extends State<ThemeCustomScreen> {
   late ThemeCustom _custom = themeCustomFor(widget.palette.id);
 
   static const List<Color> _bgColors = <Color>[
-    Color(0xFF041F18), Color(0xFF0B0B0D), Color(0xFF20060E),
-    Color(0xFF04252B), Color(0xFF1D1208), Color(0xFF020D09),
-    Color(0xFF0A1030), Color(0xFF160A2E), Color(0xFF2B0A1E),
-    Color(0xFF101820), Color(0xFF1A1A12), Color(0xFF000000),
+    Color(0xFF041F18),
+    Color(0xFF0B0B0D),
+    Color(0xFF20060E),
+    Color(0xFF04252B),
+    Color(0xFF1D1208),
+    Color(0xFF020D09),
+    Color(0xFF0A1030),
+    Color(0xFF160A2E),
+    Color(0xFF2B0A1E),
+    Color(0xFF101820),
+    Color(0xFF1A1A12),
+    Color(0xFF000000),
   ];
   static const List<Color> _accentColors = <Color>[
-    Color(0xFFD9A441), Color(0xFFF2E3C6), Color(0xFFA8E6C5),
-    Color(0xFF7FD1B9), Color(0xFFE8A0B4), Color(0xFF9EC5FF),
-    Color(0xFFFFB37F), Color(0xFFFF8FA3), Color(0xFFC3B2FF),
-    Color(0xFF8FE3FF), Color(0xFFF7F3E8), Color(0xFFB7F07F),
+    Color(0xFFD9A441),
+    Color(0xFFF2E3C6),
+    Color(0xFFA8E6C5),
+    Color(0xFF7FD1B9),
+    Color(0xFFE8A0B4),
+    Color(0xFF9EC5FF),
+    Color(0xFFFFB37F),
+    Color(0xFFFF8FA3),
+    Color(0xFFC3B2FF),
+    Color(0xFF8FE3FF),
+    Color(0xFFF7F3E8),
+    Color(0xFFB7F07F),
   ];
 
   @override
@@ -1319,8 +1358,8 @@ class _ThemeCustomScreenState extends State<ThemeCustomScreen> {
     await UiPrefsStore.setThemeCustom(widget.palette.id, custom);
   }
 
-  Widget _swatches(List<Color> colors, Color? selected,
-      ValueChanged<Color?> onPick) {
+  Widget _swatches(
+      List<Color> colors, Color? selected, ValueChanged<Color?> onPick) {
     return Wrap(
       spacing: 10,
       runSpacing: 10,
@@ -1389,8 +1428,8 @@ class _ThemeCustomScreenState extends State<ThemeCustomScreen> {
               border: Border.all(color: effective.outline),
               boxShadow: [
                 BoxShadow(
-                  color: effective.accent
-                      .withValues(alpha: _custom.glow * 0.55),
+                  color:
+                      effective.accent.withValues(alpha: _custom.glow * 0.55),
                   blurRadius: _custom.glow * 36,
                   spreadRadius: _custom.glow * 4,
                 ),
@@ -1445,8 +1484,8 @@ class _ThemeCustomScreenState extends State<ThemeCustomScreen> {
           _swatches(
               _accentColors,
               _custom.accent,
-              (c) => _update(
-                  _custom.copyWith(accent: c, clearAccent: c == null))),
+              (c) =>
+                  _update(_custom.copyWith(accent: c, clearAccent: c == null))),
           const SizedBox(height: 16),
           VisibleSwitchListTile(
             title: const Text('الزخارف والنجوم'),

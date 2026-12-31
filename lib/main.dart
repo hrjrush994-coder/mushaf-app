@@ -114,41 +114,88 @@ class _MushafAppState extends State<MushafApp> {
             return ValueListenableBuilder<Map<String, ThemeCustom>>(
               valueListenable: themeCustomNotifier,
               builder: (context, customs, _) {
-                final custom =
-                    customs[basePalette.id] ?? const ThemeCustom();
+                final custom = customs[basePalette.id] ?? const ThemeCustom();
                 final palette = effectiveDarkPalette(basePalette, custom);
-                return MaterialApp(
-              title: 'مصاحف القراءات العشر',
-              navigatorKey: navigatorKey,
-              debugShowCheckedModeBanner: false,
-              locale: const Locale('ar'),
-              supportedLocales: const [Locale('ar'), Locale('en')],
-              localizationsDelegates: const [
-                GlobalMaterialLocalizations.delegate,
-                GlobalWidgetsLocalizations.delegate,
-                GlobalCupertinoLocalizations.delegate,
-              ],
-              theme: _lightTheme(),
-              darkTheme: _darkTheme(palette, custom),
-              builder: (context, child) {
-                if (!dark || !custom.ornaments) return child!;
-                return Stack(
-                  children: [
-                    child!,
-                    Positioned.fill(
-                      child: OrnamentOverlay(
-                        color: palette.accent,
-                        opacity: custom.ornamentOpacity,
-                      ),
-                    ),
-                  ],
-                );
-              },
-              // الوضع الليلي من الإعدادات (dark_mode): رمادي غامق
-              // لواجهة التطبيق فقط؛ صفحات المصاحف والمتون صور كما هي
-              // لا يمسّها الثيم.
-              themeMode: dark ? ThemeMode.dark : ThemeMode.light,
-              home: const HomeScreen(),
+                return ValueListenableBuilder<bool>(
+                  valueListenable: newLookNotifier,
+                  builder: (context, newLook, _) => MaterialApp(
+                    title: 'مصاحف القراءات العشر',
+                    navigatorKey: navigatorKey,
+                    debugShowCheckedModeBanner: false,
+                    locale: const Locale('ar'),
+                    supportedLocales: const [Locale('ar'), Locale('en')],
+                    localizationsDelegates: const [
+                      GlobalMaterialLocalizations.delegate,
+                      GlobalWidgetsLocalizations.delegate,
+                      GlobalCupertinoLocalizations.delegate,
+                    ],
+                    theme: _lightTheme(newLook),
+                    darkTheme: _darkTheme(palette, custom, newLook),
+                    builder: (context, child) {
+                      return ValueListenableBuilder<bool>(
+                        valueListenable: newLookNotifier,
+                        builder: (context, newLook, _) {
+                          final showStars =
+                              newLook || (dark && custom.ornaments);
+                          // الخلفية تُرسم دائمًا لأن Scaffold شفاف.
+                          if (!showStars) {
+                            return Stack(children: [
+                              Positioned.fill(
+                                child: ColoredBox(
+                                  color: dark
+                                      ? palette.bg
+                                      : const Color(0xFFF2F3F5),
+                                ),
+                              ),
+                              child!,
+                            ]);
+                          }
+                          // النجوم والتدرج في الخلفية فقط خلف المحتوى:
+                          // صفحة المصحف البيضاء المعتمة تحجبها تمامًا،
+                          // فلا تظهر إلا على خلفية الواجهة الملونة.
+                          return Stack(
+                            children: [
+                              Positioned.fill(
+                                child: DecoratedBox(
+                                  decoration: BoxDecoration(
+                                    gradient: LinearGradient(
+                                      begin: Alignment.topRight,
+                                      end: Alignment.bottomLeft,
+                                      colors: dark
+                                          ? [
+                                              palette.bg,
+                                              palette.surface,
+                                              palette.bg,
+                                            ]
+                                          : const [
+                                              Color(0xFFE8F3EE),
+                                              Color(0xFFF7F3E3),
+                                              Color(0xFFE3EEF5),
+                                            ],
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              Positioned.fill(
+                                child: OrnamentOverlay(
+                                  color: dark
+                                      ? palette.accent
+                                      : const Color(0xFF0B6B4F),
+                                  opacity: dark ? custom.ornamentOpacity : 0.35,
+                                ),
+                              ),
+                              child!,
+                            ],
+                          );
+                        },
+                      );
+                    },
+                    // الوضع الليلي من الإعدادات (dark_mode): رمادي غامق
+                    // لواجهة التطبيق فقط؛ صفحات المصاحف والمتون صور كما هي
+                    // لا يمسّها الثيم.
+                    themeMode: dark ? ThemeMode.dark : ThemeMode.light,
+                    home: const HomeScreen(),
+                  ),
                 );
               },
             );
@@ -205,7 +252,7 @@ SwitchThemeData mushafSwitchTheme({required bool dark, DarkPalette? palette}) {
 }
 
 /// الثيم النهاري كما كان: أخضر على رمادي فاتح.
-ThemeData _lightTheme() {
+ThemeData _lightTheme([bool newLook = false]) {
   const green = Color(0xFF0B6B4F);
   return ThemeData(
     useMaterial3: true,
@@ -215,12 +262,22 @@ ThemeData _lightTheme() {
       primary: green,
       secondary: const Color(0xFF00897B),
     ),
-    scaffoldBackgroundColor: const Color(0xFFF2F3F5),
+    scaffoldBackgroundColor: Colors.transparent,
     appBarTheme: const AppBarTheme(
       backgroundColor: green,
       foregroundColor: Colors.white,
       centerTitle: true,
     ),
+    cardTheme: newLook
+        ? CardThemeData(
+            color: Colors.white.withValues(alpha: 0.72),
+            elevation: 0,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(24),
+              side: BorderSide(color: green.withValues(alpha: 0.18)),
+            ),
+          )
+        : null,
     switchTheme: mushafSwitchTheme(dark: false),
   );
 }
@@ -229,7 +286,8 @@ ThemeData _lightTheme() {
 /// فحمية، وبطاقات رمادية أفتح قليلًا بحدود هادئة، وتمييز أخضر
 /// مزرقّ ناعم. لا يُطبَّق على صفحات المصاحف ولا المتون (صور
 /// تُعرض كما هي داخل إطار الواجهة).
-ThemeData _darkTheme(DarkPalette palette, [ThemeCustom custom = const ThemeCustom()]) {
+ThemeData _darkTheme(DarkPalette palette,
+    [ThemeCustom custom = const ThemeCustom(), bool newLook = false]) {
   final bg = palette.bg;
   final surface = palette.surface;
   final card = palette.card;
@@ -255,7 +313,7 @@ ThemeData _darkTheme(DarkPalette palette, [ThemeCustom custom = const ThemeCusto
     useMaterial3: true,
     brightness: Brightness.dark,
     colorScheme: scheme,
-    scaffoldBackgroundColor: bg,
+    scaffoldBackgroundColor: Colors.transparent,
     appBarTheme: AppBarTheme(
       backgroundColor: surface,
       foregroundColor: accent,
@@ -295,12 +353,13 @@ ThemeData _darkTheme(DarkPalette palette, [ThemeCustom custom = const ThemeCusto
       style: TextButton.styleFrom(foregroundColor: accent),
     ),
     cardTheme: CardThemeData(
-      color: card,
+      color: newLook ? card.withValues(alpha: 0.72) : card,
       elevation: custom.glow * 12,
       shadowColor: accent.withValues(alpha: custom.glow * 0.65),
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: BorderSide(color: outline),
+        borderRadius: BorderRadius.circular(newLook ? 24 : 16),
+        side: BorderSide(
+            color: newLook ? accent.withValues(alpha: 0.35) : outline),
       ),
     ),
     dividerTheme: DividerThemeData(color: outline),

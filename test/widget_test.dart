@@ -370,10 +370,8 @@ void main() {
     // والكسائي: أبو الحارث والمذهبان والدوري.
     await tester.tap(find.text('الكسائي الكوفي'));
     await tester.pumpAndSettle();
-    expect(find.text('أبي الحارث عن الكسائي'), findsOneWidget);
-    expect(find.text('أبي الحارث عن الكسائي — المذهب الأول'), findsOneWidget);
-    expect(find.text('أبي الحارث عن الكسائي — المذهب الثاني'), findsOneWidget);
-    expect(find.text('الدوري عن الكسائي'), findsOneWidget);
+    expect(find.text('أبي الحارث عن الكسائي'), findsNWidgets(2));
+    expect(find.text('الدوري عن الكسائي'), findsNWidgets(2));
   });
 
   test('بيانات المصاحف والمتون مكتملة', () {

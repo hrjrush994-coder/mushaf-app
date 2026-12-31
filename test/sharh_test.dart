@@ -159,6 +159,14 @@ void main() {
 
   testWidgets('شاشة الإعدادات تعرض خياري الفتح والمصادر',
       (WidgetTester tester) async {
+    Future<void> dragUntil(String text) async {
+      for (var i = 0; i < 20 && find.text(text).evaluate().isEmpty; i++) {
+        await tester.drag(find.byType(ListView).first, const Offset(0, -350));
+        await tester.pump();
+      }
+      expect(find.text(text), findsOneWidget);
+    }
+
     await tester.pumpWidget(
       const MaterialApp(
         locale: Locale('ar'),
@@ -169,39 +177,25 @@ void main() {
     await tester.pump(const Duration(milliseconds: 200));
 
     expect(find.text('الإعدادات'), findsOneWidget);
-    expect(find.text('عند فتح التطبيق'), findsOneWidget);
+    await dragUntil('عند فتح التطبيق');
     expect(find.text('فتح آخر موضع'), findsOneWidget);
     expect(find.text('فتح الشاشة الرئيسية'), findsOneWidget);
-    // الأقسام اللاحقة تُبنى عند التمرير إليها (ListView كسول).
-    // pump بعد كل تمرير حتى تُبنى العناصر عند موضع التمرير الجديد
-    // قبل تقييم البحث التالي (وإلا قفزت خطوة التمرير فوق عنوان قصير
-    // وتخلّصت منه القائمة الكسولة قبل بنائه).
-    await tester.scrollUntilVisible(find.text('لمحة'), 300);
-    await tester.pump();
-    expect(find.text('لمحة'), findsOneWidget);
+    await dragUntil('لمحة والمصادر');
     expect(find.byIcon(Icons.info_outline), findsOneWidget);
-    await tester.tap(find.text('لمحة'));
+    await tester.ensureVisible(find.text('لمحة والمصادر'));
     await tester.pumpAndSettle();
-    expect(find.text('المصادر'), findsOneWidget);
-    await tester.scrollUntilVisible(find.text('مصادر المصاحف'), 300);
-    await tester.pump();
-    expect(find.text('مصادر المصاحف'), findsOneWidget);
-    // نص إسلام ويب في بطاقة هذا القسم؛ يُفحص هنا قبل التمرير للأسفل،
-    // لأن القائمة الكسولة تتخلص من الأقسام العلوية بعد تجاوزها.
+    await tester.tap(find.text('لمحة والمصادر'));
+    await tester.pumpAndSettle();
+    await dragUntil('المصادر');
+    await dragUntil('مصادر المصاحف');
     expect(find.textContaining('islamweb.net'), findsOneWidget);
-    await tester.scrollUntilVisible(find.text('مصادر المتون'), 300);
-    await tester.pump();
-    expect(find.text('مصادر المتون'), findsOneWidget);
-    await tester.scrollUntilVisible(find.text('مصادر شروح المتون'), 300);
-    await tester.pump();
-    expect(find.text('مصادر شروح المتون'), findsOneWidget);
+    await dragUntil('مصادر المتون');
+    await dragUntil('مصادر شروح المتون');
     expect(find.textContaining('shamela.ws/book/38075'), findsOneWidget);
     expect(find.textContaining('thahabi.org/book/21890'), findsOneWidget);
     expect(find.textContaining('alukah.net/literature_language/0/36192'),
         findsOneWidget);
-    await tester.scrollUntilVisible(find.text('مصادر السير الذاتية'), 300);
-    await tester.pump();
-    expect(find.text('مصادر السير الذاتية'), findsOneWidget);
+    await dragUntil('مصادر السير الذاتية');
     expect(find.textContaining('shamela.ws/book/8349'), findsOneWidget);
     expect(find.textContaining('shamela.ws/book/30040'), findsOneWidget);
   });
