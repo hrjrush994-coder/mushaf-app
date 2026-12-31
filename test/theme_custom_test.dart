@@ -55,4 +55,21 @@ void main() {
     await UiPrefsStore.setNewLook(false);
     expect(newLookNotifier.value, isFalse);
   });
+
+  test('حجم الخط وبلر الخلفية يُحفظان ويُقصّان على حدودهما', () async {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    await UiPrefsStore.setFontScale(1.25);
+    await UiPrefsStore.setBgBlur(18);
+    expect(fontScaleNotifier.value, 1.25);
+    expect(bgBlurNotifier.value, 18);
+    fontScaleNotifier.value = 1.0;
+    bgBlurNotifier.value = 0;
+    await UiPrefsStore.load();
+    expect(fontScaleNotifier.value, 1.25);
+    expect(bgBlurNotifier.value, 18);
+    await UiPrefsStore.setFontScale(9);
+    expect(fontScaleNotifier.value, UiPrefsStore.fontScaleMax);
+    await UiPrefsStore.setBgBlur(-5);
+    expect(bgBlurNotifier.value, 0);
+  });
 }

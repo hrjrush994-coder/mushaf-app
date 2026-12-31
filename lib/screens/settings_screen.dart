@@ -4,6 +4,7 @@
 // ومصادر المصاحف والمتون وشروح المتون.
 
 import 'dart:convert';
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -27,6 +28,17 @@ class UiPrefsStore {
   static const String keywordsShownKey = 'keywords_shown';
   static const String riwayaSubtitleKey = 'riwaya_subtitle_shown';
   static const String newLookKey = 'new_look';
+  static const String fontScaleKey = 'font_scale';
+  static const String bgBlurKey = 'bg_blur';
+
+  /// حدود حجم خط الواجهة (نسبة من الحجم الأصلي).
+  static const double fontScaleMin = 0.8;
+  static const double fontScaleMax = 1.6;
+
+  /// حدود بلر الخلفية (النجوم خلف النص/البطاقات).
+  static const double bgBlurMin = 0;
+  static const double bgBlurMax = 60;
+  static const double bgBlurDefault = 10;
 
   /// مفتاح لون الصفحة الأصفر في الإصدارات السابقة؛ يُحذف عند
   /// التحميل حتى تعود الصفحة بيضاء عند من كان مفعّله.
@@ -96,6 +108,32 @@ class UiPrefsStore {
     newLookNotifier.value = value;
   }
 
+  static Future<double> fontScale() async {
+    final prefs = await SharedPreferences.getInstance();
+    return (prefs.getDouble(fontScaleKey) ?? 1.0)
+        .clamp(fontScaleMin, fontScaleMax);
+  }
+
+  static Future<void> setFontScale(double value) async {
+    final v = value.clamp(fontScaleMin, fontScaleMax);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setDouble(fontScaleKey, v);
+    fontScaleNotifier.value = v;
+  }
+
+  static Future<double> bgBlur() async {
+    final prefs = await SharedPreferences.getInstance();
+    return (prefs.getDouble(bgBlurKey) ?? bgBlurDefault)
+        .clamp(bgBlurMin, bgBlurMax);
+  }
+
+  static Future<void> setBgBlur(double value) async {
+    final v = value.clamp(bgBlurMin, bgBlurMax);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setDouble(bgBlurKey, v);
+    bgBlurNotifier.value = v;
+  }
+
   static Future<void> setRiwayaSubtitleShown(bool value) async {
     await _set(riwayaSubtitleKey, value);
     riwayaSubtitleNotifier.value = value;
@@ -123,6 +161,8 @@ class UiPrefsStore {
       keywordsShownNotifier.value = await keywordsShown();
       riwayaSubtitleNotifier.value = await riwayaSubtitleShown();
       newLookNotifier.value = await newLook();
+      fontScaleNotifier.value = await fontScale();
+      bgBlurNotifier.value = await bgBlur();
       // ترحيل صامت: حذف اختيار الأصفر القديم (الصفحة بيضاء الآن).
       final prefs = await SharedPreferences.getInstance();
       await prefs.remove(_legacyPageBgYellowKey);
@@ -139,6 +179,14 @@ final ValueNotifier<bool> darkModeNotifier = ValueNotifier<bool>(false);
 
 /// المظهر الجديد (زجاجي متدرج) — اختياري، يُطفأ من الإعدادات.
 final ValueNotifier<bool> newLookNotifier = ValueNotifier<bool>(false);
+
+/// حجم خط الواجهة (1 = الأصلي)، يُضبط بمؤشر وبالرقم من
+/// الإعدادات ويُحفظ. لا يمسّ صفحة المصحف نفسها.
+final ValueNotifier<double> fontScaleNotifier = ValueNotifier<double>(1.0);
+
+/// بلر خلفية النجوم خلف النص/البطاقات (0 = بلا بلر).
+final ValueNotifier<double> bgBlurNotifier =
+    ValueNotifier<double>(UiPrefsStore.bgBlurDefault);
 final ValueNotifier<DarkPalette> darkPaletteNotifier =
     ValueNotifier<DarkPalette>(darkPalettes.first);
 
@@ -603,6 +651,137 @@ class VisibleSwitchListTile extends StatelessWidget {
   }
 }
 
+/// لوح زجاجي: بلر خلف النص/القائمة فقط (BackdropFilter
+/// يضبّب ما خلف اللوح — نجوم أو صفحة مصحف — والنص فوقه
+/// يبقى حادًا واضحًا). الدرجة من الإعدادات (0 = مفيش خالص).
+class GlassBlur extends StatelessWidget {
+  const GlassBlur({super.key, required this.child, this.color});
+
+  final Widget child;
+
+  /// لون اللوح الشفاف فوق البلر؛ الافتراضي من الثيم.
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) {
+    return ValueListenableBuilder<double>(
+      valueListenable: bgBlurNotifier,
+      builder: (context, blur, _) {
+        if (blur <= 0) return child;
+        final tint = color ??
+            Theme.of(context).colorScheme.surface.withValues(alpha: 0.55);
+        return ClipRect(
+          child: BackdropFilter(
+            filter: ui.ImageFilter.blur(sigmaX: blur, sigmaY: blur),
+            child: ColoredBox(color: tint, child: child),
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// مؤشر سحب + خانة رقم قابلة للكتابة لقيمة واحدة (حجم
+/// الخط، بلر الخلفية): السحب يحدّث الرقم، وكتابة الرقم
+/// وتأكيده يحرّك المؤشر، وكلاهما يُحفظ فورًا.
+class _SliderNumberTile extends StatefulWidget {
+  const _SliderNumberTile({
+    required this.title,
+    required this.subtitle,
+    required this.value,
+    required this.min,
+    required this.max,
+    required this.suffix,
+    required this.onChanged,
+  });
+
+  final String title;
+  final String subtitle;
+  final double value;
+  final double min;
+  final double max;
+  final String suffix;
+  final ValueChanged<double> onChanged;
+
+  @override
+  State<_SliderNumberTile> createState() => _SliderNumberTileState();
+}
+
+class _SliderNumberTileState extends State<_SliderNumberTile> {
+  late final TextEditingController _controller =
+      TextEditingController(text: widget.value.round().toString());
+
+  @override
+  void didUpdateWidget(_SliderNumberTile old) {
+    super.didUpdateWidget(old);
+    final text = widget.value.round().toString();
+    if (_controller.text != text &&
+        int.tryParse(_controller.text) != widget.value.round()) {
+      _controller.text = text;
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _submit(String raw) {
+    final parsed = double.tryParse(raw.trim());
+    if (parsed == null) {
+      _controller.text = widget.value.round().toString();
+      return;
+    }
+    widget.onChanged(parsed.clamp(widget.min, widget.max));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(widget.title,
+              style: const TextStyle(fontWeight: FontWeight.bold)),
+          const SizedBox(height: 4),
+          Text(widget.subtitle, style: Theme.of(context).textTheme.bodySmall),
+          Row(
+            children: [
+              Expanded(
+                child: Slider(
+                  value: widget.value.clamp(widget.min, widget.max),
+                  min: widget.min,
+                  max: widget.max,
+                  divisions: (widget.max - widget.min).round(),
+                  label: '${widget.value.round()}${widget.suffix}',
+                  onChanged: widget.onChanged,
+                ),
+              ),
+              SizedBox(
+                width: 76,
+                child: TextField(
+                  controller: _controller,
+                  keyboardType: TextInputType.number,
+                  textAlign: TextAlign.center,
+                  decoration: InputDecoration(
+                    isDense: true,
+                    suffixText: widget.suffix,
+                    border: const OutlineInputBorder(),
+                  ),
+                  onSubmitted: _submit,
+                  onEditingComplete: () => _submit(_controller.text),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
 
@@ -623,6 +802,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
   bool _keywordsShown = keywordsShownNotifier.value;
   bool _riwayaSubtitle = riwayaSubtitleNotifier.value;
   bool _newLook = newLookNotifier.value;
+  double _fontScale = fontScaleNotifier.value;
+  double _bgBlur = bgBlurNotifier.value;
 
   // أيقونة الشاشة الرئيسية الحالية (null = الأصلية)، وحارس
   // أثناء تبديلها حتى لا تتداخل نقرتان.
@@ -652,6 +833,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
           _keywordsShown = keywordsShownNotifier.value;
           _riwayaSubtitle = riwayaSubtitleNotifier.value;
           _newLook = newLookNotifier.value;
+          _fontScale = fontScaleNotifier.value;
+          _bgBlur = bgBlurNotifier.value;
         });
       }
     });
@@ -764,6 +947,34 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   onChanged: (value) async {
                     setState(() => _newLook = value);
                     await UiPrefsStore.setNewLook(value);
+                  },
+                ),
+                const Divider(height: 1),
+                _SliderNumberTile(
+                  title: 'حجم الخط',
+                  subtitle:
+                      'تكبير/تصغير خط الواجهة بالمؤشر أو بكتابة الرقم (٪). لا يمسّ صفحة المصحف.',
+                  value: _fontScale * 100,
+                  min: UiPrefsStore.fontScaleMin * 100,
+                  max: UiPrefsStore.fontScaleMax * 100,
+                  suffix: '٪',
+                  onChanged: (v) async {
+                    setState(() => _fontScale = v / 100);
+                    await UiPrefsStore.setFontScale(v / 100);
+                  },
+                ),
+                const Divider(height: 1),
+                _SliderNumberTile(
+                  title: 'بلر الخلفية',
+                  subtitle:
+                      'ضبابية خلف النصوص والقوائم والبطاقات فقط، والنص نفسه واضح. صفر = مفيش خالص، وكلما زاد الرقم زاد البلر حتى أوفر.',
+                  value: _bgBlur,
+                  min: UiPrefsStore.bgBlurMin,
+                  max: UiPrefsStore.bgBlurMax,
+                  suffix: '',
+                  onChanged: (v) async {
+                    setState(() => _bgBlur = v);
+                    await UiPrefsStore.setBgBlur(v);
                   },
                 ),
                 const Divider(height: 1),

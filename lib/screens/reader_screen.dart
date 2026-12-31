@@ -1133,12 +1133,14 @@ class _ReaderScreenState extends State<ReaderScreen> {
       alignment: Alignment.bottomCenter,
       child: !_quickMenuOpen
           ? const SizedBox(width: double.infinity, height: 0)
-          : Container(
+          : GlassBlur(
+              child: Container(
               width: double.infinity,
               decoration: BoxDecoration(
-                color: dark
-                    ? Theme.of(context).colorScheme.surface
-                    : const Color(0xFFF5F5F0),
+                color: (dark
+                        ? Theme.of(context).colorScheme.surface
+                        : const Color(0xFFF5F5F0))
+                    .withValues(alpha: bgBlurNotifier.value > 0 ? 0.55 : 1),
                 border: Border(
                   top: BorderSide(
                     color: dark
@@ -1165,7 +1167,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
                     ),
                 ],
               ),
-            ),
+            )),
     );
   }
 
@@ -1447,14 +1449,22 @@ class _ReaderScreenState extends State<ReaderScreen> {
       // إطار الواجهة حول الصفحة: رمادي غامق في الليلي (الصفحة
       // نفسها لا تتغير)، وأبيض في النهاري للمصحف (الصفحة
       // بيضاء دائمًا)، ورمادي فاتح للمتون.
-      backgroundColor: dark
-          ? Theme.of(context).scaffoldBackgroundColor
-          : _primary.book.isMushaf
-              ? UiPrefsStore.pageWhite
-              : const Color(0xFFF2F3F5),
+      // مع البلر: شفاف حتى تبان النجوم الضبابية حول الصفحة
+      // نفسها (الصفحة البيضاء المعتمة لا تتغير).
+      backgroundColor: bgBlurNotifier.value > 0
+          ? Colors.transparent
+          : dark
+              ? Theme.of(context).scaffoldBackgroundColor
+              : _primary.book.isMushaf
+                  ? UiPrefsStore.pageWhite
+                  : const Color(0xFFF2F3F5),
       appBar: hideChrome
           ? null
           : AppBar(
+              // بلر خلف شريط العنوان فقط، والنص فوقه واضح.
+              flexibleSpace: const GlassBlur(child: SizedBox.expand()),
+              backgroundColor:
+                  bgBlurNotifier.value > 0 ? Colors.transparent : null,
               title: (secondary == null &&
                       _primary.book.isMushaf &&
                       riwayaSubtitleNotifier.value)
@@ -1702,11 +1712,13 @@ class _ReaderScreenState extends State<ReaderScreen> {
       mainAxisSize: MainAxisSize.min,
       children: [
         _buildQuickMenuPanel(),
-        Container(
+        GlassBlur(
+            child: Container(
           decoration: BoxDecoration(
-            color: dark
-                ? Theme.of(context).colorScheme.surface
-                : const Color(0xFFF5F5F0),
+            color: (dark
+                    ? Theme.of(context).colorScheme.surface
+                    : const Color(0xFFF5F5F0))
+                .withValues(alpha: bgBlurNotifier.value > 0 ? 0.55 : 1),
             border: Border(
               top: BorderSide(
                 color: dark
@@ -1824,7 +1836,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
               ],
             ),
           ),
-        ),
+        )),
       ],
     );
   }

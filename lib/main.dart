@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -116,85 +117,119 @@ class _MushafAppState extends State<MushafApp> {
               builder: (context, customs, _) {
                 final custom = customs[basePalette.id] ?? const ThemeCustom();
                 final palette = effectiveDarkPalette(basePalette, custom);
-                return ValueListenableBuilder<bool>(
-                  valueListenable: newLookNotifier,
-                  builder: (context, newLook, _) => MaterialApp(
-                    title: 'مصاحف القراءات العشر',
-                    navigatorKey: navigatorKey,
-                    debugShowCheckedModeBanner: false,
-                    locale: const Locale('ar'),
-                    supportedLocales: const [Locale('ar'), Locale('en')],
-                    localizationsDelegates: const [
-                      GlobalMaterialLocalizations.delegate,
-                      GlobalWidgetsLocalizations.delegate,
-                      GlobalCupertinoLocalizations.delegate,
-                    ],
-                    theme: _lightTheme(newLook),
-                    darkTheme: _darkTheme(palette, custom, newLook),
-                    builder: (context, child) {
-                      return ValueListenableBuilder<bool>(
-                        valueListenable: newLookNotifier,
-                        builder: (context, newLook, _) {
-                          final showStars =
-                              newLook || (dark && custom.ornaments);
-                          // الخلفية تُرسم دائمًا لأن Scaffold شفاف.
-                          if (!showStars) {
-                            return Stack(children: [
-                              Positioned.fill(
-                                child: ColoredBox(
-                                  color: dark
-                                      ? palette.bg
-                                      : const Color(0xFFF2F3F5),
-                                ),
+                return ValueListenableBuilder<double>(
+                  valueListenable: bgBlurNotifier,
+                  builder: (context, bgBlur, _) => ValueListenableBuilder<bool>(
+                    valueListenable: newLookNotifier,
+                    builder: (context, newLook, _) => MaterialApp(
+                      title: 'مصاحف القراءات العشر',
+                      navigatorKey: navigatorKey,
+                      debugShowCheckedModeBanner: false,
+                      locale: const Locale('ar'),
+                      supportedLocales: const [Locale('ar'), Locale('en')],
+                      localizationsDelegates: const [
+                        GlobalMaterialLocalizations.delegate,
+                        GlobalWidgetsLocalizations.delegate,
+                        GlobalCupertinoLocalizations.delegate,
+                      ],
+                      theme: _lightTheme(newLook, bgBlur > 0),
+                      darkTheme:
+                          _darkTheme(palette, custom, newLook, bgBlur > 0),
+                      builder: (context, child) {
+                        // حجم خط الواجهة من الإعدادات (مؤشر + رقم،
+                        // محفوظ) مضروبًا في مقياس النظام.
+                        return ValueListenableBuilder<double>(
+                          valueListenable: fontScaleNotifier,
+                          builder: (context, fontScale, _) {
+                            final mq = MediaQuery.of(context);
+                            final scaled = MediaQuery(
+                              data: mq.copyWith(
+                                textScaler: TextScaler.linear(
+                                    mq.textScaler.scale(1) * fontScale),
                               ),
-                              child!,
-                            ]);
-                          }
-                          // النجوم والتدرج في الخلفية فقط خلف المحتوى:
-                          // صفحة المصحف البيضاء المعتمة تحجبها تمامًا،
-                          // فلا تظهر إلا على خلفية الواجهة الملونة.
-                          return Stack(
-                            children: [
-                              Positioned.fill(
-                                child: DecoratedBox(
-                                  decoration: BoxDecoration(
-                                    gradient: LinearGradient(
-                                      begin: Alignment.topRight,
-                                      end: Alignment.bottomLeft,
-                                      colors: dark
-                                          ? [
-                                              palette.bg,
-                                              palette.surface,
-                                              palette.bg,
-                                            ]
-                                          : const [
-                                              Color(0xFFE8F3EE),
-                                              Color(0xFFF7F3E3),
-                                              Color(0xFFE3EEF5),
-                                            ],
+                              child: child!,
+                            );
+                            final showStars =
+                                newLook || (dark && custom.ornaments);
+                            // الخلفية تُرسم دائمًا لأن Scaffold شفاف.
+                            if (!showStars) {
+                              return Stack(children: [
+                                Positioned.fill(
+                                  child: ColoredBox(
+                                    color: dark
+                                        ? palette.bg
+                                        : const Color(0xFFF2F3F5),
+                                  ),
+                                ),
+                                scaled,
+                              ]);
+                            }
+                            // النجوم والتدرج في الخلفية فقط خلف المحتوى:
+                            // صفحة المصحف البيضاء المعتمة تحجبها تمامًا،
+                            // فلا تظهر إلا على خلفية الواجهة الملونة.
+                            // البلر (من الإعدادات) يُطبَّق على طبقة
+                            // الخلفية نفسها فتبان النجوم ضبابية خلف
+                            // النص والبطاقات الشفافة، ولا يمسّ المحتوى.
+                            Widget background = Stack(
+                              children: [
+                                Positioned.fill(
+                                  child: DecoratedBox(
+                                    decoration: BoxDecoration(
+                                      gradient: LinearGradient(
+                                        begin: Alignment.topRight,
+                                        end: Alignment.bottomLeft,
+                                        colors: dark
+                                            ? [
+                                                palette.bg,
+                                                palette.surface,
+                                                palette.bg,
+                                              ]
+                                            : const [
+                                                Color(0xFFE8F3EE),
+                                                Color(0xFFF7F3E3),
+                                                Color(0xFFE3EEF5),
+                                              ],
+                                      ),
                                     ),
                                   ),
                                 ),
-                              ),
-                              Positioned.fill(
-                                child: OrnamentOverlay(
-                                  color: dark
-                                      ? palette.accent
-                                      : const Color(0xFF0B6B4F),
-                                  opacity: dark ? custom.ornamentOpacity : 0.35,
+                                Positioned.fill(
+                                  child: OrnamentOverlay(
+                                    color: dark
+                                        ? palette.accent
+                                        : const Color(0xFF0B6B4F),
+                                    opacity:
+                                        dark ? custom.ornamentOpacity : 0.35,
+                                  ),
                                 ),
-                              ),
-                              child!,
-                            ],
-                          );
-                        },
-                      );
-                    },
-                    // الوضع الليلي من الإعدادات (dark_mode): رمادي غامق
-                    // لواجهة التطبيق فقط؛ صفحات المصاحف والمتون صور كما هي
-                    // لا يمسّها الثيم.
-                    themeMode: dark ? ThemeMode.dark : ThemeMode.light,
-                    home: const HomeScreen(),
+                              ],
+                            );
+                            if (bgBlur > 0) {
+                              background = Transform.scale(
+                                // تكبير طفيف حتى لا تبهت الحواف بالبلر.
+                                scale: 1.15,
+                                child: ImageFiltered(
+                                  imageFilter: ui.ImageFilter.blur(
+                                      sigmaX: bgBlur, sigmaY: bgBlur),
+                                  child: background,
+                                ),
+                              );
+                            }
+                            return Stack(
+                              children: [
+                                Positioned.fill(child: background),
+                                scaled,
+                              ],
+                            );
+                          },
+                        );
+                      },
+                      // الوضع الليلي من الإعدادات (dark_mode): رمادي غامق
+                      // لواجهة التطبيق فقط؛ صفحات المصاحف والمتون صور كما هي
+                      // لا يمسّها الثيم.
+                      themeMode: dark ? ThemeMode.dark : ThemeMode.light,
+                      home: const HomeScreen(),
+                    ),
                   ),
                 );
               },
@@ -252,7 +287,7 @@ SwitchThemeData mushafSwitchTheme({required bool dark, DarkPalette? palette}) {
 }
 
 /// الثيم النهاري كما كان: أخضر على رمادي فاتح.
-ThemeData _lightTheme([bool newLook = false]) {
+ThemeData _lightTheme([bool newLook = false, bool glass = false]) {
   const green = Color(0xFF0B6B4F);
   return ThemeData(
     useMaterial3: true,
@@ -268,7 +303,7 @@ ThemeData _lightTheme([bool newLook = false]) {
       foregroundColor: Colors.white,
       centerTitle: true,
     ),
-    cardTheme: newLook
+    cardTheme: (newLook || glass)
         ? CardThemeData(
             color: Colors.white.withValues(alpha: 0.72),
             elevation: 0,
@@ -287,7 +322,9 @@ ThemeData _lightTheme([bool newLook = false]) {
 /// مزرقّ ناعم. لا يُطبَّق على صفحات المصاحف ولا المتون (صور
 /// تُعرض كما هي داخل إطار الواجهة).
 ThemeData _darkTheme(DarkPalette palette,
-    [ThemeCustom custom = const ThemeCustom(), bool newLook = false]) {
+    [ThemeCustom custom = const ThemeCustom(),
+    bool newLook = false,
+    bool glass = false]) {
   final bg = palette.bg;
   final surface = palette.surface;
   final card = palette.card;
@@ -353,7 +390,7 @@ ThemeData _darkTheme(DarkPalette palette,
       style: TextButton.styleFrom(foregroundColor: accent),
     ),
     cardTheme: CardThemeData(
-      color: newLook ? card.withValues(alpha: 0.72) : card,
+      color: (newLook || glass) ? card.withValues(alpha: 0.72) : card,
       elevation: custom.glow * 12,
       shadowColor: accent.withValues(alpha: custom.glow * 0.65),
       shape: RoundedRectangleBorder(
