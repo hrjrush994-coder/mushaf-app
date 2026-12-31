@@ -234,9 +234,24 @@ class _BookSession {
 
   /// صفحات قيد التصيير حاليًا (حتى لا نطلب نفس الصفحة مرتين).
   final Set<int> rendering = <int>{};
+
+  /// طابور تصيير متسلسل: صفحة واحدة في كل مرة (التصيير
+  /// المتزامن لسبع صفحات كان يعلّق pdfx فتبقى الصفحة بيضاء
+  /// بمؤشر تحميل لا ينتهي)، والصفحة الحالية تقفز لأوله.
+  final List<int> renderQueue = <int>[];
+  bool renderActive = false;
+
+  /// مؤقتات مهلات التصيير الحية: تُلغى كلها عند إتلاف
+  /// الجلسة فلا يبقى مؤقت معلّق بعد إغلاق القارئ.
+  final Set<Timer> renderTimers = <Timer>{};
   final ValueNotifier<int> cacheTick = ValueNotifier<int>(0);
 
   void dispose() {
+    renderQueue.clear();
+    for (final timer in renderTimers) {
+      timer.cancel();
+    }
+    renderTimers.clear();
     controller.dispose();
     cacheTick.dispose();
     // المستند لا يُغلق: يبقى في ذاكرة المستندات العامة
@@ -592,40 +607,127 @@ class _ReaderScreenState extends State<ReaderScreen> {
     });
   }
 
-  /// يصيّر صفحة إلى صورة ويحفظها في ذاكرة الجلسة، ثم يُشعِر واجهتها.
-  ///
-  /// الترتيب: ذاكرة الجلسة، ثم ذاكرة القرص (صفحة صُيّرت في
-  /// جلسة سابقة تُعرض فورًا بلا فتح PDF أصلًا)، ثم التصيير
-  /// الكامل مرة واحدة وحفظ نتيجته على القرص للمرات التالية.
-  Future<void> _renderPage(_BookSession session, int pageNumber) async {
+  /// يطلب تصيير صفحة: تُدرج في طابور الجلسة المتسلسل،
+  /// والحالية ([front]) تقفز لأوله. لا تصيير متزامن أبدًا.
+  Future<void> _renderPage(_BookSession session, int pageNumber,
+      {bool front = false}) async {
     if (session.cache.containsKey(pageNumber) ||
         session.rendering.contains(pageNumber) ||
         pageNumber < session.book.firstPage ||
         pageNumber > session.book.lastPage) {
       return;
     }
-    session.rendering.add(pageNumber);
+    session.renderQueue.remove(pageNumber);
+    if (front) {
+      session.renderQueue.insert(0, pageNumber);
+    } else {
+      session.renderQueue.add(pageNumber);
+    }
+    unawaited(_pumpRenderQueue(session));
+  }
+
+  Future<void> _pumpRenderQueue(_BookSession session) async {
+    if (session.renderActive) return;
+    session.renderActive = true;
     try {
-      await _enlargedReady;
-      final enlarge =
-          _enlargedText && isEnlargedPage(session.book.id, pageNumber);
-      final cached = await PageDiskCache.read(
-        session.book.id,
-        pageNumber,
-        enlarged: enlarge,
-        keywordsShown: keywordsShownNotifier.value,
-      );
-      if (cached != null) {
-        if (mounted) {
-          session.cache[pageNumber] = cached;
-          _pruneCache(session);
-          session.cacheTick.value++;
+      while (session.renderQueue.isNotEmpty) {
+        final pageNumber = session.renderQueue.removeAt(0);
+        if (session.cache.containsKey(pageNumber)) continue;
+        session.rendering.add(pageNumber);
+        try {
+          await _renderPageWithRetry(session, pageNumber);
+        } finally {
+          session.rendering.remove(pageNumber);
         }
-        return;
       }
-      final doc = session.doc ?? await _documentFor(session.book);
-      session.doc ??= doc;
-      final page = await doc.getPage(pageNumber);
+    } finally {
+      session.renderActive = false;
+    }
+  }
+
+  /// تصيير بمهلة وإعادة محاولة: أي تعليق/فشل (فتح مستند،
+  /// تصيير pdfx، إعادة صياغة) لا يترك مؤشر التحميل عالقًا
+  /// للأبد؛ تُعاد المحاولة، وعند فشل التكبير تُعرض الصفحة
+  /// الأصلية كما هي بدل لا شيء.
+  /// مهلة بمؤقت مسجل في الجلسة (يُلغى عند إتلافها).
+  Future<T> _timed<T>(
+      _BookSession session, Future<T> future, Duration duration) {
+    final completer = Completer<T>();
+    late final Timer timer;
+    timer = Timer(duration, () {
+      session.renderTimers.remove(timer);
+      if (!completer.isCompleted) {
+        completer.completeError(TimeoutException('render timeout'));
+      }
+    });
+    session.renderTimers.add(timer);
+    future.then((value) {
+      timer.cancel();
+      session.renderTimers.remove(timer);
+      if (!completer.isCompleted) completer.complete(value);
+    }, onError: (Object error, StackTrace stack) {
+      timer.cancel();
+      session.renderTimers.remove(timer);
+      if (!completer.isCompleted) completer.completeError(error, stack);
+    });
+    return completer.future;
+  }
+
+  Future<void> _renderPageWithRetry(
+      _BookSession session, int pageNumber) async {
+    for (var attempt = 0; attempt < 3; attempt++) {
+      if (!mounted) return;
+      try {
+        await _timed(session, _renderPageOnce(session, pageNumber),
+            const Duration(seconds: 25));
+        if (session.cache.containsKey(pageNumber)) return;
+      } catch (_) {
+        // محاولة تالية؛ فتح مستند معلّق يُنسى فيُفتح من جديد.
+        if (session.doc == null) _docCache.remove(session.book.asset);
+      }
+      if (attempt < 2) {
+        await Future<void>.delayed(Duration(milliseconds: 400 * (attempt + 1)));
+      }
+    }
+  }
+
+  /// يصيّر صفحة إلى صورة ويحفظها في ذاكرة الجلسة، ثم يُشعِر واجهتها.
+  ///
+  /// الترتيب: ذاكرة الجلسة، ثم ذاكرة القرص (صفحة صُيّرت في
+  /// جلسة سابقة تُعرض فورًا بلا فتح PDF أصلًا)، ثم التصيير
+  /// الكامل مرة واحدة وحفظ نتيجته على القرص للمرات التالية.
+  Future<void> _renderPageOnce(_BookSession session, int pageNumber) async {
+    try {
+      await _timed(session, _enlargedReady, const Duration(seconds: 5));
+    } catch (_) {}
+    final enlarge =
+        _enlargedText && isEnlargedPage(session.book.id, pageNumber);
+    Uint8List? cached;
+    try {
+      cached = await _timed(
+          session,
+          PageDiskCache.read(
+            session.book.id,
+            pageNumber,
+            enlarged: enlarge,
+            keywordsShown: keywordsShownNotifier.value,
+          ),
+          const Duration(seconds: 3));
+    } catch (_) {
+      cached = null;
+    }
+    if (cached != null) {
+      session.cache[pageNumber] = cached;
+      _pruneCache(session);
+      session.cacheTick.value++;
+      return;
+    }
+    final PdfDocument doc = session.doc ??
+        await _timed(
+            session, _documentFor(session.book), const Duration(seconds: 15));
+    session.doc ??= doc;
+    final page = await doc.getPage(pageNumber);
+    try {
       // صفحات المصاحف تُصيَّر بدقة أعلى ثم تُعاد صياغتها
       // بخط أكبر (مع إطارها وصندوق ألوانها) إن كان التكبير
       // مفعّلًا؛ المتون تُصيَّر كالمعتاد.
@@ -639,70 +741,68 @@ class _ReaderScreenState extends State<ReaderScreen> {
         backgroundColor: '#FFFFFF',
         quality: enlarge ? WarshPageGeometry.enlargedJpegQuality : 90,
       );
-      await page.close();
-      if (image != null && mounted) {
-        var bytes = image.bytes;
-        if (enlarge) {
-          // عند أي فشل في إعادة الصياغة تبقى الصورة الأصلية.
-          try {
-            final profile = mushafProfileFor(session.book.id);
-            final greenRing = profile?.frame == MushafFrameKind.green
-                ? await loadWarshRingImage()
-                : null;
-            final starRing = profile?.frame == MushafFrameKind.blueStar
-                ? await loadStarRingImage()
-                : null;
-            final enlarged = await enlargeMushafPage(
-              session.book.id,
-              bytes,
-              greenRing: greenRing,
-              starRing: starRing,
-              options: PageRenderOptions(
-                keywordsShown: keywordsShownNotifier.value,
-              ),
-              page: pageNumber,
-            );
-            if (enlarged != null) bytes = enlarged;
-          } catch (_) {
-            // تبقى الصورة الأصلية دون تكبير.
-          }
-        }
-        session.cache[pageNumber] = bytes;
-        _pruneCache(session);
-        session.cacheTick.value++;
-        // حفظ على القرص: فتح الصفحة نفسها بعد ذلك فوري.
-        unawaited(PageDiskCache.write(
-          session.book.id,
-          pageNumber,
-          bytes,
-          enlarged: enlarge,
-          keywordsShown: keywordsShownNotifier.value,
-        ));
+      if (image == null) {
+        throw StateError('pdfx render returned null');
       }
-    } catch (_) {
-      // تبقى الصفحة غير مصيَّرة؛ تُعاد المحاولة عند ظهورها.
+      var bytes = image.bytes;
+      var shownEnlarged = enlarge;
+      if (enlarge) {
+        // عند أي فشل/مهلة في إعادة الصياغة تبقى الصورة
+        // الأصلية وتُعرض — لا صفحة بيضاء عالقة أبدًا.
+        try {
+          final profile = mushafProfileFor(session.book.id);
+          final greenRing = profile?.frame == MushafFrameKind.green
+              ? await loadWarshRingImage()
+              : null;
+          final starRing = profile?.frame == MushafFrameKind.blueStar
+              ? await loadStarRingImage()
+              : null;
+          final enlarged = await _timed(
+              session,
+              enlargeMushafPage(
+                session.book.id,
+                bytes,
+                greenRing: greenRing,
+                starRing: starRing,
+                options: PageRenderOptions(
+                  keywordsShown: keywordsShownNotifier.value,
+                ),
+                page: pageNumber,
+              ),
+              const Duration(seconds: 15));
+          if (enlarged != null) {
+            bytes = enlarged;
+          } else {
+            shownEnlarged = false;
+          }
+        } catch (_) {
+          shownEnlarged = false;
+        }
+      }
+      session.cache[pageNumber] = bytes;
+      _pruneCache(session);
+      session.cacheTick.value++;
+      // حفظ على القرص بصيغتها المعروضة فعلًا: فتح الصفحة
+      // نفسها بعد ذلك فوري.
+      unawaited(PageDiskCache.write(
+        session.book.id,
+        pageNumber,
+        bytes,
+        enlarged: shownEnlarged,
+        keywordsShown: keywordsShownNotifier.value,
+      ));
     } finally {
-      session.rendering.remove(pageNumber);
+      await page.close();
     }
   }
 
-  /// يصيّر الصفحة الحالية وجيرانها مسبقًا ليكون التقليب سلسًا.
-  ///
-  /// التقليب السلس على شاشات 120Hz (ProMotion): الصفحة التالية تكون
-  /// مصيَّرة وجاهزة قبل وصول السحبة إليها، فلا ينتظر التمرير أي تصيير.
-  /// لا يوجد أي تحديد لمعدل الإطارات في التطبيق؛ Flutter على iOS يعرض
-  /// بمعدل تحديث الشاشة نفسه (حتى 120 إطارًا في الثانية على أجهزة
-  /// ProMotion).
+  /// يصيّر الصفحة الحالية أولًا ثم جيرانها مسبقًا ليكون
+  /// التقليب سلسًا، ويُلغي طلبات بعيدة قديمة من الطابور حتى
+  /// لا تحجب صفحة قفز إليها المستخدم (سورة من الفهرس).
   void _precacheAround(_BookSession session, int page) {
-    for (final p in <int>[
-      page,
-      page + 1,
-      page - 1,
-      page + 2,
-      page - 2,
-      page + 3,
-      page - 3,
-    ]) {
+    session.renderQueue.removeWhere((p) => (p - page).abs() > 3);
+    unawaited(_renderPage(session, page, front: true));
+    for (final p in <int>[page + 1, page - 1, page + 2, page - 2]) {
       if (p >= session.book.firstPage && p <= session.book.lastPage) {
         unawaited(_renderPage(session, p));
       }
@@ -1133,14 +1233,13 @@ class _ReaderScreenState extends State<ReaderScreen> {
       alignment: Alignment.bottomCenter,
       child: !_quickMenuOpen
           ? const SizedBox(width: double.infinity, height: 0)
-          : GlassBlur(
-              child: Container(
+          : Container(
               width: double.infinity,
               decoration: BoxDecoration(
-                color: (dark
-                        ? Theme.of(context).colorScheme.surface
-                        : const Color(0xFFF5F5F0))
-                    .withValues(alpha: bgBlurNotifier.value > 0 ? 0.55 : 1),
+                // معتمة بلون الثيم دائمًا: البلر لا يمسّ القوائم.
+                color: dark
+                    ? Theme.of(context).colorScheme.surface
+                    : const Color(0xFFF5F5F0),
                 border: Border(
                   top: BorderSide(
                     color: dark
@@ -1167,7 +1266,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
                     ),
                 ],
               ),
-            )),
+            ),
     );
   }
 
@@ -1449,22 +1548,24 @@ class _ReaderScreenState extends State<ReaderScreen> {
       // إطار الواجهة حول الصفحة: رمادي غامق في الليلي (الصفحة
       // نفسها لا تتغير)، وأبيض في النهاري للمصحف (الصفحة
       // بيضاء دائمًا)، ورمادي فاتح للمتون.
-      // مع البلر: شفاف حتى تبان النجوم الضبابية حول الصفحة
-      // نفسها (الصفحة البيضاء المعتمة لا تتغير).
-      backgroundColor: bgBlurNotifier.value > 0
-          ? Colors.transparent
-          : dark
-              ? Theme.of(context).scaffoldBackgroundColor
-              : _primary.book.isMushaf
-                  ? UiPrefsStore.pageWhite
-                  : const Color(0xFFF2F3F5),
+      // معتمة دائمًا (لا شفافية ولا بلر حول الصفحة): الشفافية
+      // كانت تُظهر شاشة الفهرس خلف القارئ أثناء الانتقال.
+      // ليلي: لون خلفية الثيم نفسه لا scaffold الشفاف.
+      backgroundColor: dark
+          ? Theme.of(context).colorScheme.surface
+          : _primary.book.isMushaf
+              ? UiPrefsStore.pageWhite
+              : const Color(0xFFF2F3F5),
       appBar: hideChrome
           ? null
           : AppBar(
-              // بلر خلف شريط العنوان فقط، والنص فوقه واضح.
-              flexibleSpace: const GlassBlur(child: SizedBox.expand()),
-              backgroundColor:
-                  bgBlurNotifier.value > 0 ? Colors.transparent : null,
+              // هيدر معتم بلون الثيم (أخضر نهاريًا) وعنوان حاد:
+              // البلر/الشفافية كانا يبيّضانه ويبهتان العنوان.
+              backgroundColor: dark
+                  ? Theme.of(context).colorScheme.surface
+                  : const Color(0xFF0B6B4F),
+              foregroundColor:
+                  dark ? Theme.of(context).colorScheme.primary : Colors.white,
               title: (secondary == null &&
                       _primary.book.isMushaf &&
                       riwayaSubtitleNotifier.value)
@@ -1482,10 +1583,9 @@ class _ReaderScreenState extends State<ReaderScreen> {
                             fontSize: 11.5,
                             height: 1.05,
                             fontWeight: FontWeight.normal,
-                            color: Theme.of(context)
-                                .colorScheme
-                                .onSurfaceVariant
-                                .withValues(alpha: 0.75),
+                            color: dark
+                                ? Theme.of(context).colorScheme.onSurfaceVariant
+                                : Colors.white70,
                           ),
                         ),
                       ],
@@ -1712,13 +1812,12 @@ class _ReaderScreenState extends State<ReaderScreen> {
       mainAxisSize: MainAxisSize.min,
       children: [
         _buildQuickMenuPanel(),
-        GlassBlur(
-            child: Container(
+        Container(
           decoration: BoxDecoration(
-            color: (dark
-                    ? Theme.of(context).colorScheme.surface
-                    : const Color(0xFFF5F5F0))
-                .withValues(alpha: bgBlurNotifier.value > 0 ? 0.55 : 1),
+            // شريط الزوم معتم واضح بلون الثيم، بلا بلر/شفافية.
+            color: dark
+                ? Theme.of(context).colorScheme.surface
+                : const Color(0xFFF5F5F0),
             border: Border(
               top: BorderSide(
                 color: dark
@@ -1814,9 +1913,6 @@ class _ReaderScreenState extends State<ReaderScreen> {
                                   min: 1.0,
                                   max: 4.0,
                                   activeColor: green,
-                                  label: scale == 1.0
-                                      ? 'بدون تكبير'
-                                      : 'تكبير ${scale.toStringAsFixed(1)}×',
                                   onChanged: (v) => _zoomScale.value = v,
                                 );
                               },
@@ -1836,7 +1932,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
               ],
             ),
           ),
-        )),
+        ),
       ],
     );
   }
@@ -2459,10 +2555,28 @@ class _BookPageState extends State<_BookPage> {
   /// آخر صفحة أُعلنت جاهزية صورتها عبر onContentReady.
   int? _readyNotifiedPage;
 
+  /// إعادة طلب التصيير ما دامت الصفحة بلا صورة: شبكة أمان
+  /// أخيرة حتى لا يعلق مؤشر التحميل للأبد مهما فشل. سلسلة
+  /// مؤقتات أحادية محدودة تُلغى عند إتلاف الصفحة.
+  Timer? _retryTimer;
+  int _retryCount = 0;
+
+  void _scheduleRenderRetry() {
+    _retryTimer?.cancel();
+    if (_retryCount >= 10) return;
+    _retryTimer = Timer(const Duration(seconds: 4), () {
+      if (!mounted || widget.cache.containsKey(widget.pageNumber)) return;
+      _retryCount++;
+      widget.onRequestRender();
+      _scheduleRenderRetry();
+    });
+  }
+
   @override
   void initState() {
     super.initState();
     widget.onRequestRender();
+    _scheduleRenderRetry();
     // تبدأ الصفحة الجديدة بمستوى التكبير الحالي (يستمر عبر الصفحات).
     final initial = widget.zoomScale.value;
     if (initial > 1.01) {
@@ -2483,12 +2597,15 @@ class _BookPageState extends State<_BookPage> {
     if (oldWidget.pageNumber != widget.pageNumber ||
         oldWidget.bookId != widget.bookId) {
       _readyNotifiedPage = null;
+      _retryCount = 0;
       widget.onRequestRender();
+      _scheduleRenderRetry();
     }
   }
 
   @override
   void dispose() {
+    _retryTimer?.cancel();
     _zoomController.removeListener(_onZoomChanged);
     widget.zoomScale.removeListener(_onExternalZoom);
     _zoomController.dispose();
@@ -2594,7 +2711,7 @@ class _BookPageState extends State<_BookPage> {
   /// ورمادي فاتح للمتون.
   Color _frameColor(BuildContext context) {
     if (Theme.of(context).brightness == Brightness.dark) {
-      return Theme.of(context).scaffoldBackgroundColor;
+      return Theme.of(context).colorScheme.surface;
     }
     if (!widget.isMushaf) return const Color(0xFFF2F3F5);
     return UiPrefsStore.pageWhite;
@@ -2627,6 +2744,17 @@ class _BookPageState extends State<_BookPage> {
       bytes,
       fit: BoxFit.fill,
       gaplessPlayback: true,
+      // صورة تالفة في الذاكرة: تُطرد ويُطلب تصييرها من جديد
+      // بدل صفحة بيضاء صامتة.
+      errorBuilder: (context, error, stackTrace) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted) return;
+          widget.cache.remove(widget.pageNumber);
+          widget.cacheTick.value++;
+          widget.onRequestRender();
+        });
+        return const Center(child: CircularProgressIndicator());
+      },
     );
     final band =
         widget.keywordsShown || widget.enlarged ? null : _keywordsBand();

@@ -4,7 +4,6 @@
 // ومصادر المصاحف والمتون وشروح المتون.
 
 import 'dart:convert';
-import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -31,6 +30,12 @@ class UiPrefsStore {
   static const String fontScaleKey = 'font_scale';
   static const String bgBlurKey = 'bg_blur';
 
+  /// علامة تصفير بلر 2.14.0 مرة واحدة عند الترقية: البلر
+  /// كان افتراضيًا 10 وغسل الشاشات والهيدر، فتُصفَّر القيمة
+  /// المحفوظة القديمة مرة واحدة (2.14.1) ويبدأ آمنًا من صفر؛
+  /// أي اختيار جديد بعدها يُحفظ ويبقى كما هو.
+  static const String bgBlurResetKey = 'bg_blur_reset_2141';
+
   /// حدود حجم خط الواجهة (نسبة من الحجم الأصلي).
   static const double fontScaleMin = 0.8;
   static const double fontScaleMax = 1.6;
@@ -38,7 +43,7 @@ class UiPrefsStore {
   /// حدود بلر الخلفية (النجوم خلف النص/البطاقات).
   static const double bgBlurMin = 0;
   static const double bgBlurMax = 60;
-  static const double bgBlurDefault = 10;
+  static const double bgBlurDefault = 0;
 
   /// مفتاح لون الصفحة الأصفر في الإصدارات السابقة؛ يُحذف عند
   /// التحميل حتى تعود الصفحة بيضاء عند من كان مفعّله.
@@ -131,6 +136,8 @@ class UiPrefsStore {
     final v = value.clamp(bgBlurMin, bgBlurMax);
     final prefs = await SharedPreferences.getInstance();
     await prefs.setDouble(bgBlurKey, v);
+    // اختيار صريح بعد التصفير: لا يُمسّ في التحميلات التالية.
+    await prefs.setBool(bgBlurResetKey, true);
     bgBlurNotifier.value = v;
   }
 
@@ -162,6 +169,12 @@ class UiPrefsStore {
       riwayaSubtitleNotifier.value = await riwayaSubtitleShown();
       newLookNotifier.value = await newLook();
       fontScaleNotifier.value = await fontScale();
+      // تصفير بلر 2.14.0 مرة واحدة (انظر bgBlurResetKey).
+      final prefsBlur = await SharedPreferences.getInstance();
+      if (!(prefsBlur.getBool(bgBlurResetKey) ?? false)) {
+        await prefsBlur.remove(bgBlurKey);
+        await prefsBlur.setBool(bgBlurResetKey, true);
+      }
       bgBlurNotifier.value = await bgBlur();
       // ترحيل صامت: حذف اختيار الأصفر القديم (الصفحة بيضاء الآن).
       final prefs = await SharedPreferences.getInstance();
@@ -651,36 +664,6 @@ class VisibleSwitchListTile extends StatelessWidget {
   }
 }
 
-/// لوح زجاجي: بلر خلف النص/القائمة فقط (BackdropFilter
-/// يضبّب ما خلف اللوح — نجوم أو صفحة مصحف — والنص فوقه
-/// يبقى حادًا واضحًا). الدرجة من الإعدادات (0 = مفيش خالص).
-class GlassBlur extends StatelessWidget {
-  const GlassBlur({super.key, required this.child, this.color});
-
-  final Widget child;
-
-  /// لون اللوح الشفاف فوق البلر؛ الافتراضي من الثيم.
-  final Color? color;
-
-  @override
-  Widget build(BuildContext context) {
-    return ValueListenableBuilder<double>(
-      valueListenable: bgBlurNotifier,
-      builder: (context, blur, _) {
-        if (blur <= 0) return child;
-        final tint = color ??
-            Theme.of(context).colorScheme.surface.withValues(alpha: 0.55);
-        return ClipRect(
-          child: BackdropFilter(
-            filter: ui.ImageFilter.blur(sigmaX: blur, sigmaY: blur),
-            child: ColoredBox(color: tint, child: child),
-          ),
-        );
-      },
-    );
-  }
-}
-
 /// مؤشر سحب + خانة رقم قابلة للكتابة لقيمة واحدة (حجم
 /// الخط، بلر الخلفية): السحب يحدّث الرقم، وكتابة الرقم
 /// وتأكيده يحرّك المؤشر، وكلاهما يُحفظ فورًا.
@@ -750,28 +733,44 @@ class _SliderNumberTileState extends State<_SliderNumberTile> {
           Row(
             children: [
               Expanded(
+                // بلا فقاعة label فوق المؤشر: كانت تطفو فوق نص
+                // الشرح وتتداخل معه؛ الرقم ظاهر في الخانة بجانبه.
                 child: Slider(
                   value: widget.value.clamp(widget.min, widget.max),
                   min: widget.min,
                   max: widget.max,
                   divisions: (widget.max - widget.min).round(),
-                  label: '${widget.value.round()}${widget.suffix}',
                   onChanged: widget.onChanged,
                 ),
               ),
+              const SizedBox(width: 8),
+              // خانة واسعة باتجاه LTR صريح: الرقم و٪ يظهران
+              // كاملين (100٪/121٪) بلا قصّ ولا انعكاس، حتى مع
+              // تكبير خط الواجهة نفسه.
               SizedBox(
-                width: 76,
-                child: TextField(
-                  controller: _controller,
-                  keyboardType: TextInputType.number,
-                  textAlign: TextAlign.center,
-                  decoration: InputDecoration(
-                    isDense: true,
-                    suffixText: widget.suffix,
-                    border: const OutlineInputBorder(),
+                width: 112,
+                child: Directionality(
+                  textDirection: TextDirection.ltr,
+                  child: TextField(
+                    controller: _controller,
+                    keyboardType: TextInputType.number,
+                    textAlign: TextAlign.center,
+                    inputFormatters: [
+                      FilteringTextInputFormatter.digitsOnly,
+                    ],
+                    style: const TextStyle(fontSize: 16),
+                    decoration: InputDecoration(
+                      isDense: true,
+                      suffixText: widget.suffix,
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 10,
+                      ),
+                      border: const OutlineInputBorder(),
+                    ),
+                    onSubmitted: _submit,
+                    onEditingComplete: () => _submit(_controller.text),
                   ),
-                  onSubmitted: _submit,
-                  onEditingComplete: () => _submit(_controller.text),
                 ),
               ),
             ],
@@ -967,7 +966,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 _SliderNumberTile(
                   title: 'بلر الخلفية',
                   subtitle:
-                      'ضبابية خلف النصوص والقوائم والبطاقات فقط، والنص نفسه واضح. صفر = مفيش خالص، وكلما زاد الرقم زاد البلر حتى أوفر.',
+                      'ضبابية نجوم الخلفية فقط؛ البطاقات والهيدر والنصوص ثابتة واضحة لا يمسّها البلر. صفر = مفيش خالص (الافتراضي)، وكلما زاد الرقم زادت ضبابية النجوم.',
                   value: _bgBlur,
                   min: UiPrefsStore.bgBlurMin,
                   max: UiPrefsStore.bgBlurMax,

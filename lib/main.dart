@@ -132,9 +132,8 @@ class _MushafAppState extends State<MushafApp> {
                         GlobalWidgetsLocalizations.delegate,
                         GlobalCupertinoLocalizations.delegate,
                       ],
-                      theme: _lightTheme(newLook, bgBlur > 0),
-                      darkTheme:
-                          _darkTheme(palette, custom, newLook, bgBlur > 0),
+                      theme: _lightTheme(newLook),
+                      darkTheme: _darkTheme(palette, custom, newLook),
                       builder: (context, child) {
                         // حجم خط الواجهة من الإعدادات (مؤشر + رقم،
                         // محفوظ) مضروبًا في مقياس النظام.
@@ -167,10 +166,30 @@ class _MushafAppState extends State<MushafApp> {
                             // النجوم والتدرج في الخلفية فقط خلف المحتوى:
                             // صفحة المصحف البيضاء المعتمة تحجبها تمامًا،
                             // فلا تظهر إلا على خلفية الواجهة الملونة.
-                            // البلر (من الإعدادات) يُطبَّق على طبقة
-                            // الخلفية نفسها فتبان النجوم ضبابية خلف
-                            // النص والبطاقات الشفافة، ولا يمسّ المحتوى.
-                            Widget background = Stack(
+                            // البلر (من الإعدادات، افتراضيه صفر)
+                            // على طبقة النجوم وحدها: التدرج يبقى
+                            // حادًا، والبطاقات والهيدر والنصوص
+                            // فوق الخلفية لا يمسّها شيء. كان بلر
+                            // الخلفية كلها + بطاقات شفافة يغسل
+                            // الشاشة كلها في النهاري والليلي.
+                            Widget ornaments = OrnamentOverlay(
+                              color: dark
+                                  ? palette.accent
+                                  : const Color(0xFF0B6B4F),
+                              opacity: dark ? custom.ornamentOpacity : 0.35,
+                            );
+                            if (bgBlur > 0) {
+                              ornaments = Transform.scale(
+                                // تكبير طفيف حتى لا تبهت الحواف بالبلر.
+                                scale: 1.15,
+                                child: ImageFiltered(
+                                  imageFilter: ui.ImageFilter.blur(
+                                      sigmaX: bgBlur, sigmaY: bgBlur),
+                                  child: ornaments,
+                                ),
+                              );
+                            }
+                            final Widget background = Stack(
                               children: [
                                 Positioned.fill(
                                   child: DecoratedBox(
@@ -184,37 +203,20 @@ class _MushafAppState extends State<MushafApp> {
                                                 palette.surface,
                                                 palette.bg,
                                               ]
+                                            // نهاري هادئ جدًا: إطفاء
+                                            // الليلي لا يقفز لأخضر فاتح.
                                             : const [
-                                                Color(0xFFE8F3EE),
-                                                Color(0xFFF7F3E3),
-                                                Color(0xFFE3EEF5),
+                                                Color(0xFFF4F6F4),
+                                                Color(0xFFF7F5EE),
+                                                Color(0xFFF2F5F7),
                                               ],
                                       ),
                                     ),
                                   ),
                                 ),
-                                Positioned.fill(
-                                  child: OrnamentOverlay(
-                                    color: dark
-                                        ? palette.accent
-                                        : const Color(0xFF0B6B4F),
-                                    opacity:
-                                        dark ? custom.ornamentOpacity : 0.35,
-                                  ),
-                                ),
+                                Positioned.fill(child: ornaments),
                               ],
                             );
-                            if (bgBlur > 0) {
-                              background = Transform.scale(
-                                // تكبير طفيف حتى لا تبهت الحواف بالبلر.
-                                scale: 1.15,
-                                child: ImageFiltered(
-                                  imageFilter: ui.ImageFilter.blur(
-                                      sigmaX: bgBlur, sigmaY: bgBlur),
-                                  child: background,
-                                ),
-                              );
-                            }
                             return Stack(
                               children: [
                                 Positioned.fill(child: background),
@@ -286,8 +288,88 @@ SwitchThemeData mushafSwitchTheme({required bool dark, DarkPalette? palette}) {
   );
 }
 
+/// شفافية الشاشة الداخلة أثناء التنقل: تبدأ بعد خروج
+/// السابقة تمامًا (0.4) وتكتمل عند 0.65.
+double mushafIncomingOpacity(double animationValue) =>
+    const Interval(0.4, 0.65, curve: Curves.easeOut)
+        .transform(animationValue.clamp(0.0, 1.0));
+
+/// شفافية الشاشة الخارجة/المغطاة: تختفي تمامًا عند 0.4،
+/// قبل أن تبدأ الداخلة الظهور — فلا تظهر شاشتان معًا أبدًا
+/// (لا في الدخول ولا في الرجوع، لأن المنحنيين متكاملان
+/// على القيمة نفسها في الاتجاهين).
+double mushafOutgoingOpacity(double secondaryValue) =>
+    1 -
+    const Interval(0.0, 0.4, curve: Curves.easeIn)
+        .transform(secondaryValue.clamp(0.0, 1.0));
+
+/// انتقال تنقّل بلا تداخل: الشاشات شفافة الخلفية (النجوم
+/// والتدرج خلف المتصفح كله)، فالانتقال الافتراضي المنزلق
+/// كان يُظهر نصّي الشاشتين فوق بعضهما. هنا تختفي الخارجة
+/// أولًا ثم تدخل الجديدة بصعود خفيف، والخلفية ثابتة خلفهما.
+class MushafPageTransitionsBuilder extends PageTransitionsBuilder {
+  const MushafPageTransitionsBuilder();
+
+  @override
+  Widget buildTransitions<T>(
+    PageRoute<T> route,
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) {
+    return AnimatedBuilder(
+      animation: Listenable.merge(<Listenable>[animation, secondaryAnimation]),
+      builder: (context, child) {
+        final opacity = mushafIncomingOpacity(animation.value) *
+            mushafOutgoingOpacity(secondaryAnimation.value);
+        final rise = const Interval(0.4, 0.85, curve: Curves.easeOut)
+            .transform(animation.value.clamp(0.0, 1.0));
+        final settled = animation.status == AnimationStatus.completed &&
+            secondaryAnimation.status == AnimationStatus.dismissed;
+        final content = IgnorePointer(
+          ignoring: opacity < 0.99,
+          child: Opacity(
+            opacity: opacity,
+            child: Transform.translate(
+              offset: Offset(0, 14 * (1 - rise)),
+              child: child,
+            ),
+          ),
+        );
+        if (settled) return content;
+        // خلفية معتمة خلف الشاشة أثناء الانتقال وحده: لا
+        // يُرى من خلالها أيّ نص من الشاشة الأخرى أبدًا،
+        // وتختفي عند الاستقرار فتعود النجوم/التدرج.
+        final dark = Theme.of(context).brightness == Brightness.dark;
+        return Stack(
+          children: [
+            Positioned.fill(
+              child: ColoredBox(
+                color: dark
+                    ? Theme.of(context).colorScheme.surface
+                    : const Color(0xFFF4F6F4),
+              ),
+            ),
+            content,
+          ],
+        );
+      },
+      child: child,
+    );
+  }
+}
+
+const PageTransitionsTheme mushafPageTransitionsTheme = PageTransitionsTheme(
+  builders: <TargetPlatform, PageTransitionsBuilder>{
+    TargetPlatform.iOS: MushafPageTransitionsBuilder(),
+    TargetPlatform.macOS: MushafPageTransitionsBuilder(),
+    TargetPlatform.android: MushafPageTransitionsBuilder(),
+  },
+);
+
 /// الثيم النهاري كما كان: أخضر على رمادي فاتح.
-ThemeData _lightTheme([bool newLook = false, bool glass = false]) {
+ThemeData _lightTheme([bool newLook = false]) {
   const green = Color(0xFF0B6B4F);
   return ThemeData(
     useMaterial3: true,
@@ -303,9 +385,23 @@ ThemeData _lightTheme([bool newLook = false, bool glass = false]) {
       foregroundColor: Colors.white,
       centerTitle: true,
     ),
-    cardTheme: (newLook || glass)
+    dialogTheme: const DialogThemeData(
+      backgroundColor: Colors.white,
+      surfaceTintColor: Colors.transparent,
+    ),
+    bottomSheetTheme: const BottomSheetThemeData(
+      backgroundColor: Colors.white,
+      surfaceTintColor: Colors.transparent,
+    ),
+    popupMenuTheme: const PopupMenuThemeData(
+      color: Colors.white,
+      surfaceTintColor: Colors.transparent,
+    ),
+    cardTheme: newLook
         ? CardThemeData(
-            color: Colors.white.withValues(alpha: 0.72),
+            // شبه معتمة: الزجاجي الشفاف كان يغسل النص فوق
+            // التدرج؛ الخلفية تبان من حول البطاقة لا من خلالها.
+            color: Colors.white.withValues(alpha: 0.94),
             elevation: 0,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(24),
@@ -314,6 +410,11 @@ ThemeData _lightTheme([bool newLook = false, bool glass = false]) {
           )
         : null,
     switchTheme: mushafSwitchTheme(dark: false),
+    // بلا فقاعة رقم فوق أي مؤشر: كانت تتداخل مع النص فوقها.
+    sliderTheme: const SliderThemeData(
+      showValueIndicator: ShowValueIndicator.never,
+    ),
+    pageTransitionsTheme: mushafPageTransitionsTheme,
   );
 }
 
@@ -322,9 +423,7 @@ ThemeData _lightTheme([bool newLook = false, bool glass = false]) {
 /// مزرقّ ناعم. لا يُطبَّق على صفحات المصاحف ولا المتون (صور
 /// تُعرض كما هي داخل إطار الواجهة).
 ThemeData _darkTheme(DarkPalette palette,
-    [ThemeCustom custom = const ThemeCustom(),
-    bool newLook = false,
-    bool glass = false]) {
+    [ThemeCustom custom = const ThemeCustom(), bool newLook = false]) {
   final bg = palette.bg;
   final surface = palette.surface;
   final card = palette.card;
@@ -390,7 +489,7 @@ ThemeData _darkTheme(DarkPalette palette,
       style: TextButton.styleFrom(foregroundColor: accent),
     ),
     cardTheme: CardThemeData(
-      color: (newLook || glass) ? card.withValues(alpha: 0.72) : card,
+      color: newLook ? card.withValues(alpha: 0.92) : card,
       elevation: custom.glow * 12,
       shadowColor: accent.withValues(alpha: custom.glow * 0.65),
       shape: RoundedRectangleBorder(
@@ -447,7 +546,9 @@ ThemeData _darkTheme(DarkPalette palette,
       activeTrackColor: accent,
       thumbColor: accent,
       inactiveTrackColor: outline,
+      showValueIndicator: ShowValueIndicator.never,
     ),
+    pageTransitionsTheme: mushafPageTransitionsTheme,
     switchTheme: mushafSwitchTheme(dark: true, palette: palette),
     segmentedButtonTheme: SegmentedButtonThemeData(
       style: ButtonStyle(

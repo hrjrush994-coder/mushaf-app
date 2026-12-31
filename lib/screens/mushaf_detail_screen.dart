@@ -78,8 +78,12 @@ class _MushafDetailScreenState extends State<MushafDetailScreen>
         title: Text(widget.book.title),
         bottom: TabBar(
           controller: _tabController,
-          labelColor: Colors.white,
-          unselectedLabelColor: Colors.white70,
+          labelColor: Theme.of(context).brightness == Brightness.dark
+              ? Theme.of(context).colorScheme.primary
+              : Colors.white,
+          unselectedLabelColor: Theme.of(context).brightness == Brightness.dark
+              ? Theme.of(context).colorScheme.onSurfaceVariant
+              : Colors.white70,
           indicatorColor: gold,
           tabs: const [
             Tab(icon: Icon(Icons.menu_book), text: 'فهرس السور'),
@@ -142,7 +146,7 @@ class _MushafDetailScreenState extends State<MushafDetailScreen>
                 borderRadius: BorderRadius.circular(12),
               ),
               filled: true,
-              fillColor: Colors.white,
+              fillColor: Theme.of(context).colorScheme.surfaceContainerHighest,
             ),
             onChanged: (v) => setState(() => _query = v),
           ),
@@ -205,7 +209,9 @@ class _MushafDetailScreenState extends State<MushafDetailScreen>
           borderRadius: BorderRadius.circular(16),
           child: Container(
             decoration: BoxDecoration(
-              color: Colors.white,
+              color: Theme.of(context).brightness == Brightness.dark
+                  ? Theme.of(context).colorScheme.surfaceContainerHighest
+                  : Colors.white,
               borderRadius: BorderRadius.circular(16),
               border: Border.all(color: const Color(0xFFC9A227), width: 1.5),
             ),
@@ -220,15 +226,20 @@ class _MushafDetailScreenState extends State<MushafDetailScreen>
                 const SizedBox(height: 6),
                 Text(
                   'الجزء ${j.number}',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.bold,
-                    color: Color(0xFF0B6B4F),
+                    color: Theme.of(context).brightness == Brightness.dark
+                        ? Theme.of(context).colorScheme.primary
+                        : const Color(0xFF0B6B4F),
                   ),
                 ),
                 Text(
                   'صفحة ${j.startPage}',
-                  style: const TextStyle(fontSize: 13, color: Colors.black54),
+                  style: TextStyle(
+                    fontSize: 13,
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
                 ),
               ],
             ),

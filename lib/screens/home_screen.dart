@@ -741,7 +741,7 @@ class _HomeScreenState extends State<HomeScreen>
                 borderRadius: BorderRadius.circular(12),
               ),
               filled: true,
-              fillColor: _cardColor,
+              fillColor: Theme.of(context).colorScheme.surfaceContainerHighest,
             ),
             onChanged: (v) => setState(() => _query = v),
           ),

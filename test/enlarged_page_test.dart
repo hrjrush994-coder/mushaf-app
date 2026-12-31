@@ -724,15 +724,22 @@ void main() {
                     layout.contentWidth - layout.versesDst.right, 2),
                 reason: book);
             // بداية الآيات على القالب بحسب وجود الكلمات
-            // المفتاحية فعلًا في هذه الصفحة والحالة.
+            // المفتاحية فعلًا في هذه الصفحة والحالة؛ والقصيرة
+            // جدًا (الفاتحة) تتمركز رأسيًا في المساحة المتاحة
+            // بدل لصقها بالأعلى (2.14.1).
             final hasLegend = shown &&
                 (profile.hasLegend || profile.occasionalLegend);
-            expect(
-                layout.versesDst.top,
-                closeTo(
-                    (hasLegend ? 0.136 : 0.168) *
-                        layout.contentHeight,
-                    2),
+            final templateTop =
+                (hasLegend ? 0.136 : 0.168) * layout.contentHeight;
+            final templateBottom = (hasLegend
+                    ? WarshPageGeometry.versesBottomShownFrac
+                    : WarshPageGeometry.versesBottomHiddenFrac) *
+                layout.contentHeight;
+            final available = templateBottom - templateTop;
+            final expectedTop = layout.versesDst.height < available * 0.55
+                ? templateTop + (available - layout.versesDst.height) / 2
+                : templateTop;
+            expect(layout.versesDst.top, closeTo(expectedTop, 2),
                 reason: '$book shown=$shown');
             expect(
                 layout.versesDst.bottom,
@@ -817,8 +824,8 @@ void main() {
       expect(prefs.getBool('keywords_shown'), isFalse);
     });
 
-    test('ذاكرة الصفحات v7 بلا لون في المفتاح', () {
-      expect(PageDiskCache.cacheVersion, 'v7');
+    test('ذاكرة الصفحات v8 بلا لون في المفتاح', () {
+      expect(PageDiskCache.cacheVersion, 'v8');
       expect(
           PageDiskCache.fileNameFor(
               'warsh', 2, true, const PageRenderOptions()),
@@ -1035,10 +1042,19 @@ void main() {
       final canvas = canonicalCanvasSize(w);
       expect(layout.contentWidth, canvas.width);
       expect(layout.contentHeight, canvas.height);
-      // الآيات في بداية القالب عند الإخفاء (0.168H)، لا
-      // منزاحة لأسفل كما في المصدر.
-      expect(layout.versesDst.top,
-          closeTo(0.168 * layout.contentHeight, 2));
+      // صفحة قصيرة: الآيات متمركزة رأسيًا في مساحة القالب
+      // عند الإخفاء، لا منزاحة كما في المصدر ولا ملصوقة
+      // بالأعلى بفراغ ضخم تحتها (2.14.1).
+      final templateTop = 0.168 * layout.contentHeight;
+      final templateBottom =
+          WarshPageGeometry.versesBottomHiddenFrac * layout.contentHeight;
+      expect(
+          layout.versesDst.top,
+          closeTo(
+              templateTop +
+                  (templateBottom - templateTop - layout.versesDst.height) /
+                      2,
+              2));
     });
 
     test('خط الأنابيب: فاتحة عارية مغلقة الكلمات بلا صندوق بالبكسل',

@@ -828,9 +828,17 @@ _CanonicalPlacement _placeCanonical({
   );
   final versesDstW = versesSrc.width * scale;
   final versesDstH = versesSrc.height * scale;
+  // صفحة قصيرة جدًا (الفاتحة وأمثالها): الآيات تتمركز رأسيًا
+  // في المساحة المتاحة بدل لصقها بالأعلى وفراغ ضخم تحتها.
+  // حجم الخط نفسه ككل الصفحات (لا تكبير ولا تصغير)،
+  // والصفحات العادية تبدأ من موضعها الموحّد كما هي.
+  final availableH = versesMaxBottom - versesTop;
+  final versesDstTop = versesDstH < availableH * 0.55
+      ? versesTop + (availableH - versesDstH) / 2
+      : versesTop;
   final versesDst = ui.Rect.fromLTWH(
     (canvasW - versesDstW) / 2,
-    versesTop,
+    versesDstTop,
     versesDstW,
     versesDstH,
   );
