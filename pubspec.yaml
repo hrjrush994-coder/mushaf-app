@@ -1,7 +1,7 @@
 name: mushaf
 description: مصاحف القراءات العشر — 25 مصحفًا بروايات القراءات العشر مع قسم المتون.
 publish_to: 'none'
-version: 2.13.0+27
+version: 2.13.1+28
 
 environment:
   sdk: ^3.5.0
@@ -53,10 +53,10 @@ flutter:
     - assets/mushaf-11b-khalaf-hasan.pdf
     - assets/mushaf-12a-khallad-fath.pdf
     - assets/mushaf-12b-khallad-hasan.pdf
-    - assets/mushaf-13-alhareth.pdf
     - assets/mushaf-13a-kisai1.pdf
     - assets/mushaf-13b-kisai2.pdf
-    - assets/mushaf-14-dori-kisai.pdf
+    - assets/mushaf-14a-dori-kisai1.pdf
+    - assets/mushaf-14b-dori-kisai2.pdf
     - assets/mushaf-15-wardan.pdf
     - assets/mushaf-16-jammaz.pdf
     - assets/mushaf-17-ruwis.pdf

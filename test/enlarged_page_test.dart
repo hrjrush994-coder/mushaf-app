@@ -68,8 +68,8 @@ const List<String> _allBooks = <String>[
 const List<String> _newBooks = <String>[
   'khalaf-hasan',
   'khallad-hasan',
-  'kisai1',
   'kisai2',
+  'dori-kisai2',
 ];
 
 const List<int> _samplePages = <int>[2, 100, 342, 500, 604];
@@ -180,11 +180,11 @@ void main() {
       const green = <String>{
         'qaloon', 'warsh', 'qunbol', 'hesham',
         'shuaba', 'khalaf', 'khallad', 'alhareth',
-        'khalaf-hasan', 'khallad-hasan', 'kisai1', 'kisai2',
+        'khalaf-hasan', 'khallad-hasan', 'kisai2',
       };
       const bare = <String>{
         'albuzi', 'dori-abi-amr', 'alsosi',
-        'thakwaan', 'hafs', 'dori-kisai',
+        'thakwaan', 'hafs', 'dori-kisai', 'dori-kisai2',
       };
       const blueStar = <String>{
         'wardan', 'jammaz', 'ruwis', 'rawh',
@@ -207,8 +207,8 @@ void main() {
       for (final (copy, base) in <(String, String)>[
         ('khalaf-hasan', 'khalaf'),
         ('khallad-hasan', 'khallad'),
-        ('kisai1', 'alhareth'),
         ('kisai2', 'alhareth'),
+        ('dori-kisai2', 'dori-kisai'),
       ]) {
         final c = mushafProfiles[copy]!;
         final b = mushafProfiles[base]!;

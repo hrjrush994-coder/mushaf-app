@@ -23,8 +23,8 @@ const Set<String> shawahidRiwayat = {
   'shuaba', // عاصم
   'khalaf', 'khallad', // حمزة — مذهب أبي الفتح فارس
   'khalaf-hasan', 'khallad-hasan', // حمزة — مذهب أبي الحسن
-  'alhareth', 'dori-kisai', // الكسائي
-  'kisai1', 'kisai2', // الكسائي — المذهبان (أصلهما أبو الحارث)
+  'alhareth', 'dori-kisai', // الكسائي — المذهب الأول
+  'kisai2', 'dori-kisai2', // الكسائي — المذهب الثاني
 };
 
 /// شواهد المذاهب الجديدة من بيانات أصلها: مذهبا حمزة من
@@ -33,8 +33,8 @@ const Set<String> shawahidRiwayat = {
 const Map<String, String> shawahidDataAliases = <String, String>{
   'khalaf-hasan': 'khalaf',
   'khallad-hasan': 'khallad',
-  'kisai1': 'alhareth',
   'kisai2': 'alhareth',
+  'dori-kisai2': 'dori-kisai',
 };
 
 /// معرّف بيانات الشواهد لكتاب (يحلّ أسماء المذاهب البديلة).

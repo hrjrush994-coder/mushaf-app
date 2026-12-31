@@ -17,14 +17,14 @@ void main() {
     expect(shawahidDataId('khalaf'), 'khalaf');
     expect(shawahidDataId('khalaf-hasan'), 'khalaf');
     expect(shawahidDataId('khallad-hasan'), 'khallad');
-    expect(shawahidDataId('kisai1'), 'alhareth');
+    expect(shawahidDataId('dori-kisai2'), 'dori-kisai');
     expect(shawahidDataId('kisai2'), 'alhareth');
     expect(shawahidDataId('dori-kisai'), 'dori-kisai');
     for (final id in <String>[
       'khalaf-hasan',
       'khallad-hasan',
-      'kisai1',
       'kisai2',
+      'dori-kisai2',
     ]) {
       expect(shawahidAvailable(id, 1), isTrue, reason: id);
       expect(shawahidAvailable(id, 604), isTrue, reason: id);
@@ -66,7 +66,7 @@ void main() {
         (await shawahidForPage(id, 1)).map((e) => e.word).toList();
     expect(await words('khalaf-hasan'), await words('khalaf'));
     expect(await words('khallad-hasan'), await words('khallad'));
-    expect(await words('kisai1'), await words('alhareth'));
+    expect(await words('dori-kisai2'), await words('dori-kisai'));
     expect(await words('kisai2'), await words('alhareth'));
   });
 }

@@ -3,6 +3,8 @@
 // وأيقونة التطبيق على الشاشة الرئيسية، ولمحة عن التطبيق،
 // ومصادر المصاحف والمتون وشروح المتون.
 
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -58,6 +60,20 @@ class UiPrefsStore {
     darkModeNotifier.value = true;
   }
 
+  static String themeCustomKey(String paletteId) =>
+      'theme_custom_$paletteId';
+
+  static Future<void> setThemeCustom(
+      String paletteId, ThemeCustom custom) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(
+        themeCustomKey(paletteId), jsonEncode(custom.toJson()));
+    themeCustomNotifier.value = <String, ThemeCustom>{
+      ...themeCustomNotifier.value,
+      paletteId: custom,
+    };
+  }
+
   static Future<bool> keywordsShown() => _get(keywordsShownKey, true);
   static Future<bool> riwayaSubtitleShown() => _get(riwayaSubtitleKey, true);
 
@@ -85,6 +101,18 @@ class UiPrefsStore {
     try {
       darkModeNotifier.value = await darkMode();
       darkPaletteNotifier.value = await darkPalette();
+      final prefs0 = await SharedPreferences.getInstance();
+      final customs = <String, ThemeCustom>{};
+      for (final palette in darkPalettes) {
+        final raw = prefs0.getString(themeCustomKey(palette.id));
+        if (raw != null) {
+          try {
+            customs[palette.id] = ThemeCustom.fromJson(
+                jsonDecode(raw) as Map<String, dynamic>);
+          } catch (_) {}
+        }
+      }
+      themeCustomNotifier.value = customs;
       keywordsShownNotifier.value = await keywordsShown();
       riwayaSubtitleNotifier.value = await riwayaSubtitleShown();
       // ترحيل صامت: حذف اختيار الأصفر القديم (الصفحة بيضاء الآن).
@@ -211,6 +239,184 @@ DarkPalette darkPaletteById(String? id) => darkPalettes.firstWhere(
       (palette) => palette.id == id,
       orElse: () => darkPalettes.first,
     );
+/// تخصيص ثيم ليلي واحد، محفوظ لكل ثيم على حدة: لون خلفية
+/// ولون أزرار/عناوين اختياريان، زخارف ونجوم خفيفة مع
+/// شفافيتها، توهج، دفء اللون، وغمق/فتح الألوان.
+class ThemeCustom {
+  const ThemeCustom({
+    this.bg,
+    this.accent,
+    this.ornaments = true,
+    this.ornamentOpacity = 0.35,
+    this.glow = 0.0,
+    this.warmth = 0.0,
+    this.lightness = 0.0,
+  });
+
+  final Color? bg;
+  final Color? accent;
+  final bool ornaments;
+  final double ornamentOpacity;
+  final double glow;
+  final double warmth;
+  final double lightness;
+
+  ThemeCustom copyWith({
+    Color? bg,
+    bool clearBg = false,
+    Color? accent,
+    bool clearAccent = false,
+    bool? ornaments,
+    double? ornamentOpacity,
+    double? glow,
+    double? warmth,
+    double? lightness,
+  }) =>
+      ThemeCustom(
+        bg: clearBg ? null : (bg ?? this.bg),
+        accent: clearAccent ? null : (accent ?? this.accent),
+        ornaments: ornaments ?? this.ornaments,
+        ornamentOpacity: ornamentOpacity ?? this.ornamentOpacity,
+        glow: glow ?? this.glow,
+        warmth: warmth ?? this.warmth,
+        lightness: lightness ?? this.lightness,
+      );
+
+  Map<String, Object?> toJson() => <String, Object?>{
+        'bg': bg?.toARGB32(),
+        'accent': accent?.toARGB32(),
+        'ornaments': ornaments,
+        'ornamentOpacity': ornamentOpacity,
+        'glow': glow,
+        'warmth': warmth,
+        'lightness': lightness,
+      };
+
+  factory ThemeCustom.fromJson(Map<String, dynamic> json) => ThemeCustom(
+        bg: json['bg'] is int ? Color(json['bg'] as int) : null,
+        accent: json['accent'] is int ? Color(json['accent'] as int) : null,
+        ornaments: json['ornaments'] as bool? ?? true,
+        ornamentOpacity:
+            (json['ornamentOpacity'] as num?)?.toDouble() ?? 0.35,
+        glow: (json['glow'] as num?)?.toDouble() ?? 0.0,
+        warmth: (json['warmth'] as num?)?.toDouble() ?? 0.0,
+        lightness: (json['lightness'] as num?)?.toDouble() ?? 0.0,
+      );
+}
+
+final ValueNotifier<Map<String, ThemeCustom>> themeCustomNotifier =
+    ValueNotifier<Map<String, ThemeCustom>>(<String, ThemeCustom>{});
+
+ThemeCustom themeCustomFor(String paletteId) =>
+    themeCustomNotifier.value[paletteId] ?? const ThemeCustom();
+
+Color _shiftLightness(Color color, double delta) {
+  final hsl = HSLColor.fromColor(color);
+  return hsl
+      .withLightness((hsl.lightness + delta).clamp(0.02, 0.92))
+      .toColor();
+}
+
+Color _applyWarmth(Color color, double warmth) {
+  if (warmth == 0) return color;
+  final target =
+      warmth > 0 ? const Color(0xFFFF8A3D) : const Color(0xFF3D7BFF);
+  return Color.lerp(color, target, warmth.abs() * 0.16) ?? color;
+}
+
+/// الثيم الفعلي بعد تطبيق تخصيصه المحفوظ.
+DarkPalette effectiveDarkPalette(DarkPalette palette, ThemeCustom custom) {
+  var bg = custom.bg ?? palette.bg;
+  var surface = palette.surface;
+  var card = palette.card;
+  var outline = palette.outline;
+  if (custom.bg != null) {
+    surface = _shiftLightness(bg, 0.045);
+    card = _shiftLightness(bg, 0.085);
+    outline = _shiftLightness(bg, 0.17);
+  }
+  final delta = custom.lightness * 0.16;
+  bg = _applyWarmth(_shiftLightness(bg, delta), custom.warmth);
+  surface = _applyWarmth(_shiftLightness(surface, delta), custom.warmth);
+  card = _applyWarmth(_shiftLightness(card, delta), custom.warmth);
+  outline = _shiftLightness(outline, delta);
+  return DarkPalette(
+    id: palette.id,
+    label: palette.label,
+    bg: bg,
+    surface: surface,
+    card: card,
+    outline: outline,
+    accent: custom.accent ?? palette.accent,
+    secondary: palette.secondary,
+    onSurface: palette.onSurface,
+    muted: palette.muted,
+  );
+}
+
+/// زخارف ونجوم خفيفة فوق واجهة الوضع الليلي، لا تعيق اللمس.
+class OrnamentOverlay extends StatelessWidget {
+  const OrnamentOverlay({
+    super.key,
+    required this.color,
+    required this.opacity,
+  });
+
+  final Color color;
+  final double opacity;
+
+  @override
+  Widget build(BuildContext context) {
+    return IgnorePointer(
+      child: CustomPaint(
+        painter: _OrnamentPainter(color: color, opacity: opacity),
+        size: Size.infinite,
+      ),
+    );
+  }
+}
+
+class _OrnamentPainter extends CustomPainter {
+  const _OrnamentPainter({required this.color, required this.opacity});
+
+  final Color color;
+  final double opacity;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (opacity <= 0 || size.isEmpty) return;
+    var seed = 1234567;
+    double next() {
+      seed = (seed * 1103515245 + 12345) & 0x7fffffff;
+      return seed / 0x7fffffff;
+    }
+
+    for (var i = 0; i < 90; i++) {
+      final x = next() * size.width;
+      final y = next() * size.height;
+      final r = 1.6 + next() * 3.4;
+      final alpha = (opacity * (0.18 + next() * 0.5)).clamp(0.0, 1.0);
+      final paint = Paint()..color = color.withValues(alpha: alpha);
+      if (i % 3 == 0) {
+        canvas.drawCircle(Offset(x, y), r * 0.32, paint);
+      } else {
+        final path = Path()
+          ..moveTo(x, y - r)
+          ..quadraticBezierTo(x, y, x + r, y)
+          ..quadraticBezierTo(x, y, x, y + r)
+          ..quadraticBezierTo(x, y, x - r, y)
+          ..quadraticBezierTo(x, y, x, y - r)
+          ..close();
+        canvas.drawPath(path, paint);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_OrnamentPainter oldDelegate) =>
+      oldDelegate.color != color || oldDelegate.opacity != opacity;
+}
+
 final ValueNotifier<bool> keywordsShownNotifier = ValueNotifier<bool>(true);
 final ValueNotifier<bool> riwayaSubtitleNotifier = ValueNotifier<bool>(true);
 
@@ -556,6 +762,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             _DarkPaletteChoice(
                               palette: palette,
                               selected: palette.id == _darkPalette.id,
+                              onCustomize: () async {
+                                setState(() {
+                                  _darkPalette = palette;
+                                  _darkMode = true;
+                                });
+                                await Navigator.of(context).push(
+                                  MaterialPageRoute(
+                                    builder: (_) =>
+                                        ThemeCustomScreen(palette: palette),
+                                  ),
+                                );
+                              },
                               onTap: () async {
                                 setState(() {
                                   _darkPalette = palette;
@@ -781,11 +999,13 @@ class _DarkPaletteChoice extends StatelessWidget {
     required this.palette,
     required this.selected,
     required this.onTap,
+    required this.onCustomize,
   });
 
   final DarkPalette palette;
   final bool selected;
   final VoidCallback onTap;
+  final VoidCallback onCustomize;
 
   @override
   Widget build(BuildContext context) {
@@ -852,6 +1072,12 @@ class _DarkPaletteChoice extends StatelessWidget {
                 fontSize: 12,
                 fontWeight: selected ? FontWeight.bold : FontWeight.normal,
               ),
+            ),
+            IconButton(
+              tooltip: 'تخصيص الثيم',
+              icon: const Icon(Icons.tune, size: 18),
+              visualDensity: VisualDensity.compact,
+              onPressed: onCustomize,
             ),
           ],
         ),
@@ -1050,6 +1276,203 @@ class _SourceCard extends StatelessWidget {
             Text(body, style: const TextStyle(fontSize: 15, height: 1.8)),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// صفحة التحكم الكاملة في ثيم ليلي واحد؛ كل تغيير يُحفظ
+/// لهذا الثيم وحده وينعكس فورًا على التطبيق.
+class ThemeCustomScreen extends StatefulWidget {
+  const ThemeCustomScreen({super.key, required this.palette});
+
+  final DarkPalette palette;
+
+  @override
+  State<ThemeCustomScreen> createState() => _ThemeCustomScreenState();
+}
+
+class _ThemeCustomScreenState extends State<ThemeCustomScreen> {
+  late ThemeCustom _custom = themeCustomFor(widget.palette.id);
+
+  static const List<Color> _bgColors = <Color>[
+    Color(0xFF041F18), Color(0xFF0B0B0D), Color(0xFF20060E),
+    Color(0xFF04252B), Color(0xFF1D1208), Color(0xFF020D09),
+    Color(0xFF0A1030), Color(0xFF160A2E), Color(0xFF2B0A1E),
+    Color(0xFF101820), Color(0xFF1A1A12), Color(0xFF000000),
+  ];
+  static const List<Color> _accentColors = <Color>[
+    Color(0xFFD9A441), Color(0xFFF2E3C6), Color(0xFFA8E6C5),
+    Color(0xFF7FD1B9), Color(0xFFE8A0B4), Color(0xFF9EC5FF),
+    Color(0xFFFFB37F), Color(0xFFFF8FA3), Color(0xFFC3B2FF),
+    Color(0xFF8FE3FF), Color(0xFFF7F3E8), Color(0xFFB7F07F),
+  ];
+
+  @override
+  void initState() {
+    super.initState();
+    UiPrefsStore.setDarkPalette(widget.palette);
+  }
+
+  Future<void> _update(ThemeCustom custom) async {
+    setState(() => _custom = custom);
+    await UiPrefsStore.setThemeCustom(widget.palette.id, custom);
+  }
+
+  Widget _swatches(List<Color> colors, Color? selected,
+      ValueChanged<Color?> onPick) {
+    return Wrap(
+      spacing: 10,
+      runSpacing: 10,
+      children: [
+        ChoiceChip(
+          label: const Text('الافتراضي'),
+          selected: selected == null,
+          onSelected: (_) => onPick(null),
+        ),
+        for (final color in colors)
+          InkWell(
+            onTap: () => onPick(color),
+            borderRadius: BorderRadius.circular(20),
+            child: Container(
+              width: 38,
+              height: 38,
+              decoration: BoxDecoration(
+                color: color,
+                shape: BoxShape.circle,
+                border: Border.all(
+                  color: selected == color
+                      ? Theme.of(context).colorScheme.primary
+                      : Theme.of(context).dividerColor,
+                  width: selected == color ? 3 : 1,
+                ),
+              ),
+              child: selected == color
+                  ? const Icon(Icons.check, size: 18, color: Colors.white)
+                  : null,
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _slider(String title, double value, double min, double max,
+      ValueChanged<double> onChanged,
+      {String? low, String? high}) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(title, style: const TextStyle(fontWeight: FontWeight.bold)),
+        Slider(value: value, min: min, max: max, onChanged: onChanged),
+        if (low != null && high != null)
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [Text(low), Text(high)],
+          ),
+      ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final effective = effectiveDarkPalette(widget.palette, _custom);
+    return Scaffold(
+      appBar: AppBar(title: Text('تخصيص: ${widget.palette.label}')),
+      body: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          Container(
+            height: 150,
+            decoration: BoxDecoration(
+              color: effective.bg,
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: effective.outline),
+              boxShadow: [
+                BoxShadow(
+                  color: effective.accent
+                      .withValues(alpha: _custom.glow * 0.55),
+                  blurRadius: _custom.glow * 36,
+                  spreadRadius: _custom.glow * 4,
+                ),
+              ],
+            ),
+            child: Stack(
+              children: [
+                if (_custom.ornaments)
+                  Positioned.fill(
+                    child: OrnamentOverlay(
+                      color: effective.accent,
+                      opacity: _custom.ornamentOpacity,
+                    ),
+                  ),
+                Center(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        widget.palette.label,
+                        style: TextStyle(
+                          color: effective.accent,
+                          fontSize: 22,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      FilledButton(
+                        style: FilledButton.styleFrom(
+                          backgroundColor: effective.accent,
+                          foregroundColor: effective.bg,
+                        ),
+                        onPressed: () {},
+                        child: const Text('زر تجريبي'),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 24),
+          const Text('لون الخلفية',
+              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+          const SizedBox(height: 10),
+          _swatches(_bgColors, _custom.bg,
+              (c) => _update(_custom.copyWith(bg: c, clearBg: c == null))),
+          const SizedBox(height: 24),
+          const Text('لون الأزرار والعناوين',
+              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+          const SizedBox(height: 10),
+          _swatches(
+              _accentColors,
+              _custom.accent,
+              (c) => _update(
+                  _custom.copyWith(accent: c, clearAccent: c == null))),
+          const SizedBox(height: 16),
+          VisibleSwitchListTile(
+            title: const Text('الزخارف والنجوم'),
+            subtitle: const Text('زخارف خفيفة فوق واجهة الوضع الليلي.'),
+            value: _custom.ornaments,
+            onChanged: (v) => _update(_custom.copyWith(ornaments: v)),
+          ),
+          _slider('شفافية الزخارف', _custom.ornamentOpacity, 0, 1,
+              (v) => _update(_custom.copyWith(ornamentOpacity: v)),
+              low: 'خفيفة', high: 'واضحة'),
+          _slider('التوهج', _custom.glow, 0, 1,
+              (v) => _update(_custom.copyWith(glow: v)),
+              low: 'بدون', high: 'قوي'),
+          _slider('دفء اللون', _custom.warmth, -1, 1,
+              (v) => _update(_custom.copyWith(warmth: v)),
+              low: 'بارد', high: 'دافئ'),
+          _slider('غمق / فتح الألوان', _custom.lightness, -1, 1,
+              (v) => _update(_custom.copyWith(lightness: v)),
+              low: 'أغمق', high: 'أفتح'),
+          const SizedBox(height: 16),
+          OutlinedButton.icon(
+            onPressed: () => _update(const ThemeCustom()),
+            icon: const Icon(Icons.restart_alt),
+            label: const Text('إعادة تعيين هذا الثيم'),
+          ),
+        ],
       ),
     );
   }

@@ -110,8 +110,14 @@ class _MushafAppState extends State<MushafApp> {
       builder: (context, dark, _) {
         return ValueListenableBuilder<DarkPalette>(
           valueListenable: darkPaletteNotifier,
-          builder: (context, palette, _) {
-            return MaterialApp(
+          builder: (context, basePalette, _) {
+            return ValueListenableBuilder<Map<String, ThemeCustom>>(
+              valueListenable: themeCustomNotifier,
+              builder: (context, customs, _) {
+                final custom =
+                    customs[basePalette.id] ?? const ThemeCustom();
+                final palette = effectiveDarkPalette(basePalette, custom);
+                return MaterialApp(
               title: 'مصاحف القراءات العشر',
               navigatorKey: navigatorKey,
               debugShowCheckedModeBanner: false,
@@ -123,12 +129,28 @@ class _MushafAppState extends State<MushafApp> {
                 GlobalCupertinoLocalizations.delegate,
               ],
               theme: _lightTheme(),
-              darkTheme: _darkTheme(palette),
+              darkTheme: _darkTheme(palette, custom),
+              builder: (context, child) {
+                if (!dark || !custom.ornaments) return child!;
+                return Stack(
+                  children: [
+                    child!,
+                    Positioned.fill(
+                      child: OrnamentOverlay(
+                        color: palette.accent,
+                        opacity: custom.ornamentOpacity,
+                      ),
+                    ),
+                  ],
+                );
+              },
               // الوضع الليلي من الإعدادات (dark_mode): رمادي غامق
               // لواجهة التطبيق فقط؛ صفحات المصاحف والمتون صور كما هي
               // لا يمسّها الثيم.
               themeMode: dark ? ThemeMode.dark : ThemeMode.light,
               home: const HomeScreen(),
+                );
+              },
             );
           },
         );
@@ -207,7 +229,7 @@ ThemeData _lightTheme() {
 /// فحمية، وبطاقات رمادية أفتح قليلًا بحدود هادئة، وتمييز أخضر
 /// مزرقّ ناعم. لا يُطبَّق على صفحات المصاحف ولا المتون (صور
 /// تُعرض كما هي داخل إطار الواجهة).
-ThemeData _darkTheme(DarkPalette palette) {
+ThemeData _darkTheme(DarkPalette palette, [ThemeCustom custom = const ThemeCustom()]) {
   final bg = palette.bg;
   final surface = palette.surface;
   final card = palette.card;
@@ -236,14 +258,46 @@ ThemeData _darkTheme(DarkPalette palette) {
     scaffoldBackgroundColor: bg,
     appBarTheme: AppBarTheme(
       backgroundColor: surface,
-      foregroundColor: onSurface,
+      foregroundColor: accent,
+      titleTextStyle: TextStyle(
+        color: accent,
+        fontSize: 20,
+        fontWeight: FontWeight.bold,
+      ),
       centerTitle: true,
-      elevation: 0,
-      scrolledUnderElevation: 0,
+      elevation: custom.glow * 6,
+      shadowColor: accent.withValues(alpha: custom.glow * 0.6),
+      scrolledUnderElevation: custom.glow * 6,
+    ),
+    elevatedButtonTheme: ElevatedButtonThemeData(
+      style: ElevatedButton.styleFrom(
+        backgroundColor: accent,
+        foregroundColor: bg,
+        elevation: custom.glow * 10,
+        shadowColor: accent.withValues(alpha: custom.glow * 0.7),
+      ),
+    ),
+    filledButtonTheme: FilledButtonThemeData(
+      style: FilledButton.styleFrom(
+        backgroundColor: accent,
+        foregroundColor: bg,
+        elevation: custom.glow * 10,
+        shadowColor: accent.withValues(alpha: custom.glow * 0.7),
+      ),
+    ),
+    outlinedButtonTheme: OutlinedButtonThemeData(
+      style: OutlinedButton.styleFrom(
+        foregroundColor: accent,
+        side: BorderSide(color: accent),
+      ),
+    ),
+    textButtonTheme: TextButtonThemeData(
+      style: TextButton.styleFrom(foregroundColor: accent),
     ),
     cardTheme: CardThemeData(
       color: card,
-      elevation: 0,
+      elevation: custom.glow * 12,
+      shadowColor: accent.withValues(alpha: custom.glow * 0.65),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
         side: BorderSide(color: outline),
@@ -313,6 +367,7 @@ ThemeData _darkTheme(DarkPalette palette) {
     floatingActionButtonTheme: FloatingActionButtonThemeData(
       backgroundColor: accent,
       foregroundColor: bg,
+      elevation: 6 + custom.glow * 14,
     ),
     progressIndicatorTheme: ProgressIndicatorThemeData(color: accent),
   );

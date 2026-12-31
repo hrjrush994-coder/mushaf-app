@@ -1,0 +1,47 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:mushaf/screens/settings_screen.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  test('تخصيص الثيم يُحفظ لكل ثيم على حدة', () async {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    const custom = ThemeCustom(
+      bg: Color(0xFF0A1030),
+      accent: Color(0xFF9EC5FF),
+      ornaments: false,
+      ornamentOpacity: 0.6,
+      glow: 0.5,
+      warmth: 0.4,
+      lightness: -0.3,
+    );
+    await UiPrefsStore.setThemeCustom('emerald', custom);
+    expect(themeCustomFor('emerald').bg, const Color(0xFF0A1030));
+    expect(themeCustomFor('emerald').accent, const Color(0xFF9EC5FF));
+    expect(themeCustomFor('emerald').ornaments, isFalse);
+    expect(themeCustomFor('charcoal').bg, isNull);
+
+    themeCustomNotifier.value = <String, ThemeCustom>{};
+    await UiPrefsStore.load();
+    expect(themeCustomFor('emerald').glow, 0.5);
+    expect(themeCustomFor('emerald').warmth, 0.4);
+    expect(themeCustomFor('emerald').lightness, -0.3);
+    expect(themeCustomFor('charcoal').glow, 0.0);
+  });
+
+  test('الثيم الفعلي يطبق الخلفية ولون الأزرار والعناوين', () {
+    final palette = darkPalettes.first;
+    final effective = effectiveDarkPalette(
+      palette,
+      const ThemeCustom(
+        bg: Color(0xFF0A1030),
+        accent: Color(0xFF9EC5FF),
+      ),
+    );
+    expect(effective.bg, const Color(0xFF0A1030));
+    expect(effective.accent, const Color(0xFF9EC5FF));
+    expect(effective.card, isNot(effective.bg));
+  });
+}

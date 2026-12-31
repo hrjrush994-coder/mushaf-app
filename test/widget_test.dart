@@ -332,13 +332,24 @@ void main() {
     final kisai = imamGroups.firstWhere((g) => g.name == 'الكسائي الكوفي');
     // أبو الحارث والدوري باقيان، والمذهبان بينهما.
     expect(kisai.bookIds,
-        <String>['alhareth', 'kisai1', 'kisai2', 'dori-kisai']);
-    expect(findBook('alhareth')!.asset, 'assets/mushaf-13-alhareth.pdf');
-    expect(findBook('dori-kisai')!.asset, 'assets/mushaf-14-dori-kisai.pdf');
-    expect(findBook('kisai1')!.asset, 'assets/mushaf-13a-kisai1.pdf');
+        <String>['alhareth', 'dori-kisai', 'kisai2', 'dori-kisai2']);
+    expect(kisai.sections.map((e) => e.title),
+        <String>['المذهب الأول', 'المذهب الثاني']);
+    expect(kisai.sections.first.bookIds,
+        <String>['alhareth', 'dori-kisai']);
+    expect(kisai.sections.last.bookIds,
+        <String>['kisai2', 'dori-kisai2']);
+    expect(findBook('alhareth')!.asset, 'assets/mushaf-13a-kisai1.pdf');
+    expect(findBook('dori-kisai')!.asset,
+        'assets/mushaf-14a-dori-kisai1.pdf');
     expect(findBook('kisai2')!.asset, 'assets/mushaf-13b-kisai2.pdf');
-    expect(findBook('kisai1')!.title, contains('المذهب الأول'));
-    expect(findBook('kisai2')!.title, contains('المذهب الثاني'));
+    expect(findBook('dori-kisai2')!.asset,
+        'assets/mushaf-14b-dori-kisai2.pdf');
+    expect(findBook('alhareth')!.subtitle, contains('المذهب الأول'));
+    expect(findBook('dori-kisai')!.subtitle, contains('المذهب الأول'));
+    expect(findBook('kisai2')!.subtitle, contains('المذهب الثاني'));
+    expect(findBook('dori-kisai2')!.subtitle, contains('المذهب الثاني'));
+    expect(findBook('kisai1')!.id, 'alhareth');
   });
 
   testWidgets('توسيع حمزة يُظهر عنواني المذهبين وخلف وخلاد تحتهما',

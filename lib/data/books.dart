@@ -1,9 +1,9 @@
 // بيانات كتب التطبيق: مصاحف القراءات العشر (25 مصحفًا) والمتون (3 متون).
 //
 // حمزة بمذهبين (أبي الفتح فارس / أبي الحسن طاهر بن غلبون)،
-// ولكل مذهب خلف وخلاد؛ والكسائي: أبو الحارث والدوري كما
-// كانا، زائد «المذهب الأول» و«المذهب الثاني» (أصلهما أبو
-// الحارث). المعرّفات القديمة khalaf/khallad باقية لمذهب
+// ولكل مذهب خلف وخلاد؛ والكسائي بمذهبين في إمالة هاء
+// التأنيث وقفًا، ولكل مذهب أبو الحارث والدوري (أربعة
+// مصاحف). المعرّفات القديمة khalaf/khallad باقية لمذهب
 // أبي الفتح فارس، فعلامات الحفظ والاستئناف والتثبيت
 // المحفوظة من الإصدارات السابقة تفتح المذهب نفسه بلا ترحيل.
 //
@@ -177,34 +177,35 @@ const List<Book> mushafs = <Book>[
     asset: 'assets/mushaf-12b-khallad-hasan.pdf',
     totalPages: 604,
   ),
+  // الكسائي — المذهب الأول: المعرّفان القديمين alhareth/
+  // dori-kisai حتى تبقى العلامات والاستئناف كما هي.
   Book(
     id: 'alhareth',
     title: 'أبي الحارث عن الكسائي',
-    subtitle: 'القارئ: الكسائي الكوفي',
-    asset: 'assets/mushaf-13-alhareth.pdf',
-    totalPages: 604,
-  ),
-  // الكسائي — المذهبان (أصلهما أبو الحارث) مع بقاء أبي
-  // الحارث والدوري كما هما.
-  Book(
-    id: 'kisai1',
-    title: 'أبي الحارث عن الكسائي — المذهب الأول',
     subtitle: 'القارئ: الكسائي الكوفي — المذهب الأول',
     asset: 'assets/mushaf-13a-kisai1.pdf',
     totalPages: 604,
   ),
   Book(
+    id: 'dori-kisai',
+    title: 'الدوري عن الكسائي',
+    subtitle: 'القارئ: الكسائي الكوفي — المذهب الأول',
+    asset: 'assets/mushaf-14a-dori-kisai1.pdf',
+    totalPages: 604,
+  ),
+  // الكسائي — المذهب الثاني.
+  Book(
     id: 'kisai2',
-    title: 'أبي الحارث عن الكسائي — المذهب الثاني',
+    title: 'أبي الحارث عن الكسائي',
     subtitle: 'القارئ: الكسائي الكوفي — المذهب الثاني',
     asset: 'assets/mushaf-13b-kisai2.pdf',
     totalPages: 604,
   ),
   Book(
-    id: 'dori-kisai',
+    id: 'dori-kisai2',
     title: 'الدوري عن الكسائي',
-    subtitle: 'القارئ: الكسائي الكوفي',
-    asset: 'assets/mushaf-14-dori-kisai.pdf',
+    subtitle: 'القارئ: الكسائي الكوفي — المذهب الثاني',
+    asset: 'assets/mushaf-14b-dori-kisai2.pdf',
     totalPages: 604,
   ),
   Book(
@@ -441,7 +442,7 @@ class ImamGroup {
   /// عند وجود [sections] فهي روايات الأقسام كلها بنفس ترتيبها.
   final List<String> bookIds;
 
-  /// أقسام فرعية بعناوين داخل المجموعة (حمزة فقط حاليًا)؛
+  /// أقسام فرعية بعناوين داخل المجموعة (حمزة والكسائي)؛
   /// فارغة لباقي الأئمة فتُعرض رواياتهم مباشرة.
   final List<ImamSection> sections;
 
@@ -476,7 +477,17 @@ const List<ImamGroup> imamGroups = <ImamGroup>[
   ),
   ImamGroup(
     name: 'الكسائي الكوفي',
-    bookIds: <String>['alhareth', 'kisai1', 'kisai2', 'dori-kisai'],
+    bookIds: <String>['alhareth', 'dori-kisai', 'kisai2', 'dori-kisai2'],
+    sections: <ImamSection>[
+      ImamSection(
+        title: 'المذهب الأول',
+        bookIds: <String>['alhareth', 'dori-kisai'],
+      ),
+      ImamSection(
+        title: 'المذهب الثاني',
+        bookIds: <String>['kisai2', 'dori-kisai2'],
+      ),
+    ],
   ),
   ImamGroup(name: 'أبو جعفر المدني', bookIds: <String>['wardan', 'jammaz']),
   ImamGroup(name: 'يعقوب البصري', bookIds: <String>['ruwis', 'rawh']),
@@ -493,6 +504,8 @@ const String asbahaniId = 'warsh-asbahani';
 const Map<String, String> bookIdAliases = <String, String>{
   'khalaf-fath': 'khalaf',
   'khallad-fath': 'khallad',
+  'kisai1': 'alhareth',
+  'alhareth2': 'kisai2',
 };
 
 /// المعرّف المعتمد لكتاب (يحلّ الأسماء البديلة).
