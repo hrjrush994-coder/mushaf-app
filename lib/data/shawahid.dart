@@ -88,6 +88,7 @@ class ShawahidEntry {
     required this.bayts,
     required this.sharh,
     required this.verified,
+    this.fathOnly = false,
   });
 
   final int page;
@@ -98,6 +99,11 @@ class ShawahidEntry {
   final List<ShawahidBayt> bayts;
   final String sharh;
   final bool verified;
+
+  /// موضع خاص بمذهب أبي الفتح فارس وحده (سكت ميم الجمع قبل
+  /// الهمزة: ساكن مفصول، بيت 227، ولا نقل إليها). بيانات
+  /// خلف مشتركة مع خلف أبي الحسن، فتُخفى عنه هذه المواضع.
+  final bool fathOnly;
 
   bool get uncertain => !verified || bayts.isEmpty;
 
@@ -157,6 +163,7 @@ class ShawahidEntry {
       bayts: bayts,
       sharh: sharhParts.join('\n\n'),
       verified: baytNs.isNotEmpty && bayts.length == baytNs.length,
+      fathOnly: row.length > 5 && row[5] == 'mim-jam-fath',
     );
   }
 }
@@ -176,12 +183,14 @@ Future<List<ShawahidEntry>> _loadSource(String asset) async {
   return _cache[asset] = entries;
 }
 
-/// كل مواضع رواية من مصادرها المدققة.
+/// كل مواضع رواية من مصادرها المدققة. مواضع أبي الفتح
+/// الخاصة (سكت ميم الجمع) لا تظهر إلا في مصحفه هو.
 Future<List<ShawahidEntry>> loadShawahid(String bookId) async {
   final entries = <ShawahidEntry>[];
   for (final src in shawahidSources[shawahidDataId(bookId)] ??
       const <(String, int, int)>[]) {
-    entries.addAll(await _loadSource(src.$1));
+    entries.addAll((await _loadSource(src.$1))
+        .where((e) => bookId == 'khalaf' || !e.fathOnly));
   }
   return entries;
 }
@@ -193,7 +202,10 @@ Future<List<ShawahidEntry>> shawahidForPage(String bookId, int page) async {
       const <(String, int, int)>[]) {
     if (page >= src.$2 && page <= src.$3) {
       final all = await _loadSource(src.$1);
-      return [for (final e in all) if (e.page == page) e];
+      return [
+        for (final e in all)
+          if (e.page == page && (bookId == 'khalaf' || !e.fathOnly)) e
+      ];
     }
   }
   return const [];

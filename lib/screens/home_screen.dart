@@ -333,9 +333,9 @@ class _HomeScreenState extends State<HomeScreen>
           return FloatingActionButton.extended(
             onPressed: () => _openBookmark(target),
             backgroundColor: green,
-            foregroundColor: _dark
-                ? Theme.of(context).scaffoldBackgroundColor
-                : Colors.white,
+            // أبيض دائمًا: خلفية السقالة شفافة منذ v2.14
+            // (النجوم خلف المحتوى) فلا تصلح لونًا أماميًا.
+            foregroundColor: Colors.white,
             icon: const Icon(Icons.play_arrow),
             label: const Text(
               'أكمل القراءة',

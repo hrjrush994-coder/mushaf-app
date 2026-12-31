@@ -69,4 +69,26 @@ void main() {
     expect(await words('dori-kisai2'), await words('dori-kisai'));
     expect(await words('kisai2'), await words('alhareth'));
   });
+
+  test('سكت ميم الجمع لخلف أبي الفتح وحده لا لأبي الحسن', () async {
+    // البقرة 6 ص3: عَلَيْهِمْ أَأَنذَرْتَهُمْ — ميم جمع قبل همزة.
+    final fath3 = await shawahidForPage('khalaf', 3);
+    expect(
+        fath3.any((e) =>
+            e.fathOnly &&
+            e.word == 'عَلَيْهِمْ' &&
+            e.colorMeaning == 'السكت' &&
+            e.bayts.map((b) => b.n).contains(227)),
+        isTrue);
+    // الحجر 57 ص265: خَطْبُكُمْ أَيُّهَا.
+    final fath265 = await shawahidForPage('khalaf', 265);
+    expect(fath265.any((e) => e.fathOnly && e.word == 'خَطْبُكُمْ'), isTrue);
+    // أبو الحسن وخلاد بمذهبيه: لا موضع ميم جمع أبدًا.
+    for (final id in ['khalaf-hasan', 'khallad', 'khallad-hasan']) {
+      final all = await loadShawahid(id);
+      expect(all.any((e) => e.fathOnly), isFalse, reason: id);
+    }
+    final fathAll = await loadShawahid('khalaf');
+    expect(fathAll.where((e) => e.fathOnly).length, 877);
+  });
 }

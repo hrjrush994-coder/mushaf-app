@@ -60,7 +60,7 @@ jobs:
       # لأنهما من نفس الكود والبيانات.
       - name: Build second copy (different Bundle ID)
         run: |
-          sed -i '' 's/com\.yousef\.mushaf/com.yousef.mushaf.second/g' ios/Runner.xcodeproj/project.pbxproj ios/Runner/Info.plist ios/Runner/Runner.entitlements ios/MushafWidget/MushafWidget.entitlements ios/MushafWidget/MushafWidget.swift
+          sed -i '' 's/com\.yousef\.mushaf/com.yousef.mushaf.second/g' ios/Runner.xcodeproj/project.pbxproj ios/Runner/Info.plist ios/Runner/Runner.entitlements ios/MushafWidget/MushafWidget.entitlements ios/MushafWidget/MushafWidget.swift lib/data/widget_sync.dart
           sed -i '' 's/>رَتِّل</>رَتِّل ٢</' ios/Runner/Info.plist
           grep -A1 CFBundleDisplayName ios/Runner/Info.plist | head -2
           grep -m1 PRODUCT_BUNDLE_IDENTIFIER ios/Runner.xcodeproj/project.pbxproj

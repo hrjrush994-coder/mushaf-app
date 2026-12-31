@@ -183,9 +183,10 @@ bool shouldIgnoreStalePageChange({
 
 /// قارئ الكتب باتجاه عربي صحيح.
 ///
-/// الصفحات تُقلَّب مثل المصحف الورقي تمامًا: السحب باتجاه الشمال
-/// (لليسار) ينتقل للصفحة التالية، والصفحة الجديدة تدخل من جهة اليمين
-/// متحركة شمالًا. يتحقق ذلك عبر [PageView] عادي (`reverse: false`).
+/// الصفحات تُقلَّب مثل المصحف الورقي تمامًا: السحب لليمين
+/// ينتقل للصفحة التالية (اتجاه عربي RTL). يتحقق ذلك عبر
+/// [PageView] عادي (`reverse: false`)، ووضع المقارنة يطابقه
+/// عبر [compareSwipeDelta].
 ///
 /// القارئ عام: يعمل للمصاحف (604 صفحات) وللمتون (صفحات أقل)، ويحفظ آخر
 /// صفحة لكل كتاب على حدة، ويوفّر إشارتي الورد والإجازة العامتين.
@@ -1638,12 +1639,11 @@ class _ReaderScreenState extends State<ReaderScreen> {
                           turns: _quickMenuOpen ? 0.5 : 0,
                           duration: const Duration(milliseconds: 320),
                           curve: Curves.easeInOutCubic,
-                          child: Icon(
+                          child: const Icon(
                             Icons.keyboard_arrow_up,
-                            color:
-                                Theme.of(context).brightness == Brightness.dark
-                                    ? Theme.of(context).scaffoldBackgroundColor
-                                    : Colors.white,
+                            // أبيض دائمًا (خلفية السقالة شفافة
+                            // منذ v2.14 فلا تصلح لونًا أماميًا).
+                            color: Colors.white,
                             size: 26,
                           ),
                         ),
@@ -2215,8 +2215,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
       builder: (context, zoomed, _) {
         return PageView.builder(
           controller: session.controller,
-          // مثل المصحف الورقي: السحب للشمال = الصفحة التالية،
-          // والصفحة الجديدة تدخل من جهة اليمين.
+          // مثل المصحف الورقي (RTL): السحب لليمين = التالية.
           reverse: false,
           physics: zoomed
               ? const NeverScrollableScrollPhysics()
