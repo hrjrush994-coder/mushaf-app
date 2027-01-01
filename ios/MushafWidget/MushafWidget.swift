@@ -9,7 +9,7 @@
 import SwiftUI
 import WidgetKit
 
-private let widgetGroupId = "group.com.yousef.mushaf"
+private let widgetGroupId = "group.com.yousef.mushaf.trial"
 
 private struct PinnedItem: Decodable {
   let id: String

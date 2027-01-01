@@ -1,14 +1,13 @@
-import 'package:flutter/material.dart';
+// الشاشة الرئيسية للنسخة التجريبية: مفتاح سفلي منزلق
+// (المصاحف/المتون) مع انتقال صفحات ناعم، قارئ واحد (نافع)
+// يتوسع براوِيَيه بحركة متدرجة — قالون (الجزء الأول) قابل
+// للقراءة وورش غير متاح في التجريبي — وقائمة المتون الثلاثة.
 
-import '../data/bios.dart';
-import '../data/bookmarks.dart';
-import '../data/books.dart';
-import '../data/cert_expiry.dart';
-import '../data/widget_sync.dart';
-import 'biography_screen.dart';
-import 'matn_screen.dart';
-import 'mushaf_detail_screen.dart';
-import 'mutun_search_screen.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+import '../data/trial_store.dart';
+import '../ui/premium.dart';
 import 'reader_screen.dart';
 import 'settings_screen.dart';
 
@@ -19,998 +18,639 @@ class HomeScreen extends StatefulWidget {
   State<HomeScreen> createState() => _HomeScreenState();
 }
 
-class _HomeScreenState extends State<HomeScreen>
-    with SingleTickerProviderStateMixin {
-  final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
-  late final TabController _tabController;
-  final TextEditingController _searchController = TextEditingController();
-  String _query = '';
-
-  /// آخر صفحة لكل كتاب (بحسب معرّفه).
-  Map<String, int> _lastPages = {};
-  Bookmark? _mark1;
-  Bookmark? _mark2;
-  Bookmark? _wird;
-  Bookmark? _ijazah;
-
-  /// معرّفات الروايات المثبّتة بالترتيب الذي ثُبّتت به.
-  List<String> _pins = [];
-
-  /// أسماء الأئمة الموسَّعة حاليًا في قائمة المصاحف (الروايتان
-  /// تظهران تحت اسم الإمام في نفس الواجهة، بلا تنقّل).
-  final Set<String> _expandedGroups = <String>{};
-
-  /// آخر موضع في كل قسم (لزرار "أكمل القراءة" الخاص
-  /// بالقسم المعروض: المصاحف/المتون).
-  Bookmark? _lastMushaf;
-  Bookmark? _lastMatn;
-
-  /// نص تحذير انتهاء الشهادة (null = لا تحذير).
-  String? _certWarning;
-  bool _certDismissed = false;
-
-  /// ألوان الواجهة بحسب الثيم (الليلي رمادي غامق، والنهاري
-  /// كما كان) — تخصّ واجهة التطبيق فقط لا الصفحات.
-  bool get _dark => Theme.of(context).brightness == Brightness.dark;
-  Color get _cardColor => _dark
-      ? Theme.of(context).colorScheme.surfaceContainerHighest
-      : Colors.white;
-  Color get _muted => Theme.of(context).colorScheme.onSurfaceVariant;
-  Color get _primary => Theme.of(context).colorScheme.primary;
-  Color get _secondary => Theme.of(context).colorScheme.secondary;
+class _HomeScreenState extends State<HomeScreen> {
+  final PageController _tabController = PageController();
+  int _tabIndex = 0;
+  bool _nafiExpanded = false;
+  int? _lastPage;
+  Map<int, int> _marks = const {};
 
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 2, vsync: this);
     _reload();
-    _checkCert();
-  }
-
-  Future<void> _reload() async {
-    final lastPages = <String, int>{};
-    for (final book in allBooks) {
-      final page = await BookmarkStore.lastPage(book.id);
-      // صفحة محفوظة من إصدار سابق قد تقع خارج نطاق الكتاب
-      // الحالي (مثلًا صفحة الملحق 12 للجزرية) فتُقصّ إلى النطاق.
-      if (page != null && book.clampPage(page) > book.startPage) {
-        lastPages[book.id] = book.clampPage(page);
-      }
-    }
-    final mark1 = await BookmarkStore.get(BookmarkKind.mark1);
-    final mark2 = await BookmarkStore.get(BookmarkKind.mark2);
-    final wird = await BookmarkStore.wird();
-    final ijazah = await BookmarkStore.ijazah();
-    final pins = await BookmarkStore.pinnedBookIds();
-    final lastMushaf = await BookmarkStore.lastMushaf();
-    final lastMatn = await BookmarkStore.lastMatn();
-    if (mounted) {
-      setState(() {
-        _lastPages = lastPages;
-        _mark1 = mark1;
-        _mark2 = mark2;
-        _wird = wird;
-        _ijazah = ijazah;
-        _pins = pins;
-        _lastMushaf = lastMushaf;
-        _lastMatn = lastMatn;
-      });
-      // حدّث بيانات الودجت بعد كل تحميل للحالة.
-      WidgetSync.sync();
-      // سخّن مستندات آخر كتاب والورد والإجازة في الخلفية حتى
-      // يكون فتحها فوريًا بلا انتظار تحميل.
-      for (final bookmark in [lastMushaf, lastMatn, wird, ijazah]) {
-        final book = bookmark == null ? null : findBook(bookmark.bookId);
-        if (book != null) ReaderScreen.warmUp(book);
-      }
-    }
-  }
-
-  /// يفحص تاريخ انتهاء شهادة التوقيع مرة عند فتح التطبيق، ويُظهر
-  /// تحذيرًا إن بقي يومان أو أقل. يفشل بصمت إن غاب الملف (محاكي).
-  Future<void> _checkCert() async {
-    final expiry = await CertExpiry.fetchExpiry();
-    if (expiry == null || !mounted) return;
-    if (!CertExpiry.shouldWarn(expiry, DateTime.now())) return;
-    final days = CertExpiry.daysLeft(expiry, DateTime.now());
-    final text = days <= 0
-        ? 'شهادة التطبيق منتهية أو تنتهي اليوم — افتح AltStore وحدّثها فورًا حتى لا يتوقف التطبيق.'
-        : days == 1
-            ? 'شهادة التطبيق تنتهي غدًا — افتح AltStore وحدّثها قبل أن يتوقف التطبيق.'
-            : 'شهادة التطبيق تنتهي خلال يومين — افتح AltStore وحدّثها قبل أن يتوقف التطبيق.';
-    if (mounted) {
-      setState(() => _certWarning = text);
-    }
   }
 
   @override
   void dispose() {
     _tabController.dispose();
-    _searchController.dispose();
     super.dispose();
   }
 
-  List<Book> get _filteredMushafs {
-    final q = _query.trim();
-    if (q.isEmpty) return mushafs;
-    return mushafs.where((b) {
-      return b.title.contains(q) || b.subtitle.contains(q);
-    }).toList();
+  Future<void> _reload() async {
+    final last = await TrialStore.lastPage();
+    final marks = await TrialStore.marks();
+    if (!mounted) return;
+    setState(() {
+      _lastPage = last;
+      _marks = marks;
+    });
   }
 
-  void _openBook(Book book, int page, {String? title}) {
-    Navigator.of(context)
-        .push(
-          MaterialPageRoute(
-            builder: (_) =>
-                ReaderScreen(book: book, initialPage: page, title: title),
-          ),
-        )
-        .then((_) => _reload());
-  }
-
-  void _openBookmark(Bookmark bookmark) {
-    final book = findBook(bookmark.bookId);
-    if (book == null) return;
-    _openBook(book, bookmark.page);
-  }
-
-  void _openMushafDetail(Book book) {
-    Navigator.of(context)
-        .push(
-          MaterialPageRoute(builder: (_) => MushafDetailScreen(book: book)),
-        )
-        .then((_) => _reload());
-  }
-
-  void _openMatn(Book book) {
-    Navigator.of(context)
-        .push(MaterialPageRoute(builder: (_) => MatnScreen(book: book)))
-        .then((_) => _reload());
-  }
-
-  /// ضغطة مطوّلة على رواية: تثبيتها في الأعلى أو إلغاء تثبيتها.
-  Future<void> _togglePin(Book book) async {
-    final pinned = await BookmarkStore.togglePin(book.id);
-    await _reload();
-    if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            pinned
-                ? 'تم تثبيت ${book.title} في أعلى القائمة'
-                : 'تم إلغاء تثبيت ${book.title}',
-          ),
-        ),
-      );
-    }
-  }
-
-  void _openSettings() {
-    Navigator.of(context)
-        .push(
-          MaterialPageRoute(
-            builder: (_) => const SettingsScreen(),
-          ),
-        )
-        .then((_) => _reload());
-  }
-
-  /// ضغطة مطوّلة على إمام أو رواية: قائمة بخيارين فقط — التثبيت
-  /// والسيرة الذاتية. تثبيت الإمام يثبّت مصاحفه كلها معًا (أو
-  /// يلغي تثبيتها إن كانت كلها مثبّتة).
-  void _showLongPressMenu({
-    required String bioId,
-    Book? book,
-    ImamGroup? group,
-  }) {
-    final isPinned = book != null
-        ? _pins.contains(book.id)
-        : group != null && group.books.every((b) => _pins.contains(b.id));
-    showModalBottomSheet<void>(
-      context: context,
-      builder: (sheetContext) {
-        return SafeArea(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              ListTile(
-                leading: Icon(
-                  Icons.push_pin,
-                  color: _secondary,
-                ),
-                title: Text(isPinned ? 'إلغاء التثبيت' : 'التثبيت'),
-                onTap: () {
-                  Navigator.of(sheetContext).pop();
-                  if (book != null) {
-                    _togglePin(book);
-                  } else if (group != null) {
-                    _togglePinGroup(group);
-                  }
-                },
-              ),
-              ListTile(
-                leading: Icon(
-                  Icons.person,
-                  color: _primary,
-                ),
-                title: const Text('السيرة الذاتية'),
-                onTap: () {
-                  Navigator.of(sheetContext).pop();
-                  _openBiography(bioId);
-                },
-              ),
-            ],
-          ),
-        );
-      },
+  void _selectTab(int index) {
+    if (index == _tabIndex) return;
+    setState(() => _tabIndex = index);
+    _tabController.animateToPage(
+      index,
+      duration: const Duration(milliseconds: 560),
+      curve: Curves.easeOutQuart,
     );
   }
 
-  /// تثبيت مصاحف إمام كلها معًا أو إلغاء تثبيتها.
-  Future<void> _togglePinGroup(ImamGroup group) async {
-    final allPinned = group.books.every((b) => _pins.contains(b.id));
-    for (final book in group.books) {
-      if (_pins.contains(book.id) == allPinned) {
-        await BookmarkStore.togglePin(book.id);
-      }
-    }
+  Future<void> _openReader(int page) async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => ReaderScreen(initialPage: page),
+      ),
+    );
     await _reload();
-    if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            allPinned
-                ? 'تم إلغاء تثبيت مصاحف ${group.name}'
-                : 'تم تثبيت مصاحف ${group.name} في أعلى القائمة',
-          ),
-        ),
-      );
-    }
   }
 
-  /// يفتح شاشة السيرة الذاتية لشخص بمعرّفه (اسم إمام أو راوٍ).
-  Future<void> _openBiography(String bioId) async {
-    final bio = await loadBio(bioId);
-    if (bio == null || !mounted) return;
-    Navigator.of(context).push(
-      MaterialPageRoute(builder: (_) => BiographyScreen(bio: bio)),
+  Future<void> _openSettings() async {
+    await Navigator.of(context).push(
+      PremiumRoute<void>(builder: (_) => const SettingsScreen()),
     );
+    await _reload();
   }
 
   @override
   Widget build(BuildContext context) {
-    final green =
-        _dark ? Theme.of(context).colorScheme.primary : const Color(0xFF0B6B4F);
-    final teal = _dark
-        ? Theme.of(context).colorScheme.secondary
-        : const Color(0xFF00897B);
-
+    final theme = Theme.of(context);
     return Scaffold(
-      key: _scaffoldKey,
-      // درج علامات الحفظ من اليمين (start في RTL): يفتح
-      // بأيقونة القائمة أو بالسحب من الطرف الأيمن، ويُغلق
-      // بالسحب نحو اليمين أو الضغط خارجه.
-      drawer: _bookmarksDrawer(),
-      drawerEnableOpenDragGesture: true,
-      // العنوان في الشريط العلوي (مكان التبويبين القديم)،
-      // والتبويبان (المصاحف / المتون) في شريط سفلي أسفل
-      // الصفحة تمامًا حتى يسهل الوصول إليهما بالإبهام.
-      // زرار الإعدادات في الشريط العلوي.
       appBar: AppBar(
-        leading: IconButton(
-          // ثلاث شرطات وثلاث نقط على اليمين كالصورة المطلوبة:
-          // قلب أيقونة القائمة أفقيًا يجعل النقط يمينًا.
-          icon: Transform.scale(
-            scaleX: -1,
-            child: const Icon(Icons.format_list_bulleted),
-          ),
-          tooltip: 'علامات الحفظ',
-          onPressed: () => _scaffoldKey.currentState?.openDrawer(),
-        ),
-        title: const Text(
-          'مصاحف القراءات العشر',
-          style: TextStyle(fontWeight: FontWeight.bold),
-        ),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.settings),
-            tooltip: 'الإعدادات',
-            onPressed: _openSettings,
-          ),
-        ],
-      ),
-      // زرار «أكمل القراءة» على اليمين دائمًا (طلب يوسف
-      // 2026-12-12): في الاتجاه العربي startFloat = يمين.
-      floatingActionButtonLocation: FloatingActionButtonLocation.startFloat,
-      // الزرار خاص بالقسم المعروض: في المصاحف يفتح آخر
-      // مصحف، وفي المتون يفتح آخر متن (طلب يوسف 2026-12-20).
-      floatingActionButton: AnimatedBuilder(
-        animation: _tabController,
-        builder: (context, _) {
-          final target = _tabController.index == 0 ? _lastMushaf : _lastMatn;
-          if (target == null) return const SizedBox.shrink();
-          return FloatingActionButton.extended(
-            onPressed: () => _openBookmark(target),
-            backgroundColor: green,
-            // أبيض دائمًا: خلفية السقالة شفافة منذ v2.14
-            // (النجوم خلف المحتوى) فلا تصلح لونًا أماميًا.
-            foregroundColor: Colors.white,
-            icon: const Icon(Icons.play_arrow),
-            label: const Text(
-              'أكمل القراءة',
-              style: TextStyle(fontWeight: FontWeight.bold),
-            ),
-          );
-        },
-      ),
-      bottomNavigationBar: AnimatedBuilder(
-        animation: _tabController,
-        builder: (context, _) {
-          return BottomNavigationBar(
-            currentIndex: _tabController.index,
-            onTap: (index) => _tabController.animateTo(index),
-            selectedItemColor: teal,
-            unselectedItemColor: _muted,
-            backgroundColor:
-                _dark ? Theme.of(context).colorScheme.surface : Colors.white,
-            items: const [
-              BottomNavigationBarItem(
-                icon: Icon(Icons.menu_book),
-                label: 'المصاحف',
-              ),
-              BottomNavigationBarItem(
-                icon: Icon(Icons.library_books),
-                label: 'المتون',
-              ),
-            ],
-          );
-        },
-      ),
-      body: Column(
-        children: [
-          // تحذير انتهاء شهادة AltStore (يظهر قبل الانتهاء بيومين).
-          if (_certWarning != null && !_certDismissed)
-            Container(
-              width: double.infinity,
-              color: const Color(0xFFB3261E),
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              child: Row(
-                children: [
-                  const Icon(Icons.warning_amber, color: Colors.white),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      _certWarning!,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontWeight: FontWeight.bold,
-                        fontSize: 13,
-                      ),
-                    ),
-                  ),
-                  IconButton(
-                    icon: const Icon(Icons.close, color: Colors.white),
-                    tooltip: 'إخفاء التحذير',
-                    onPressed: () => setState(() => _certDismissed = true),
-                  ),
-                ],
-              ),
-            ),
-          Expanded(
-            child: TabBarView(
-              controller: _tabController,
-              children: [
-                _buildMushafList(),
-                _buildMatnList(),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Future<bool> _confirmDeleteBookmark(String title, String message) async {
-    final result = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(title),
-        content: Text(message),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('إلغاء'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text('حذف'),
-          ),
-        ],
-      ),
-    );
-    return result ?? false;
-  }
-
-  Future<void> _deleteBookmark(BookmarkKind kind) async {
-    final confirmed = await _confirmDeleteBookmark(
-      'حذف ${kind.label}؟',
-      'هتتمسح العلامة دي بس، وباقي العلامات زي ما هي.',
-    );
-    if (!confirmed) return;
-    await BookmarkStore.clear(kind);
-    await _reload();
-    if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('تم حذف ${kind.label}')),
-      );
-    }
-  }
-
-  Future<void> _deleteAllBookmarks() async {
-    final confirmed = await _confirmDeleteBookmark(
-      'حذف الأربع علامات؟',
-      'علامة 1 وعلامة 2 والورد والإجازة هيتمسحوا كلهم.',
-    );
-    if (!confirmed) return;
-    await BookmarkStore.clearAll();
-    await _reload();
-    if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('تم حذف الأربع علامات')),
-      );
-    }
-  }
-
-  String _bookmarkDetail(Bookmark bookmark) {
-    final book = findBook(bookmark.bookId);
-    final name = book?.title ?? '';
-    return '$name • صفحة ${bookmark.page}';
-  }
-
-  /// درج علامات الحفظ من اليمين: العلامات الأربع دائمًا
-  /// (علامة 1، علامة 2، الورد، الإجازة) بألوانها، مع
-  /// المصحف والصفحة؛ الضغطة تذهب إليها. غير المحفوظة
-  /// تظهر باهتة بلا ضغطة.
-  Widget _bookmarksDrawer() {
-    final items = <({BookmarkKind kind, Bookmark? bookmark, IconData icon})>[
-      (kind: BookmarkKind.mark1, bookmark: _mark1, icon: Icons.bookmark),
-      (kind: BookmarkKind.mark2, bookmark: _mark2, icon: Icons.bookmark),
-      (kind: BookmarkKind.wird, bookmark: _wird, icon: Icons.bookmark),
-      (kind: BookmarkKind.ijazah, bookmark: _ijazah, icon: Icons.school),
-    ];
-    return Drawer(
-      backgroundColor:
-          _dark ? Theme.of(context).colorScheme.surface : Colors.white,
-      child: SafeArea(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
+        title: Row(
+          mainAxisSize: MainAxisSize.min,
           children: [
+            const Text('رَتِّل'),
+            const SizedBox(width: 8),
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
-              color: _dark
-                  ? Theme.of(context).colorScheme.surfaceContainerHighest
-                  : const Color(0xFF0B6B4F),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+              decoration: BoxDecoration(
+                color: theme.colorScheme.primary.withValues(alpha: 0.16),
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(
+                    color: theme.colorScheme.primary.withValues(alpha: 0.5)),
+              ),
               child: Text(
-                'علامات الحفظ',
+                'تجريبي',
                 style: TextStyle(
-                  fontSize: 20,
+                  fontSize: 13,
                   fontWeight: FontWeight.bold,
-                  color: _dark
-                      ? Theme.of(context).colorScheme.primary
+                  color: theme.brightness == Brightness.dark
+                      ? theme.colorScheme.primary
                       : Colors.white,
                 ),
               ),
             ),
-            const Padding(
-              padding: EdgeInsets.symmetric(horizontal: 20, vertical: 8),
-              child: Text(
-                'اضغط مطوّلًا على أي علامة لحذفها',
-                style: TextStyle(fontSize: 13),
+          ],
+        ),
+        leading: Builder(
+          builder: (context) => IconButton(
+            tooltip: 'علامات الحفظ',
+            icon: const Icon(Icons.bookmarks_outlined),
+            onPressed: () => Scaffold.of(context).openDrawer(),
+          ),
+        ),
+        actions: [
+          IconButton(
+            tooltip: 'الإعدادات',
+            icon: const Icon(Icons.settings_outlined),
+            onPressed: _openSettings,
+          ),
+        ],
+      ),
+      drawer: _buildBookmarksDrawer(context),
+      body: PageView(
+        controller: _tabController,
+        onPageChanged: (index) {
+          if (index != _tabIndex) {
+            HapticFeedback.selectionClick();
+            setState(() => _tabIndex = index);
+          }
+        },
+        children: [
+          _buildMushafTab(context),
+          _buildMutunTab(context),
+        ],
+      ),
+      floatingActionButton: _tabIndex == 0 && _lastPage != null
+          ? AnimatedScale(
+              scale: 1,
+              duration: const Duration(milliseconds: 360),
+              curve: Curves.easeOutBack,
+              child: FloatingActionButton.extended(
+                onPressed: () => _openReader(_lastPage!),
+                icon: const Icon(Icons.play_arrow),
+                label: Text('أكمل القراءة — صفحة $_lastPage'),
               ),
-            ),
-            for (final item in items)
-              _bookmarkDrawerTile(
-                icon: item.icon,
-                label: item.kind.label,
-                detail: item.bookmark == null
-                    ? 'غير محفوظة بعد'
-                    : _bookmarkDetail(item.bookmark!),
-                color: Color(item.kind.colorValue),
-                onTap: item.bookmark == null
-                    ? null
-                    : () {
-                        Navigator.of(context).pop();
-                        _openBookmark(item.bookmark!);
-                      },
-                onLongPress: item.bookmark == null
-                    ? null
-                    : () => _deleteBookmark(item.kind),
-              ),
-            if (items.any((item) => item.bookmark != null)) ...[
-              const SizedBox(height: 12),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-                child: OutlinedButton.icon(
-                  onPressed: _deleteAllBookmarks,
-                  icon: const Icon(Icons.delete_outline),
-                  label: const Text('حذف الأربع علامات'),
-                ),
-              ),
-            ],
+            )
+          : null,
+      floatingActionButtonLocation: FloatingActionButtonLocation.startFloat,
+      bottomNavigationBar: SafeArea(
+        top: false,
+        child: AnimatedPillSwitch(
+          index: _tabIndex,
+          onChanged: _selectTab,
+          options: const [
+            PillOption(icon: Icons.menu_book, label: 'المصاحف'),
+            PillOption(icon: Icons.library_books, label: 'المتون'),
           ],
         ),
       ),
     );
   }
 
-  Widget _bookmarkDrawerTile({
-    required IconData icon,
-    required String label,
-    required String detail,
-    required Color color,
-    required VoidCallback? onTap,
-    VoidCallback? onLongPress,
-  }) {
-    final enabled = onTap != null;
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-      child: InkWell(
-        onTap: onTap,
-        onLongPress: onLongPress,
-        borderRadius: BorderRadius.circular(14),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-          decoration: BoxDecoration(
-            color: _dark
-                ? Theme.of(context).colorScheme.surfaceContainerHighest
-                : const Color(0xFFF2F7F4),
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(
-              color: _dark
-                  ? Theme.of(context).colorScheme.outline
-                  : Colors.black12,
+  Widget _buildBookmarksDrawer(BuildContext context) {
+    return Drawer(
+      child: SafeArea(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Padding(
+              padding: EdgeInsets.fromLTRB(16, 16, 16, 8),
+              child: Text('علامات الحفظ',
+                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
             ),
-          ),
-          child: Row(
-            children: [
-              CircleAvatar(
-                backgroundColor:
-                    enabled ? color : color.withValues(alpha: 0.35),
-                foregroundColor: color.computeLuminance() > 0.5
-                    ? Colors.black87
-                    : Colors.white,
-                child: Icon(icon, size: 20),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      label,
-                      style: TextStyle(
-                        fontSize: 17,
-                        fontWeight: FontWeight.bold,
-                        color: enabled ? null : _muted,
-                      ),
-                    ),
-                    Text(
-                      detail,
-                      style: TextStyle(fontSize: 13, color: _muted),
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ],
+            const Padding(
+              padding: EdgeInsets.symmetric(horizontal: 16),
+              child: Text(
+                  'أربع علامات عامة في قالون — الجزء الأول. انقر للانتقال، والمطوّل للحذف.'),
+            ),
+            const SizedBox(height: 12),
+            for (var i = 0; i < TrialStore.markNames.length; i++)
+              StaggerIn(
+                index: i,
+                child: ListTile(
+                  leading: Icon(_marks[i] == null
+                      ? Icons.bookmark_border
+                      : Icons.bookmark),
+                  title: Text(TrialStore.markNames[i]),
+                  subtitle: Text(_marks[i] == null
+                      ? 'غير محفوظة'
+                      : 'صفحة ${_marks[i]} — ${trialSurahForPage(_marks[i]!)}'),
+                  onTap: _marks[i] == null
+                      ? null
+                      : () {
+                          Navigator.of(context).pop();
+                          _openReader(_marks[i]!);
+                        },
+                  onLongPress: _marks[i] == null
+                      ? null
+                      : () async {
+                          await TrialStore.deleteMark(i);
+                          await _reload();
+                        },
                 ),
               ),
-              if (enabled) Icon(Icons.chevron_left, color: _secondary),
-            ],
-          ),
+            const Spacer(),
+            if (_marks.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.all(16),
+                child: OutlinedButton.icon(
+                  onPressed: () async {
+                    await TrialStore.deleteAllMarks();
+                    await _reload();
+                  },
+                  icon: const Icon(Icons.delete_sweep_outlined),
+                  label: const Text('حذف كل العلامات'),
+                ),
+              ),
+          ],
         ),
       ),
     );
   }
 
-  /// صف إمام واحد: اسمه فقط؛ الضغطة توسّع روايتيه تحته أو تطويهما.
-  Widget _imamRow(ImamGroup group) {
-    final expanded = _expandedGroups.contains(group.name);
-    return Column(
+  Widget _buildMushafTab(BuildContext context) {
+    final theme = Theme.of(context);
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
       children: [
-        ListTile(
-          title: Text(
-            group.name,
-            style: const TextStyle(
-              fontSize: 18,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-          subtitle: Text(
-            group.sections.isNotEmpty
-                ? 'روايتان بمذهبين'
-                : group.bookIds.length == 2
-                    ? 'روايتان'
-                    : '${group.bookIds.length} مصاحف',
-          ),
-          trailing: Icon(
-            expanded ? Icons.keyboard_arrow_up : Icons.keyboard_arrow_down,
-            color: _secondary,
-          ),
-          onTap: () {
-            setState(() {
-              if (expanded) {
-                _expandedGroups.remove(group.name);
-              } else {
-                _expandedGroups.add(group.name);
-              }
-            });
-          },
-          onLongPress: () =>
-              _showLongPressMenu(bioId: group.name, group: group),
-        ),
-        const Divider(height: 1),
-      ],
-    );
-  }
-
-  /// عنوان قسم فرعي داخل مجموعة إمام (مذهبا حمزة).
-  Widget _sectionHeading(String title) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 14, 20, 6),
-      child: Text(
-        title,
-        style: TextStyle(
-          fontSize: 16,
-          fontWeight: FontWeight.bold,
-          color: _secondary,
-        ),
-      ),
-    );
-  }
-
-  /// صف رواية واحدة في القائمة (مع رقمها في القائمة).
-  Widget _mushafTile(Book book) {
-    final lastPage = _lastPages[book.id];
-    final pinned = _pins.contains(book.id);
-    return Column(
-      children: [
-        ListTile(
-          leading: CircleAvatar(
-            backgroundColor: _dark
-                ? Theme.of(context).colorScheme.surfaceContainerHighest
-                : const Color(0xFF0B6B4F),
-            foregroundColor: Colors.white,
-            child: Text('${mushafs.indexOf(book) + 1}'),
-          ),
-          title: Text(
-            book.title,
-            style: const TextStyle(
-              fontSize: 17,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-          subtitle: Text(
-            lastPage != null
-                ? '${book.subtitle} • متابعة من صفحة $lastPage'
-                : book.subtitle,
-          ),
-          trailing: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (pinned) Icon(Icons.push_pin, color: _secondary),
-              Icon(
-                Icons.chevron_left,
-                color: _secondary,
-              ),
-            ],
-          ),
-          onTap: () => _openMushafDetail(book),
-          onLongPress: () => _showLongPressMenu(
-            bioId: rawiBioIdForBook[book.id]!,
-            book: book,
-          ),
-        ),
-        const Divider(height: 1),
-      ],
-    );
-  }
-
-  Widget _buildMushafList() {
-    final searching = _query.trim().isNotEmpty;
-    final filtered = _filteredMushafs;
-
-    final List<Widget> slivers = <Widget>[
-      SliverToBoxAdapter(
-        child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: TextField(
-            controller: _searchController,
-            textAlign: TextAlign.right,
-            decoration: InputDecoration(
-              hintText: 'ابحث عن رواية...',
-              prefixIcon: const Icon(Icons.search),
-              suffixIcon: _query.isEmpty
-                  ? null
-                  : IconButton(
-                      icon: const Icon(Icons.clear),
-                      onPressed: () {
-                        _searchController.clear();
-                        setState(() => _query = '');
-                      },
-                    ),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
-              ),
-              filled: true,
-              fillColor: Theme.of(context).colorScheme.surfaceContainerHighest,
-            ),
-            onChanged: (v) => setState(() => _query = v),
-          ),
-        ),
-      ),
-    ];
-
-    if (searching) {
-      // أثناء البحث: قائمة مسطّحة بالنتائج المطابقة فقط.
-      slivers.add(
-        SliverList(
-          delegate: SliverChildBuilderDelegate(
-            (context, index) => _mushafTile(filtered[index]),
-            childCount: filtered.length,
-          ),
-        ),
-      );
-      return CustomScrollView(slivers: slivers);
-    }
-
-    // الروايات المثبّتة أولًا.
-    final pinnedBooks = _pins
-        .map((id) => findBook(id))
-        .whereType<Book>()
-        .where((b) => b.isMushaf)
-        .toList();
-    if (pinnedBooks.isNotEmpty) {
-      // المثبّتة في كارت لوحده (كحلي أفتح وحد دهبي) مفصول بمسافة
-      // وخط فاصل عن قائمة القراءات اللي تحته، عشان ما تبانش لازقة فيها.
-      final gold = _dark
-          ? Theme.of(context).colorScheme.primary
-          : const Color(0xFFB8860B);
-      slivers.add(
-        SliverToBoxAdapter(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(12, 4, 12, 0),
-            child: Container(
-              decoration: BoxDecoration(
-                color: _dark
-                    ? Theme.of(context).colorScheme.surfaceContainerHighest
-                    : const Color(0xFFF7F3E8),
-                borderRadius: BorderRadius.circular(18),
-                border: Border.all(color: gold, width: 1),
-              ),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(18),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
-                      child: Row(
-                        children: [
-                          Icon(Icons.push_pin, color: gold, size: 20),
-                          const SizedBox(width: 8),
-                          Text(
-                            'المثبّتة',
-                            style: TextStyle(
-                              fontSize: 17,
-                              fontWeight: FontWeight.bold,
-                              color: gold,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    for (final book in pinnedBooks) _mushafTile(book),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ),
-      );
-      slivers.add(
-        const SliverToBoxAdapter(
-          child: Padding(
-            padding: EdgeInsets.fromLTRB(12, 18, 12, 6),
-            child: Divider(height: 1, thickness: 1),
-          ),
-        ),
-      );
-    }
-
-    // الأئمة العشرة فقط: الضغطة على اسم الإمام تُظهر روايتيه
-    // تحته في نفس الواجهة (شريط منسدل)، بلا تنقّل لصفحة تانية.
-    for (final group in imamGroups) {
-      slivers.add(SliverToBoxAdapter(child: _imamRow(group)));
-      if (_expandedGroups.contains(group.name)) {
-        if (group.sections.isEmpty) {
-          final books = group.books;
-          slivers.add(
-            SliverList(
-              delegate: SliverChildBuilderDelegate(
-                (context, index) => Padding(
-                  padding: const EdgeInsets.only(right: 20),
-                  child: _mushafTile(books[index]),
-                ),
-                childCount: books.length,
-              ),
-            ),
-          );
-        } else {
-          // أقسام بعناوين داخل المجموعة (حمزة: مذهب أبي
-          // الفتح فارس ثم مذهب أبي الحسن طاهر بن غلبون،
-          // وتحت كل عنوان خلف وخلاد).
-          for (final section in group.sections) {
-            slivers.add(
-              SliverToBoxAdapter(child: _sectionHeading(section.title)),
-            );
-            final books = section.books;
-            slivers.add(
-              SliverList(
-                delegate: SliverChildBuilderDelegate(
-                  (context, index) => Padding(
-                    padding: const EdgeInsets.only(right: 20),
-                    child: _mushafTile(books[index]),
-                  ),
-                  childCount: books.length,
-                ),
-              ),
-            );
-          }
-        }
-      }
-    }
-
-    // ورش عن نافع من طريق الأصبهاني: وحده في آخر القائمة.
-    final asbahani = findBook(asbahaniId);
-    if (asbahani != null) {
-      slivers.add(
-        SliverList(
-          delegate: SliverChildBuilderDelegate(
-            (context, index) => _mushafTile(asbahani),
-            childCount: 1,
-          ),
-        ),
-      );
-    }
-
-    return CustomScrollView(slivers: slivers);
-  }
-
-  void _openMutunSearch() {
-    Navigator.of(context).push(
-      MaterialPageRoute(builder: (_) => const MutunSearchScreen()),
-    );
-  }
-
-  Widget _buildMatnList() {
-    return Column(
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
-          child: InkWell(
-            onTap: _openMutunSearch,
-            borderRadius: BorderRadius.circular(12),
-            child: Container(
-              padding: const EdgeInsets.symmetric(
-                horizontal: 12,
-                vertical: 12,
-              ),
-              decoration: BoxDecoration(
-                color: _cardColor,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(
-                  color: _dark
-                      ? Theme.of(context).colorScheme.outline
-                      : Colors.black12,
-                ),
-              ),
+        StaggerIn(
+          index: 0,
+          child: Card(
+            color: theme.colorScheme.primary.withValues(alpha: 0.10),
+            child: const Padding(
+              padding: EdgeInsets.all(16),
               child: Row(
                 children: [
-                  Icon(Icons.search, color: _muted),
-                  const SizedBox(width: 8),
-                  Text(
-                    'ابحث في المتون...',
-                    style: TextStyle(fontSize: 16, color: _muted),
+                  Icon(Icons.science_outlined, size: 30),
+                  SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      'نسخة تجريبية خفيفة لتجربة التفاعلات الجديدة: قارئ واحد (نافع) والجزء الأول من قالون فقط.',
+                      style: TextStyle(fontSize: 15, height: 1.7),
+                    ),
                   ),
                 ],
               ),
             ),
           ),
         ),
-        Expanded(
-          child: ListView.separated(
-            padding: const EdgeInsets.all(12),
-            itemCount: mutun.length,
-            separatorBuilder: (_, __) => const SizedBox(height: 12),
-            itemBuilder: (context, index) {
-              final book = mutun[index];
-              final lastPage = _lastPages[book.id];
-              return InkWell(
-                onTap: () => _openMatn(book),
-                borderRadius: BorderRadius.circular(16),
-                child: Container(
-                  padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(
-                    color: _cardColor,
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(
-                      color: _dark
-                          ? Theme.of(context).colorScheme.outline
-                          : const Color(0xFF00897B),
-                      width: 1.5,
+        const SizedBox(height: 16),
+        StaggerIn(
+          index: 1,
+          child: Card(
+            margin: EdgeInsets.zero,
+            clipBehavior: Clip.antiAlias,
+            child: Column(
+              children: [
+                PressScale(
+                  pressedScale: 0.985,
+                  onTap: () => setState(() => _nafiExpanded = !_nafiExpanded),
+                  child: ListTile(
+                    contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 16, vertical: 10),
+                    leading: CircleAvatar(
+                      radius: 24,
+                      backgroundColor:
+                          theme.colorScheme.primary.withValues(alpha: 0.14),
+                      child: Icon(Icons.person_outline,
+                          color: theme.colorScheme.primary, size: 26),
                     ),
-                  ),
-                  child: Row(
-                    children: [
-                      Icon(
-                        Icons.auto_stories,
-                        color: _primary,
-                        size: 32,
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              book.title,
-                              style: TextStyle(
-                                fontSize: 18,
-                                fontWeight: FontWeight.bold,
-                                color: _primary,
-                              ),
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              book.subtitle,
-                              style: TextStyle(
-                                fontSize: 13,
-                                color: _muted,
-                              ),
-                            ),
-                            if (lastPage != null)
-                              Padding(
-                                padding: const EdgeInsets.only(top: 4),
-                                child: Text(
-                                  'متابعة من صفحة $lastPage',
-                                  style: TextStyle(
-                                    fontSize: 13,
-                                    color: _primary,
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                ),
-                              ),
-                            Padding(
-                              padding: const EdgeInsets.only(top: 4),
-                              child: Text(
-                                'فهرس الأبواب: ${book.chapters.length} بابًا',
-                                style: TextStyle(
-                                  fontSize: 13,
-                                  color: _muted,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      Icon(Icons.chevron_left, color: _secondary),
-                    ],
+                    title: const Text('نافع المدني',
+                        style: TextStyle(
+                            fontSize: 19, fontWeight: FontWeight.bold)),
+                    subtitle: const Text('روايتان: قالون وورش'),
+                    trailing: RotatingChevron(expanded: _nafiExpanded),
                   ),
                 ),
-              );
-            },
+                AnimatedSize(
+                  duration: const Duration(milliseconds: 460),
+                  curve: premiumCurve,
+                  alignment: Alignment.topCenter,
+                  child: AnimatedOpacity(
+                    duration: const Duration(milliseconds: 320),
+                    opacity: _nafiExpanded ? 1 : 0,
+                    child: _nafiExpanded
+                        ? Padding(
+                            padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                            child: Column(
+                              children: [
+                                const Divider(height: 1),
+                                const SizedBox(height: 12),
+                                StaggerIn(
+                                  key: const ValueKey('qaloon-row'),
+                                  index: 0,
+                                  child: _rawiCard(
+                                    context,
+                                    number: '١',
+                                    title: 'قالون عن نافع',
+                                    subtitle: _lastPage == null
+                                        ? 'الجزء الأول — 21 صفحة'
+                                        : 'الجزء الأول — متابعة من صفحة $_lastPage',
+                                    enabled: true,
+                                    onTap: () async {
+                                      await Navigator.of(context).push(
+                                        PremiumRoute<void>(
+                                          builder: (_) =>
+                                              const QaloonDetailScreen(),
+                                        ),
+                                      );
+                                      await _reload();
+                                    },
+                                  ),
+                                ),
+                                const SizedBox(height: 10),
+                                StaggerIn(
+                                  key: const ValueKey('warsh-row'),
+                                  index: 1,
+                                  child: _rawiCard(
+                                    context,
+                                    number: '٢',
+                                    title: 'ورش عن نافع',
+                                    subtitle: 'غير متاح في النسخة التجريبية',
+                                    enabled: false,
+                                    onTap: () {
+                                      ScaffoldMessenger.of(context)
+                                          .showSnackBar(
+                                        const SnackBar(
+                                          content: Text(
+                                              'ورش غير متاح في التجريبي — التجربة على قالون (الجزء الأول) فقط، وورش كامل في الأساسية.'),
+                                        ),
+                                      );
+                                    },
+                                  ),
+                                ),
+                              ],
+                            ),
+                          )
+                        : const SizedBox(width: double.infinity),
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ],
+    );
+  }
+
+  Widget _rawiCard(
+    BuildContext context, {
+    required String number,
+    required String title,
+    required String subtitle,
+    required bool enabled,
+    required VoidCallback onTap,
+  }) {
+    final theme = Theme.of(context);
+    final content = Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(
+          color: enabled
+              ? theme.colorScheme.primary.withValues(alpha: 0.45)
+              : theme.dividerColor,
+          width: enabled ? 1.6 : 1,
+        ),
+        color: enabled
+            ? theme.colorScheme.primary.withValues(alpha: 0.06)
+            : theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.35),
+      ),
+      child: Row(
+        children: [
+          CircleAvatar(
+            radius: 18,
+            backgroundColor: enabled
+                ? theme.colorScheme.primary
+                : theme.colorScheme.surfaceContainerHighest,
+            foregroundColor:
+                enabled ? theme.colorScheme.onPrimary : theme.disabledColor,
+            child: Text(number,
+                style: const TextStyle(fontWeight: FontWeight.bold)),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.bold,
+                    color: enabled ? null : theme.disabledColor,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(subtitle,
+                    style:
+                        TextStyle(color: enabled ? null : theme.disabledColor)),
+              ],
+            ),
+          ),
+          if (!enabled)
+            Chip(
+              label: const Text('تجريبي'),
+              visualDensity: VisualDensity.compact,
+              avatar: Icon(Icons.lock_outline,
+                  size: 16, color: theme.disabledColor),
+            )
+          else
+            const Icon(Icons.chevron_left),
+        ],
+      ),
+    );
+    return PressScale(
+      pressedScale: enabled ? 0.97 : 0.99,
+      onTap: onTap,
+      child: Opacity(opacity: enabled ? 1 : 0.65, child: content),
+    );
+  }
+
+  Widget _buildMutunTab(BuildContext context) {
+    const mutun = <(String, String, String)>[
+      (
+        'متن الشاطبية',
+        'حرز الأماني ووجه التهاني في القراءات السبع',
+        'أبواب الأصول وفرش الحروف — المحتوى الكامل في الأساسية، وشرح الوافي مضمّن هنا لأبيات الشواهد.'
+      ),
+      (
+        'متن المقدمة الجزرية',
+        'المقدمة فيما على قارئ القرآن أن يعلمه',
+        'أبواب المخارج والصفات والتجويد — المحتوى الكامل في الأساسية.'
+      ),
+      (
+        'تحفة الأطفال',
+        'تحفة الأطفال والغلمان في تجويد القرآن',
+        'أحكام النون الساكنة والمدود — المحتوى الكامل في الأساسية.'
+      ),
+    ];
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
+      children: [
+        for (var i = 0; i < mutun.length; i++)
+          StaggerIn(
+            index: i,
+            child: Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: PressScale(
+                onTap: () => Navigator.of(context).push(
+                  PremiumRoute<void>(
+                    builder: (_) => MatnDetailScreen(
+                      title: mutun[i].$1,
+                      subtitle: mutun[i].$2,
+                      note: mutun[i].$3,
+                    ),
+                  ),
+                ),
+                child: Card(
+                  margin: EdgeInsets.zero,
+                  child: ListTile(
+                    contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 16, vertical: 10),
+                    leading: CircleAvatar(
+                      radius: 24,
+                      backgroundColor: Theme.of(context)
+                          .colorScheme
+                          .primary
+                          .withValues(alpha: 0.14),
+                      child: Icon(Icons.library_books_outlined,
+                          color: Theme.of(context).colorScheme.primary),
+                    ),
+                    title: Text(mutun[i].$1,
+                        style: const TextStyle(
+                            fontSize: 18, fontWeight: FontWeight.bold)),
+                    subtitle: Text(mutun[i].$2),
+                    trailing: const Icon(Icons.chevron_left),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        const Card(
+          child: Padding(
+            padding: EdgeInsets.all(16),
+            child: Text(
+              'المتون في التجريبي للتنقل وتجربة التفاعل فقط؛ صفحاتها وشروحها وصوتها كاملة في النسخة الأساسية.',
+              style: TextStyle(height: 1.7),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// صفحة قالون: ابدأ/أكمل وفهرس سور الجزء الأول.
+class QaloonDetailScreen extends StatefulWidget {
+  const QaloonDetailScreen({super.key});
+
+  @override
+  State<QaloonDetailScreen> createState() => _QaloonDetailScreenState();
+}
+
+class _QaloonDetailScreenState extends State<QaloonDetailScreen> {
+  int? _lastPage;
+
+  @override
+  void initState() {
+    super.initState();
+    TrialStore.lastPage().then((page) {
+      if (mounted) setState(() => _lastPage = page);
+    });
+  }
+
+  Future<void> _open(int page) async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => ReaderScreen(initialPage: page)),
+    );
+    final last = await TrialStore.lastPage();
+    if (mounted) setState(() => _lastPage = last);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('قالون عن نافع')),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+        children: [
+          StaggerIn(
+            index: 0,
+            child: Card(
+              child: Padding(
+                padding: const EdgeInsets.all(20),
+                child: Column(
+                  children: [
+                    Icon(Icons.menu_book,
+                        size: 52, color: Theme.of(context).colorScheme.primary),
+                    const SizedBox(height: 12),
+                    const Text('مصحف قالون عن نافع',
+                        style: TextStyle(
+                            fontSize: 22, fontWeight: FontWeight.bold)),
+                    const SizedBox(height: 6),
+                    const Text('القارئ: نافع المدني — الجزء الأول (21 صفحة)',
+                        textAlign: TextAlign.center),
+                    const SizedBox(height: 18),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: FilledButton.icon(
+                            onPressed: () => _open(1),
+                            icon: const Icon(Icons.play_arrow),
+                            label: const Text('ابدأ من الأول'),
+                          ),
+                        ),
+                        if (_lastPage != null) ...[
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: OutlinedButton.icon(
+                              onPressed: () => _open(_lastPage!),
+                              icon: const Icon(Icons.history),
+                              label: Text('أكمل من صفحة $_lastPage'),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 20),
+          const Text('فهرس الجزء الأول',
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+          const SizedBox(height: 10),
+          for (final (index, surah, page) in const [
+            (0, 'الفاتحة', 1),
+            (1, 'البقرة', 2),
+          ])
+            StaggerIn(
+              index: index + 1,
+              child: Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: PressScale(
+                  onTap: () => _open(page),
+                  child: Card(
+                    margin: EdgeInsets.zero,
+                    child: ListTile(
+                      leading: CircleAvatar(child: Text('${index + 1}')),
+                      title: Text('سورة $surah',
+                          style: const TextStyle(fontWeight: FontWeight.bold)),
+                      subtitle: Text('تبدأ من صفحة $page'),
+                      trailing: const Icon(Icons.chevron_left),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// صفحة متن في التجريبي: تعريف وتنبيه أن المحتوى في الأساسية.
+class MatnDetailScreen extends StatelessWidget {
+  const MatnDetailScreen({
+    super.key,
+    required this.title,
+    required this.subtitle,
+    required this.note,
+  });
+
+  final String title;
+  final String subtitle;
+  final String note;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: Text(title)),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+        children: [
+          StaggerIn(
+            index: 0,
+            child: Card(
+              child: Padding(
+                padding: const EdgeInsets.all(20),
+                child: Column(
+                  children: [
+                    Icon(Icons.library_books_outlined,
+                        size: 52, color: Theme.of(context).colorScheme.primary),
+                    const SizedBox(height: 12),
+                    Text(title,
+                        style: const TextStyle(
+                            fontSize: 22, fontWeight: FontWeight.bold),
+                        textAlign: TextAlign.center),
+                    const SizedBox(height: 6),
+                    Text(subtitle, textAlign: TextAlign.center),
+                    const SizedBox(height: 14),
+                    Text(note,
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(height: 1.8)),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

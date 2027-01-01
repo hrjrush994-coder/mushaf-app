@@ -7,7 +7,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
-	<string>رَتِّل</string>
+	<string>رَتِّل-تجريبي</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIcons</key>
@@ -137,7 +137,7 @@
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleName</key>
-	<string>mushaf</string>
+	<string>mushaftrial</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
@@ -148,10 +148,10 @@
 	<array>
 		<dict>
 			<key>CFBundleURLName</key>
-			<string>com.yousef.mushaf</string>
+			<string>com.yousef.mushaf.trial</string>
 			<key>CFBundleURLSchemes</key>
 			<array>
-				<string>mushaf</string>
+				<string>mushaftrial</string>
 			</array>
 		</dict>
 	</array>

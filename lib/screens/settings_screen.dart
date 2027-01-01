@@ -1,4 +1,7 @@
-// شاشة الإعدادات: خيار "عند فتح التطبيق"، والمظهر والصفحة
+// إعدادات النسخة التجريبية: بنية المظهر كما في الأساسية
+// (الثيمات الستة وتخصيصها والأيقونات)، لكن الشاشة نفسها
+// مقسمة أقسامًا كل قسم في صفحته (انظر SettingsScreen أسفل).
+// خيار "عند فتح التطبيق"، والمظهر والصفحة
 // (الوضع الليلي، الكلمات المفتاحية — الصفحة بيضاء دائمًا)،
 // وأيقونة التطبيق على الشاشة الرئيسية، ولمحة عن التطبيق،
 // ومصادر المصاحف والمتون وشروح المتون.
@@ -9,10 +12,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../data/bookmarks.dart';
-import '../data/books.dart';
-import '../data/enlarged_text.dart';
-import '../data/launch_mode.dart';
+import '../data/trial_store.dart';
+import '../ui/premium.dart';
 
 /// تفضيلات المظهر والصفحة، محفوظة في SharedPreferences بالمفاتيح:
 /// `dark_mode` (الافتراضي مغلق)، `keywords_shown` (الافتراضي
@@ -781,443 +782,634 @@ class _SliderNumberTileState extends State<_SliderNumberTile> {
   }
 }
 
-class SettingsScreen extends StatefulWidget {
+/// قسم واحد في قائمة الإعدادات.
+class _SettingsSection {
+  const _SettingsSection({
+    required this.title,
+    required this.subtitle,
+    required this.icon,
+    required this.builder,
+  });
+
+  final String title;
+  final String subtitle;
+  final IconData icon;
+  final WidgetBuilder builder;
+}
+
+/// الإعدادات مقسمة: قائمة أقسام، وكل قسم يفتح صفحته الخاصة
+/// بانزلاق فاخر (بدل القائمة الطويلة الواحدة في الأساسية).
+class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
 
   @override
-  State<SettingsScreen> createState() => _SettingsScreenState();
+  Widget build(BuildContext context) {
+    final sections = <_SettingsSection>[
+      _SettingsSection(
+        title: 'المظهر',
+        subtitle: 'الوضع الليلي، الثيمات، حجم الخط، الأيقونة',
+        icon: Icons.palette_outlined,
+        builder: (_) => const _AppearancePage(),
+      ),
+      _SettingsSection(
+        title: 'المصحف والقراءة',
+        subtitle: 'الكلمات المفتاحية، اسم الرواية، خلفية الصفحة',
+        icon: Icons.menu_book_outlined,
+        builder: (_) => const _ReadingPage(),
+      ),
+      _SettingsSection(
+        title: 'العلامات والحفظ',
+        subtitle: 'العلامات الأربع وآخر موضع قراءة',
+        icon: Icons.bookmark_border,
+        builder: (_) => const _MarksPage(),
+      ),
+      _SettingsSection(
+        title: 'المتون والشرح',
+        subtitle: 'المتون الثلاثة وشروحها ومصادرها',
+        icon: Icons.library_books_outlined,
+        builder: (_) => const _MutunSettingsPage(),
+      ),
+      _SettingsSection(
+        title: 'عام',
+        subtitle: 'عند فتح التطبيق، لمحة والمصادر، الإصدار',
+        icon: Icons.settings_outlined,
+        builder: (_) => const _GeneralPage(),
+      ),
+    ];
+    return Scaffold(
+      appBar: AppBar(title: const Text('الإعدادات')),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+        children: [
+          for (var i = 0; i < sections.length; i++)
+            StaggerIn(
+              index: i,
+              child: Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: PressScale(
+                  onTap: () => Navigator.of(context)
+                      .push(PremiumRoute<void>(builder: sections[i].builder)),
+                  child: Card(
+                    margin: EdgeInsets.zero,
+                    child: ListTile(
+                      contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 16, vertical: 8),
+                      leading: CircleAvatar(
+                        backgroundColor: Theme.of(context)
+                            .colorScheme
+                            .primary
+                            .withValues(alpha: 0.12),
+                        child: Icon(sections[i].icon,
+                            color: Theme.of(context).colorScheme.primary),
+                      ),
+                      title: Text(sections[i].title,
+                          style: const TextStyle(
+                              fontSize: 17, fontWeight: FontWeight.bold)),
+                      subtitle: Text(sections[i].subtitle),
+                      trailing: const Icon(Icons.chevron_left),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          const SizedBox(height: 8),
+          const Center(
+            child: Text('رَتِّل-تجريبي • الإصدار 2.15.0-trial',
+                style: TextStyle(fontSize: 13)),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
-class _SettingsScreenState extends State<SettingsScreen> {
-  LaunchMode _mode = LaunchMode.home;
-  bool _loaded = false;
+/// هيكل صفحة قسم إعدادات: عنوان + بطاقة محتوى متدرجة الدخول.
+class _SectionPage extends StatelessWidget {
+  const _SectionPage({required this.title, required this.children});
 
-  // تكبير نص المصاحف (الافتراضي مفعّل).
-  bool _enlarged = true;
+  final String title;
+  final List<Widget> children;
 
-  // المظهر والصفحة.
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: Text(title)),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+        children: [
+          for (var i = 0; i < children.length; i++)
+            StaggerIn(index: i, child: children[i]),
+        ],
+      ),
+    );
+  }
+}
+
+class _AppearancePage extends StatefulWidget {
+  const _AppearancePage();
+
+  @override
+  State<_AppearancePage> createState() => _AppearancePageState();
+}
+
+class _AppearancePageState extends State<_AppearancePage> {
   bool _darkMode = darkModeNotifier.value;
   DarkPalette _darkPalette = darkPaletteNotifier.value;
-  bool _keywordsShown = keywordsShownNotifier.value;
-  bool _riwayaSubtitle = riwayaSubtitleNotifier.value;
   bool _newLook = newLookNotifier.value;
   double _fontScale = fontScaleNotifier.value;
   double _bgBlur = bgBlurNotifier.value;
-
-  // أيقونة الشاشة الرئيسية الحالية (null = الأصلية)، وحارس
-  // أثناء تبديلها حتى لا تتداخل نقرتان.
   String? _appIconName;
-  Map<BookmarkKind, Bookmark?> _marks = <BookmarkKind, Bookmark?>{};
-  bool _changingAppIcon = false;
+  bool _appIconBusy = false;
 
   @override
   void initState() {
     super.initState();
-    LaunchModeStore.get().then((mode) {
-      if (mounted) {
-        setState(() {
-          _mode = mode;
-          _loaded = true;
-        });
-      }
-    });
-    EnlargedTextStore.get().then((value) {
-      if (mounted) setState(() => _enlarged = value);
-    });
     UiPrefsStore.load().then((_) {
-      if (mounted) {
-        setState(() {
-          _darkMode = darkModeNotifier.value;
-          _darkPalette = darkPaletteNotifier.value;
-          _keywordsShown = keywordsShownNotifier.value;
-          _riwayaSubtitle = riwayaSubtitleNotifier.value;
-          _newLook = newLookNotifier.value;
-          _fontScale = fontScaleNotifier.value;
-          _bgBlur = bgBlurNotifier.value;
-        });
-      }
+      if (!mounted) return;
+      setState(() {
+        _darkMode = darkModeNotifier.value;
+        _darkPalette = darkPaletteNotifier.value;
+        _newLook = newLookNotifier.value;
+        _fontScale = fontScaleNotifier.value;
+        _bgBlur = bgBlurNotifier.value;
+      });
     });
     AppIconStore.currentName().then((name) {
       if (mounted) setState(() => _appIconName = name);
     });
-    _loadMarks();
   }
 
   Future<void> _setAppIcon(AppIconOption option) async {
-    if (_changingAppIcon || option.nativeName == _appIconName) return;
-    setState(() => _changingAppIcon = true);
+    if (_appIconBusy || option.nativeName == _appIconName) return;
+    setState(() => _appIconBusy = true);
     try {
       await AppIconStore.setIcon(option.nativeName);
-      if (!mounted) return;
-      setState(() => _appIconName = option.nativeName);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('تم تغيير أيقونة التطبيق إلى: ${option.label}')),
-      );
+      if (mounted) setState(() => _appIconName = option.nativeName);
     } on AppIconException catch (e) {
-      if (!mounted) return;
-      // يبقى الاختيار المعروض كما كان: لم يطبّق النظام شيئًا.
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.message)),
-      );
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(e.message)));
+      }
     } finally {
-      if (mounted) setState(() => _changingAppIcon = false);
+      if (mounted) setState(() => _appIconBusy = false);
     }
-  }
-
-  Future<void> _loadMarks() async {
-    final marks = <BookmarkKind, Bookmark?>{};
-    for (final kind in BookmarkKind.values) {
-      marks[kind] = await BookmarkStore.get(kind);
-    }
-    if (mounted) setState(() => _marks = marks);
-  }
-
-  Future<void> _deleteMark(BookmarkKind kind) async {
-    await BookmarkStore.clear(kind);
-    await _loadMarks();
-  }
-
-  Future<void> _deleteAllMarks() async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('حذف الأربع علامات؟'),
-        content: const Text(
-          'سيتم حذف علامة 1 وعلامة 2 والورد والإجازة كلها.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('إلغاء'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text('حذف'),
-          ),
-        ],
-      ),
-    );
-    if (confirmed != true) return;
-    await BookmarkStore.clearAll();
-    await _loadMarks();
-    if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('تم حذف الأربع علامات')),
-      );
-    }
-  }
-
-  Future<void> _setMode(LaunchMode mode) async {
-    setState(() => _mode = mode);
-    await LaunchModeStore.set(mode);
   }
 
   @override
   Widget build(BuildContext context) {
-    final green = Theme.of(context).colorScheme.primary;
+    return _SectionPage(
+      title: 'المظهر',
+      children: [
+        Card(
+          child: Column(
+            children: [
+              VisibleSwitchListTile(
+                title: const Text('الوضع الليلي'),
+                subtitle: const Text(
+                    'يلوّن واجهة التطبيق فقط؛ صفحة المصحف بيضاء دائمًا'),
+                value: _darkMode,
+                onChanged: (value) async {
+                  setState(() => _darkMode = value);
+                  await UiPrefsStore.setDarkMode(value);
+                },
+              ),
+              const Divider(height: 1),
+              VisibleSwitchListTile(
+                title: const Text('المظهر الجديد'),
+                subtitle: const Text(
+                    'زخارف ونجوم خفيفة في خلفية الواجهة وبطاقات أدوَر'),
+                value: _newLook,
+                onChanged: (value) async {
+                  setState(() => _newLook = value);
+                  await UiPrefsStore.setNewLook(value);
+                },
+              ),
+              const Divider(height: 1),
+              _SliderNumberTile(
+                title: 'حجم خط الواجهة',
+                subtitle: 'يكبّر نصوص الواجهة والقوائم، لا صفحة المصحف',
+                value: _fontScale * 100,
+                min: UiPrefsStore.fontScaleMin * 100,
+                max: UiPrefsStore.fontScaleMax * 100,
+                suffix: '٪',
+                onChanged: (value) async {
+                  setState(() => _fontScale = value / 100);
+                  await UiPrefsStore.setFontScale(value / 100);
+                },
+              ),
+              const Divider(height: 1),
+              _SliderNumberTile(
+                title: 'بلر الخلفية',
+                subtitle: 'تمويه النجوم والزخارف خلف النصوص فقط (0 = بلا بلر)',
+                value: _bgBlur,
+                min: UiPrefsStore.bgBlurMin,
+                max: UiPrefsStore.bgBlurMax,
+                suffix: '',
+                onChanged: (value) async {
+                  setState(() => _bgBlur = value);
+                  await UiPrefsStore.setBgBlur(value);
+                },
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 20),
+        const _SectionTitle('الثيم الليلي', Icons.nightlight_outlined),
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Wrap(
+              spacing: 10,
+              runSpacing: 10,
+              children: [
+                for (final palette in darkPalettes)
+                  _DarkPaletteChoice(
+                    palette: palette,
+                    selected: palette.id == _darkPalette.id,
+                    onTap: () async {
+                      setState(() {
+                        _darkPalette = palette;
+                        _darkMode = true;
+                      });
+                      await UiPrefsStore.setDarkPalette(palette);
+                    },
+                    onCustomize: () => Navigator.of(context).push(
+                      PremiumRoute<void>(
+                        builder: (_) => ThemeCustomScreen(palette: palette),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 20),
+        const _SectionTitle('أيقونة التطبيق', Icons.apps_outlined),
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Wrap(
+              spacing: 12,
+              runSpacing: 12,
+              children: [
+                for (final option in appIconOptions)
+                  _AppIconChoice(
+                    option: option,
+                    selected: option.nativeName == _appIconName,
+                    enabled: !_appIconBusy,
+                    onTap: () => _setAppIcon(option),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _ReadingPage extends StatefulWidget {
+  const _ReadingPage();
+
+  @override
+  State<_ReadingPage> createState() => _ReadingPageState();
+}
+
+class _ReadingPageState extends State<_ReadingPage> {
+  bool _keywordsShown = keywordsShownNotifier.value;
+  bool _riwayaSubtitle = riwayaSubtitleNotifier.value;
+
+  @override
+  void initState() {
+    super.initState();
+    UiPrefsStore.load().then((_) {
+      if (!mounted) return;
+      setState(() {
+        _keywordsShown = keywordsShownNotifier.value;
+        _riwayaSubtitle = riwayaSubtitleNotifier.value;
+      });
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return _SectionPage(
+      title: 'المصحف والقراءة',
+      children: [
+        Card(
+          child: Column(
+            children: [
+              VisibleSwitchListTile(
+                title: const Text('اسم الرواية تحت اسم السورة'),
+                subtitle: const Text(
+                    'يظهر «قالون عن نافع» تحت اسم السورة في أعلى القارئ'),
+                value: _riwayaSubtitle,
+                onChanged: (value) async {
+                  setState(() => _riwayaSubtitle = value);
+                  await UiPrefsStore.setRiwayaSubtitleShown(value);
+                },
+              ),
+              const Divider(height: 1),
+              VisibleSwitchListTile(
+                title: const Text('الكلمات المفتاحية'),
+                subtitle: const Text(
+                    'في التجريبي الصفحة بالتصميم النهائي كما هي؛ الخيار محفوظ للأساسية'),
+                value: _keywordsShown,
+                onChanged: (value) async {
+                  setState(() => _keywordsShown = value);
+                  await UiPrefsStore.setKeywordsShown(value);
+                },
+              ),
+              const Divider(height: 1),
+              const ListTile(
+                leading: Icon(Icons.crop_portrait_outlined),
+                title: Text('خلفية الصفحة'),
+                subtitle: Text('بيضاء دائمًا، لا يمسّها أي ثيم'),
+              ),
+              const Divider(height: 1),
+              const ListTile(
+                leading: Icon(Icons.zoom_in_outlined),
+                title: Text('تكبير الصفحة'),
+                subtitle: Text(
+                    'قرّب بإصبعين أو انقر مرتين أو استخدم زراري + و − في القارئ'),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _MarksPage extends StatefulWidget {
+  const _MarksPage();
+
+  @override
+  State<_MarksPage> createState() => _MarksPageState();
+}
+
+class _MarksPageState extends State<_MarksPage> {
+  Map<int, int> _marks = const {};
+  int? _lastPage;
+
+  @override
+  void initState() {
+    super.initState();
+    _reload();
+  }
+
+  Future<void> _reload() async {
+    final marks = await TrialStore.marks();
+    final last = await TrialStore.lastPage();
+    if (!mounted) return;
+    setState(() {
+      _marks = marks;
+      _lastPage = last;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return _SectionPage(
+      title: 'العلامات والحفظ',
+      children: [
+        Card(
+          child: Column(
+            children: [
+              for (var i = 0; i < TrialStore.markNames.length; i++) ...[
+                ListTile(
+                  leading: const Icon(Icons.bookmark_outline),
+                  title: Text(TrialStore.markNames[i]),
+                  subtitle: Text(_marks[i] == null
+                      ? 'غير محفوظة'
+                      : 'صفحة ${_marks[i]} — ${trialSurahForPage(_marks[i]!)}'),
+                  trailing: _marks[i] == null
+                      ? null
+                      : IconButton(
+                          tooltip: 'حذف العلامة',
+                          icon: const Icon(Icons.delete_outline),
+                          onPressed: () async {
+                            await TrialStore.deleteMark(i);
+                            await _reload();
+                          },
+                        ),
+                ),
+                if (i < TrialStore.markNames.length - 1)
+                  const Divider(height: 1),
+              ],
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+        Card(
+          child: Column(
+            children: [
+              ListTile(
+                leading: const Icon(Icons.history),
+                title: const Text('آخر موضع قراءة'),
+                subtitle: Text(_lastPage == null
+                    ? 'لا موضع محفوظ بعد'
+                    : 'صفحة $_lastPage — ${trialSurahForPage(_lastPage!)}'),
+                trailing: _lastPage == null
+                    ? null
+                    : IconButton(
+                        tooltip: 'مسح آخر موضع',
+                        icon: const Icon(Icons.delete_outline),
+                        onPressed: () async {
+                          await TrialStore.clearLastPage();
+                          await _reload();
+                        },
+                      ),
+              ),
+              const Divider(height: 1),
+              ListTile(
+                leading: Icon(Icons.delete_sweep_outlined,
+                    color: Theme.of(context).colorScheme.error),
+                title: Text('حذف كل العلامات',
+                    style:
+                        TextStyle(color: Theme.of(context).colorScheme.error)),
+                onTap: _marks.isEmpty
+                    ? null
+                    : () async {
+                        final confirmed = await showDialog<bool>(
+                          context: context,
+                          builder: (context) => AlertDialog(
+                            title: const Text('حذف كل العلامات؟'),
+                            content: const Text(
+                                'ستُحذف العلامات الأربع المحفوظة في النسخة التجريبية.'),
+                            actions: [
+                              TextButton(
+                                onPressed: () =>
+                                    Navigator.of(context).pop(false),
+                                child: const Text('إلغاء'),
+                              ),
+                              FilledButton(
+                                onPressed: () =>
+                                    Navigator.of(context).pop(true),
+                                child: const Text('حذف'),
+                              ),
+                            ],
+                          ),
+                        );
+                        if (confirmed == true) {
+                          await TrialStore.deleteAllMarks();
+                          await _reload();
+                        }
+                      },
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _MutunSettingsPage extends StatelessWidget {
+  const _MutunSettingsPage();
+
+  @override
+  Widget build(BuildContext context) {
+    return _SectionPage(
+      title: 'المتون والشرح',
+      children: [
+        const Card(
+          child: Padding(
+            padding: EdgeInsets.all(16),
+            child: Text(
+              'في النسخة التجريبية تظهر المتون الثلاثة في قائمتها لتجربة التنقل، ومحتواها الكامل (الصفحات والشروح والصوت) في النسخة الأساسية. شرح الشاطبية (الوافي) مضمّن هنا لأبيات «الشواهد» في قارئ قالون.',
+              style: TextStyle(fontSize: 15, height: 1.8),
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+        Card(
+          child: ListTile(
+            leading: const Icon(Icons.info_outline),
+            title: const Text('لمحة والمصادر'),
+            subtitle: const Text('مصادر المصاحف والمتون وشروحها'),
+            trailing: const Icon(Icons.chevron_left),
+            onTap: () => Navigator.of(context).push(
+              PremiumRoute<void>(builder: (_) => const _AboutScreen()),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _GeneralPage extends StatefulWidget {
+  const _GeneralPage();
+
+  @override
+  State<_GeneralPage> createState() => _GeneralPageState();
+}
+
+class _GeneralPageState extends State<_GeneralPage> {
+  LaunchMode _mode = LaunchMode.home;
+
+  @override
+  void initState() {
+    super.initState();
+    TrialStore.launchMode().then((mode) {
+      if (mounted) setState(() => _mode = mode);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return _SectionPage(
+      title: 'عام',
+      children: [
+        const _SectionTitle('عند فتح التطبيق', Icons.launch_outlined),
+        Card(
+          child: RadioGroup<LaunchMode>(
+            groupValue: _mode,
+            onChanged: (value) async {
+              if (value == null) return;
+              setState(() => _mode = value);
+              await TrialStore.setLaunchMode(value);
+            },
+            child: const Column(
+              children: [
+                RadioListTile<LaunchMode>(
+                  value: LaunchMode.home,
+                  title: Text('فتح الشاشة الرئيسية'),
+                ),
+                Divider(height: 1),
+                RadioListTile<LaunchMode>(
+                  value: LaunchMode.lastPosition,
+                  title: Text('فتح آخر موضع قراءة'),
+                  subtitle: Text('يكمل من آخر صفحة وصلت إليها في قالون'),
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 20),
+        Card(
+          child: Column(
+            children: [
+              ListTile(
+                leading: const Icon(Icons.info_outline),
+                title: const Text('لمحة والمصادر'),
+                trailing: const Icon(Icons.chevron_left),
+                onTap: () => Navigator.of(context).push(
+                  PremiumRoute<void>(builder: (_) => const _AboutScreen()),
+                ),
+              ),
+              const Divider(height: 1),
+              const ListTile(
+                leading: Icon(Icons.science_outlined),
+                title: Text('النسخة التجريبية'),
+                subtitle: Text(
+                    'رَتِّل-تجريبي 2.15.0-trial — نافع: قالون (الجزء الأول) فقط، لتجربة التفاعلات الجديدة قبل الأساسية'),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// لمحة: وصف النسخة التجريبية ومصادرها.
+class _AboutScreen extends StatelessWidget {
+  const _AboutScreen();
+
+  @override
+  Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('الإعدادات')),
+      appBar: AppBar(title: const Text('لمحة')),
       body: ListView(
         padding: const EdgeInsets.all(16),
-        children: [
-          // 1) المظهر: الوضع الليلي وثيماته الستة + أيقونة التطبيق.
-          const _SectionTitle('المظهر', Icons.palette_outlined),
+        children: const [
           Card(
-            child: Column(
-              children: [
-                VisibleSwitchListTile(
-                  title: const Text('الوضع الليلي'),
-                  subtitle: const Text(
-                    'لواجهة التطبيق فقط؛ صفحات المصاحف والمتون تبقى بيضاء كما هي دون أي تغيير. اختر الثيم الليلي من تحت.',
-                  ),
-                  value: _darkMode,
-                  onChanged: (value) async {
-                    setState(() => _darkMode = value);
-                    await UiPrefsStore.setDarkMode(value);
-                  },
-                ),
-                const Divider(height: 1),
-                VisibleSwitchListTile(
-                  title: const Text('المظهر الجديد'),
-                  subtitle: const Text(
-                    'شكل زجاجي متدرج للواجهة كلها مع نجوم في الخلفية فقط، لا فوق صفحة المصحف. أطفئه إن لم يعجبك فيعود الشكل الأصلي.',
-                  ),
-                  value: _newLook,
-                  onChanged: (value) async {
-                    setState(() => _newLook = value);
-                    await UiPrefsStore.setNewLook(value);
-                  },
-                ),
-                const Divider(height: 1),
-                _SliderNumberTile(
-                  title: 'حجم الخط',
-                  subtitle:
-                      'تكبير/تصغير خط الواجهة بالمؤشر أو بكتابة الرقم (٪). لا يمسّ صفحة المصحف.',
-                  value: _fontScale * 100,
-                  min: UiPrefsStore.fontScaleMin * 100,
-                  max: UiPrefsStore.fontScaleMax * 100,
-                  suffix: '٪',
-                  onChanged: (v) async {
-                    setState(() => _fontScale = v / 100);
-                    await UiPrefsStore.setFontScale(v / 100);
-                  },
-                ),
-                const Divider(height: 1),
-                _SliderNumberTile(
-                  title: 'بلر الخلفية',
-                  subtitle:
-                      'ضبابية نجوم الخلفية فقط؛ البطاقات والهيدر والنصوص ثابتة واضحة لا يمسّها البلر. صفر = مفيش خالص (الافتراضي)، وكلما زاد الرقم زادت ضبابية النجوم.',
-                  value: _bgBlur,
-                  min: UiPrefsStore.bgBlurMin,
-                  max: UiPrefsStore.bgBlurMax,
-                  suffix: '',
-                  onChanged: (v) async {
-                    setState(() => _bgBlur = v);
-                    await UiPrefsStore.setBgBlur(v);
-                  },
-                ),
-                const Divider(height: 1),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text(
-                        'الثيم الليلي',
-                        style: TextStyle(fontWeight: FontWeight.bold),
-                      ),
-                      const SizedBox(height: 12),
-                      Wrap(
-                        spacing: 12,
-                        runSpacing: 12,
-                        children: [
-                          for (final palette in darkPalettes)
-                            _DarkPaletteChoice(
-                              palette: palette,
-                              selected: palette.id == _darkPalette.id,
-                              onCustomize: () async {
-                                setState(() {
-                                  _darkPalette = palette;
-                                  _darkMode = true;
-                                });
-                                await Navigator.of(context).push(
-                                  MaterialPageRoute(
-                                    builder: (_) =>
-                                        ThemeCustomScreen(palette: palette),
-                                  ),
-                                );
-                              },
-                              onTap: () async {
-                                setState(() {
-                                  _darkPalette = palette;
-                                  _darkMode = true;
-                                });
-                                await UiPrefsStore.setDarkPalette(palette);
-                              },
-                            ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-                const Divider(height: 1),
-                Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text(
-                        'أيقونة التطبيق',
-                        style: TextStyle(fontWeight: FontWeight.bold),
-                      ),
-                      const SizedBox(height: 4),
-                      const Text(
-                        'اختر شكل أيقونة التطبيق على الشاشة الرئيسية للآيفون.',
-                      ),
-                      const SizedBox(height: 16),
-                      Wrap(
-                        spacing: 16,
-                        runSpacing: 16,
-                        children: [
-                          for (final option in appIconOptions)
-                            _AppIconChoice(
-                              option: option,
-                              selected: option.nativeName == _appIconName,
-                              enabled: !_changingAppIcon,
-                              onTap: () => _setAppIcon(option),
-                            ),
-                        ],
-                      ),
-                      if (_changingAppIcon) ...[
-                        const SizedBox(height: 16),
-                        const LinearProgressIndicator(),
-                      ],
-                    ],
-                  ),
-                ),
-              ],
+            child: Padding(
+              padding: EdgeInsets.all(16),
+              child: Text(
+                'رَتِّل-تجريبي: نسخة خفيفة لتجربة التفاعلات الجديدة (المفتاح المنزلق، توسّع القارئ، أقسام الإعدادات). فيها قارئ واحد: نافع المدني، برواية قالون — الجزء الأول فقط (21 صفحة بالتصميم النهائي)، وورش ظاهر في القائمة لكنه غير متاح في التجريبي. المتون الثلاثة ظاهرة في قائمتها ومحتواها الكامل في الأساسية.',
+                style: TextStyle(fontSize: 16, height: 1.8),
+              ),
             ),
           ),
-          const SizedBox(height: 24),
-          // 2) المصحف والقراءة.
-          const _SectionTitle('المصحف والقراءة', Icons.menu_book_outlined),
-          Card(
-            child: Column(
-              children: [
-                VisibleSwitchListTile(
-                  title: const Text('الكلمات المفتاحية'),
-                  subtitle: Text(
-                    _keywordsShown
-                        ? 'مفتوحة: تظهر الكلمات المفتاحية أسفل صفحة المصحف.'
-                        : 'مغلقة: تُخفى الكلمات المفتاحية من أسفل صفحة المصحف.',
-                  ),
-                  value: _keywordsShown,
-                  onChanged: (value) async {
-                    setState(() => _keywordsShown = value);
-                    await UiPrefsStore.setKeywordsShown(value);
-                  },
-                ),
-                const Divider(height: 1),
-                VisibleSwitchListTile(
-                  title: const Text('اسم الرواية تحت اسم السورة'),
-                  subtitle: const Text(
-                    'يظهر اسم الرواية بين قوسين بخط صغير هادئ تحت اسم السورة في الشريط العلوي للقارئ.',
-                  ),
-                  value: _riwayaSubtitle,
-                  onChanged: (value) async {
-                    setState(() => _riwayaSubtitle = value);
-                    await UiPrefsStore.setRiwayaSubtitleShown(value);
-                  },
-                ),
-                const Divider(height: 1),
-                VisibleSwitchListTile(
-                  title: const Text('تكبير نص المصاحف'),
-                  subtitle: const Text(
-                    'يكبّر نص صفحات المصاحف كلها مع بقاء إطار كل مصحف وصندوق ألوانه، لتسهيل القراءة. أوقفها للعودة للعرض العادي.',
-                  ),
-                  value: _enlarged,
-                  onChanged: (value) async {
-                    setState(() => _enlarged = value);
-                    await EnlargedTextStore.set(value);
-                  },
-                ),
-                const Divider(height: 1),
-                const ListTile(
-                  leading: Icon(Icons.contrast_outlined),
-                  title: Text('خلفية الصفحة'),
-                  subtitle: Text(
-                    'بيضاء دائمًا؛ صفحات المصاحف والمتون لا يغيّرها أي ثيم.',
-                  ),
-                ),
-              ],
-            ),
+          SizedBox(height: 24),
+          _SectionTitle('المصادر'),
+          _SourceCard(
+            title: 'مصدر صفحات قالون',
+            body:
+                'صفحات الجزء الأول من مصحف قالون عن نافع بالتصميم النهائي، معروضة كما هي بلا أي تعديل على النص القرآني.',
           ),
-          const SizedBox(height: 24),
-          // 3) العلامات والحفظ: الأربع علامات وحذفها.
-          const _SectionTitle('العلامات والحفظ', Icons.bookmark_outline),
-          Card(
-            child: Column(
-              children: [
-                for (final kind in BookmarkKind.values) ...[
-                  ListTile(
-                    leading: Icon(
-                      Icons.bookmark,
-                      color: Color(kind.colorValue),
-                    ),
-                    title: Text(kind.label),
-                    subtitle: Text(
-                      _marks[kind] == null
-                          ? 'غير محفوظة'
-                          : '${findBook(_marks[kind]!.bookId)?.title ?? _marks[kind]!.bookId} — صفحة ${_marks[kind]!.page}',
-                    ),
-                    trailing: _marks[kind] == null
-                        ? null
-                        : IconButton(
-                            icon: const Icon(Icons.delete_outline),
-                            tooltip: 'حذف ${kind.label}',
-                            onPressed: () => _deleteMark(kind),
-                          ),
-                  ),
-                  const Divider(height: 1),
-                ],
-                ListTile(
-                  leading: const Icon(Icons.delete_sweep_outlined),
-                  title: const Text('حذف الأربع علامات'),
-                  onTap: _deleteAllMarks,
-                ),
-              ],
-            ),
+          _SourceCard(
+            title: 'مصدر الشواهد وشرحها',
+            body:
+                'أبيات الشاطبية (حرز الأماني ووجه التهاني) وشرحها: الوافي في شرح الشاطبية — عبد الفتاح القاضي — المكتبة الشاملة:\nshamela.ws/book/38075',
           ),
-          const SizedBox(height: 24),
-          // 4) المتون والشرح.
-          const _SectionTitle('المتون والشرح', Icons.library_books_outlined),
-          Card(
-            child: Column(
-              children: [
-                ListTile(
-                  leading: Icon(Icons.menu_book_outlined, color: green),
-                  title: const Text('شروح المتون ومصادرها'),
-                  subtitle: const Text(
-                    'الوافي في شرح الشاطبية، والمنح الفكرية في شرح الجزرية، وفتح ذي الجلال في شرح تحفة الأطفال — تفاصيلها في لمحة والمصادر.',
-                  ),
-                  trailing: const Icon(Icons.chevron_left),
-                  onTap: () => Navigator.of(context).push(
-                    MaterialPageRoute(builder: (_) => const _AboutScreen()),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 24),
-          // 5) عام: عند فتح التطبيق + لمحة والمصادر.
-          const _SectionTitle('عام', Icons.settings_outlined),
-          Card(
-            child: Column(
-              children: [
-                RadioGroup<LaunchMode>(
-                  groupValue: _loaded ? _mode : null,
-                  onChanged: (mode) {
-                    if (mode != null) _setMode(mode);
-                  },
-                  child: Column(
-                    children: [
-                      const ListTile(
-                        title: Text(
-                          'عند فتح التطبيق',
-                          style: TextStyle(fontWeight: FontWeight.bold),
-                        ),
-                      ),
-                      RadioListTile<LaunchMode>(
-                        title: const Text('فتح آخر موضع'),
-                        subtitle: const Text(
-                          'يفتح التطبيق على آخر مصحف أو متن قُرئ، وعلى صفحته.',
-                        ),
-                        value: LaunchMode.last,
-                        activeColor: green,
-                      ),
-                      const Divider(height: 1),
-                      RadioListTile<LaunchMode>(
-                        title: const Text('فتح الشاشة الرئيسية'),
-                        subtitle: const Text(
-                          'يفتح التطبيق دائمًا على قائمة المصاحف والمتون.',
-                        ),
-                        value: LaunchMode.home,
-                        activeColor: green,
-                      ),
-                    ],
-                  ),
-                ),
-                const Divider(height: 1),
-                ListTile(
-                  leading: Icon(Icons.info_outline, color: green),
-                  title: const Text('لمحة والمصادر'),
-                  trailing: const Icon(Icons.chevron_left),
-                  onTap: () => Navigator.of(context).push(
-                    MaterialPageRoute(builder: (_) => const _AboutScreen()),
-                  ),
-                ),
-              ],
-            ),
+          _SourceCard(
+            title: 'مصادر المتون',
+            body:
+                'متن الشاطبية، والمقدمة الجزرية، وتحفة الأطفال — من نسخ مطبوعة معتمدة (المحتوى الكامل في النسخة الأساسية).',
           ),
         ],
       ),
@@ -1225,8 +1417,34 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 }
 
-/// اختيار واحد في منتقي الثيم الليلي: معاينة بألوان الثيم
-/// (خلفية وبطاقة وتمييز) واسمه، وإطار وعلامة ✓ على المختار.
+class _SourceCard extends StatelessWidget {
+  const _SourceCard({required this.title, required this.body});
+
+  final String title;
+  final String body;
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      margin: const EdgeInsets.only(bottom: 12),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              title,
+              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 8),
+            Text(body, style: const TextStyle(fontSize: 15, height: 1.8)),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _DarkPaletteChoice extends StatelessWidget {
   const _DarkPaletteChoice({
     required this.palette,
@@ -1434,88 +1652,6 @@ class _SectionTitle extends StatelessWidget {
 }
 
 /// لمحة: وصف التطبيق، وتحته المصادر كلها مجمعة في مكان واحد.
-class _AboutScreen extends StatelessWidget {
-  const _AboutScreen();
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('لمحة')),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: const [
-          Card(
-            child: Padding(
-              padding: EdgeInsets.all(16),
-              child: Text(
-                'تطبيق مصاحف القراءات العشر: واحد وعشرون مصحفًا بروايات القراءات العشر، مع قسم المتون: متن الشاطبية، والمقدمة الجزرية، وتحفة الأطفال، وشروحها، لتيسير قراءة القرآن الكريم ومدارسة علم القراءات والتجويد.',
-                style: TextStyle(fontSize: 16, height: 1.8),
-              ),
-            ),
-          ),
-          SizedBox(height: 24),
-          _SectionTitle('المصادر'),
-          _SourceCard(
-            title: 'مصادر المصاحف',
-            body:
-                'المصاحف الواحد والعشرون مأخوذة من موقع إسلام ويب — صفحة القراءات العشر:\nislamweb.net/ar/rewayat/القراءات-العشر',
-          ),
-          _SourceCard(
-            title: 'مصادر المتون',
-            body:
-                'متن الشاطبية (حرز الأماني ووجه التهاني في القراءات السبع)، والمقدمة الجزرية، وتحفة الأطفال — من نسخ مطبوعة معتمدة.',
-          ),
-          _SourceCard(
-            title: 'مصادر شروح المتون',
-            body:
-                'الوافي في شرح الشاطبية — عبد الفتاح القاضي — المكتبة الشاملة:\nshamela.ws/book/38075\n\nفتح ذي الجلال في شرح تحفة الأطفال — موقع الألوكة:\nalukah.net/literature_language/0/36192\n\nالمنح الفكرية في شرح المقدمة الجزرية — ملا علي القاري — موقع ذهبي (مرآة الشاملة):\nthahabi.org/book/21890',
-          ),
-          _SourceCard(
-            title: 'مصادر السير الذاتية',
-            body:
-                'معرفة القراء الكبار على الطبقات والأعصار — شمس الدين الذهبي — المكتبة الشاملة:\nshamela.ws/book/8349\n\nغاية النهاية في طبقات القراء — ابن الجزري — المكتبة الشاملة:\nshamela.ws/book/30040',
-          ),
-          _SourceCard(
-            title: 'مصادر صوت المتون',
-            body:
-                'متن الشاطبية: قراءة الشيخ عبد الرشيد صوفي — سلسلة «قراءة متن الشاطبية» — موقع إسلام هاوس (IslamHouse).\n\nالمقدمة الجزرية: قراءة الشيخ سعد بن سعيد الغامدي — «متن المقدمة الجزرية» — أرشيف الإنترنت (archive.org).\n\nتحفة الأطفال: قراءة الشيخ سعد بن سعيد الغامدي — «متن تحفة الأطفال» — أرشيف الإنترنت (archive.org).',
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _SourceCard extends StatelessWidget {
-  const _SourceCard({required this.title, required this.body});
-
-  final String title;
-  final String body;
-
-  @override
-  Widget build(BuildContext context) {
-    return Card(
-      margin: const EdgeInsets.only(bottom: 12),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              title,
-              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 8),
-            Text(body, style: const TextStyle(fontSize: 15, height: 1.8)),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// صفحة التحكم الكاملة في ثيم ليلي واحد؛ كل تغيير يُحفظ
-/// لهذا الثيم وحده وينعكس فورًا على التطبيق.
 class ThemeCustomScreen extends StatefulWidget {
   const ThemeCustomScreen({super.key, required this.palette});
 

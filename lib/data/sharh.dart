@@ -19,10 +19,9 @@ import 'dart:convert';
 import 'package:flutter/services.dart';
 
 /// مسار ملف الشرح لكل متن (حسب معرّف الكتاب في [books.dart]).
+// النسخة التجريبية: شرح الشاطبية وحده مضمّن (لأبيات الشواهد).
 const Map<String, String> sharhAssetForBook = <String, String>{
   'shatibiyyah': 'assets/sharh/shatibiyyah.json',
-  'jazariyyah': 'assets/sharh/jazariyyah.json',
-  'tuhfa': 'assets/sharh/tuhfa.json',
 };
 
 /// بيت واحد من المتن مع شرحِه.
@@ -302,7 +301,8 @@ String normalizeArabic(String input) {
       '"' ||
       "'" ||
       '-' ||
-      '/' => ' ',
+      '/' =>
+        ' ',
       _ => ch,
     };
     // ضغط الفراغات المتتالية (كما في normalizeArabic): يُبقي

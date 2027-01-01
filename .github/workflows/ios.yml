@@ -1,16 +1,22 @@
-name: Build iOS IPA (unsigned)
+name: Build iOS IPA trial (unsigned)
+
+# فرع التجريبي فقط: يبني رَتِّل-تجريبي (com.yousef.mushaf.trial)
+# ويرفع IPA غير موقّعة كأرتيفاكت وكأصل في إصدار trial-2.15.0.
+# لا يُدمج هذا الفرع في main.
 
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [trial-2.15]
+
+permissions:
+  contents: write
 
 jobs:
-  build-ios:
-    name: Build unsigned IPA
-    # macos-15-intel: the arm64 macOS runner pool was not acquirable on
-    # 2026-12-07 (3 consecutive runs cancelled after 15 min with zero
-    # steps: "job was not acquired by Runner"). Intel pool is separate.
+  build-ios-trial:
+    name: Build unsigned trial IPA
+    # macos-15-intel: نفس اختيار الأساسية (تجميعة arm64 لم تكن
+    # قابلة للحجز في 2026-12-07).
     runs-on: macos-15-intel
     steps:
       - name: Checkout
@@ -29,52 +35,42 @@ jobs:
       - name: Analyze
         run: flutter analyze
 
+      - name: Test
+        run: flutter test
+
       - name: Build iOS (no codesign)
         run: flutter build ios --release --no-codesign
 
-      - name: Package IPA
+      - name: Package IPA (no widget appex)
         run: |
           mkdir -p Payload
           cp -r build/ios/iphoneos/Runner.app Payload/
-          # v2.6.0: ship WITHOUT the widget app extension
-          # (MushafWidget.appex), per Yousef's order 2026-12-10
-          # ("بلاش ويدجيت"). The extension target, its source
-          # (ios/MushafWidget/) and its App Group registration stay
-          # in the repo — delete these lines to ship it again.
+          # التجريبي بلا ويدجيت: تُحذف الإضافة من الحزمة.
           rm -rf Payload/Runner.app/PlugIns/MushafWidget.appex
           rmdir Payload/Runner.app/PlugIns 2>/dev/null || true
           ls Payload/Runner.app/PlugIns/ 2>/dev/null || echo "no PlugIns left (extension removed)"
-          zip -r Mushaf.ipa Payload
-          ls -lh Mushaf.ipa
+          /usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" Payload/Runner.app/Info.plist
+          /usr/libexec/PlistBuddy -c "Print :CFBundleDisplayName" Payload/Runner.app/Info.plist
+          /usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" Payload/Runner.app/Info.plist
+          zip -r MushafTrial.ipa Payload
+          ls -lh MushafTrial.ipa
 
       - name: Upload IPA artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Mushaf-ipa
-          path: Mushaf.ipa
+          name: MushafTrial-ipa
+          path: MushafTrial.ipa
           retention-days: 30
 
-      # النسخة الثانية: نفس التطبيق تمامًا لكن Bundle ID واسم
-      # مختلفين (com.yousef.mushaf.second / رَتِّل ٢) لتثبت
-      # بجانب الأصلية، وكلتاهما أساسية. كل إصلاح يصل للاثنتين
-      # لأنهما من نفس الكود والبيانات.
-      - name: Build second copy (different Bundle ID)
+      - name: Publish release asset
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          sed -i '' 's/com\.yousef\.mushaf/com.yousef.mushaf.second/g' ios/Runner.xcodeproj/project.pbxproj ios/Runner/Info.plist ios/Runner/Runner.entitlements ios/MushafWidget/MushafWidget.entitlements ios/MushafWidget/MushafWidget.swift lib/data/widget_sync.dart
-          sed -i '' 's/>رَتِّل</>رَتِّل ٢</' ios/Runner/Info.plist
-          grep -A1 CFBundleDisplayName ios/Runner/Info.plist | head -2
-          grep -m1 PRODUCT_BUNDLE_IDENTIFIER ios/Runner.xcodeproj/project.pbxproj
-          flutter build ios --release --no-codesign
-          rm -rf Payload && mkdir -p Payload
-          cp -r build/ios/iphoneos/Runner.app Payload/
-          rm -rf Payload/Runner.app/PlugIns/MushafWidget.appex
-          rmdir Payload/Runner.app/PlugIns 2>/dev/null || true
-          zip -r Mushaf2.ipa Payload
-          ls -lh Mushaf2.ipa
-
-      - name: Upload second IPA artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: Mushaf2-ipa
-          path: Mushaf2.ipa
-          retention-days: 30
+          if gh release view trial-2.15.0 >/dev/null 2>&1; then
+            gh release upload trial-2.15.0 MushafTrial.ipa --clobber
+          else
+            gh release create trial-2.15.0 MushafTrial.ipa \
+              --title "رَتِّل-تجريبي 2.15.0-trial" \
+              --notes "نسخة تجريبية خفيفة غير موقّعة: نافع — قالون (الجزء الأول، 21 صفحة)، وورش غير متاح. تفاعلات جديدة: مفتاح سفلي منزلق، توسّع القارئ، إعدادات مقسمة أقسامًا. Bundle ID: com.yousef.mushaf.trial — تُثبّت بجانب الأساسية."
+          fi
+          gh release view trial-2.15.0 --json assets --jq '.assets[] | .name + " " + (.size|tostring)'
