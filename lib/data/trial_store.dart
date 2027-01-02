@@ -42,6 +42,46 @@ Size qaloonPageDisplaySize(Size area) {
       : Size(area.height * qaloonPageDisplayAspect, area.height);
 }
 
+/// نسخ تكبير قالون في التجريبي (طلب يوسف 2027-01-02):
+/// أربع نسخ مسماة يجربها ويختار، كلها تكبير تناسبي بلا
+/// مطّ أبدًا، ونسخة واحدة حولها بلر. النص القرآني في
+/// الصورة كما هو؛ يتغير مقاس العرض فقط.
+enum QaloonSizeCopy {
+  full('قالون ١ — كامل الإطار', 'بعرض الشاشة، الإطار الأخضر كامل بلا قصّ'),
+  medium('قالون ٢ — مكبّر وسط', 'أكبر من عرض الشاشة قليلًا، فراغ أقل أعلى وأسفل'),
+  fillHeight(
+      'قالون ٣ — ملء الارتفاع', 'يملأ المساحة بين الشريطين طولًا بالكامل'),
+  fillBlur('قالون ٤ — ملء الارتفاع مع بلر',
+      'ملء الارتفاع، وحول الصفحة بلر ناعم كمرآة');
+
+  const QaloonSizeCopy(this.label, this.description);
+
+  final String label;
+  final String description;
+
+  /// هل حول هذه النسخة بلر؟ نسخة واحدة فقط.
+  bool get hasBlur => this == QaloonSizeCopy.fillBlur;
+}
+
+/// مقاس عرض الصفحة لنسخة تكبير بعينها داخل مساحة القارئ
+/// بين الشريطين. [QaloonSizeCopy.full] كامل الإطار بعرض
+/// الشاشة؛ والوسط أكبر تناسبيًا؛ وملء الارتفاع (والبلر)
+/// بطول المساحة كله فيقل الفراغ أعلى وأسفل إلى صفر
+/// وتتجاوز الصفحة عرض الشاشة تناسبيًا (تجربة يختار منها).
+Size qaloonPageDisplaySizeFor(Size area, QaloonSizeCopy copy) {
+  if (area.width <= 0 || area.height <= 0) return Size.zero;
+  switch (copy) {
+    case QaloonSizeCopy.full:
+      return qaloonPageDisplaySize(area);
+    case QaloonSizeCopy.medium:
+      final width = area.width * 1.14;
+      return Size(width, width / qaloonPageDisplayAspect);
+    case QaloonSizeCopy.fillHeight:
+    case QaloonSizeCopy.fillBlur:
+      return Size(area.height * qaloonPageDisplayAspect, area.height);
+  }
+}
+
 /// عنصر واحد في شريط «الكلمات المفتاحية» الأصلي لمصحف:
 /// اسم الحكم ولون نقطته كما في مصدر المصحف نفسه. كل مصحف
 /// له شريطه الخاص بعناصره وألوانه، ولا يُنقل شريط مصحف

@@ -7,7 +7,6 @@
 // ومصادر المصاحف والمتون وشروح المتون.
 
 import 'dart:convert';
-import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -260,119 +259,81 @@ class DarkPalette {
 
 const List<DarkPalette> darkPalettes = <DarkPalette>[
   DarkPalette(
-    id: 'emerald',
-    label: 'زمردي وذهبي',
-    bg: Color(0xFF02120D),
-    surface: Color(0xFF06231A),
-    card: Color(0xFF0A3527),
-    outline: Color(0xFF1E6B4F),
-    accent: Color(0xFFF0C75E),
-    secondary: Color(0xFF3FE0B0),
-    onSurface: Color(0xFFF7F1DE),
-    muted: Color(0xFFA9D6C2),
-  ),
-  DarkPalette(
-    id: 'charcoal',
-    label: 'فحمي وذهبي',
-    bg: Color(0xFF08080A),
-    surface: Color(0xFF121216),
-    card: Color(0xFF1B1B21),
-    outline: Color(0xFF3D3D48),
-    accent: Color(0xFFF0C75E),
-    secondary: Color(0xFFD8DEE9),
-    onSurface: Color(0xFFF7F3E8),
-    muted: Color(0xFFB9BDC9),
-  ),
-  DarkPalette(
-    id: 'burgundy',
-    label: 'عنابي وذهبي',
-    bg: Color(0xFF16040B),
-    surface: Color(0xFF270713),
-    card: Color(0xFF380B1C),
-    outline: Color(0xFF7A2742),
-    accent: Color(0xFFF2C66D),
-    secondary: Color(0xFFFF8FAB),
-    onSurface: Color(0xFFF9ECEC),
-    muted: Color(0xFFD8A9B6),
-  ),
-  DarkPalette(
-    id: 'petrol',
-    label: 'بترولي وكريمي',
-    bg: Color(0xFF02161B),
-    surface: Color(0xFF04262E),
-    card: Color(0xFF073642),
-    outline: Color(0xFF176173),
-    accent: Color(0xFFF6E7C8),
-    secondary: Color(0xFF39D5C0),
-    onSurface: Color(0xFFF4EFE0),
-    muted: Color(0xFFA9D2CB),
-  ),
-  DarkPalette(
     id: 'bronze',
-    label: 'بني برونزي وذهبي',
-    bg: Color(0xFF140B04),
-    surface: Color(0xFF211307),
-    card: Color(0xFF2F1C0B),
-    outline: Color(0xFF6B4423),
-    accent: Color(0xFFF2C66D),
-    secondary: Color(0xFFFFAB6B),
-    onSurface: Color(0xFFF7ECDC),
-    muted: Color(0xFFD2B99C),
-  ),
-  DarkPalette(
-    id: 'mint',
-    label: 'أخضر أسود ونعناعي',
-    bg: Color(0xFF010B07),
-    surface: Color(0xFF03170F),
-    card: Color(0xFF06241A),
-    outline: Color(0xFF1B5E43),
-    accent: Color(0xFF7CF2B6),
-    secondary: Color(0xFFF0C75E),
-    onSurface: Color(0xFFEAF7EF),
-    muted: Color(0xFF9CC9B2),
+    label: 'بني دافئ',
+    bg: Color(0xFF150C05),
+    surface: Color(0xFF211407),
+    card: Color(0xFF2E1D0D),
+    outline: Color(0xFF6E4A26),
+    accent: Color(0xFFE8B96F),
+    secondary: Color(0xFFC98F4E),
+    onSurface: Color(0xFFFBF3E4),
+    muted: Color(0xFFE0C9A6),
   ),
   DarkPalette(
     id: 'sapphire',
-    label: 'ياقوتي وفضي',
-    bg: Color(0xFF020617),
-    surface: Color(0xFF061233),
-    card: Color(0xFF0A1E4D),
-    outline: Color(0xFF2B4C9B),
-    accent: Color(0xFF8EC5FF),
-    secondary: Color(0xFFC084FC),
-    onSurface: Color(0xFFEDF3FF),
-    muted: Color(0xFFA9BEE3),
+    label: 'أزرق وذهبي',
+    bg: Color(0xFF030B1D),
+    surface: Color(0xFF071733),
+    card: Color(0xFF0B2247),
+    outline: Color(0xFF2C4E8A),
+    accent: Color(0xFFF0C75E),
+    secondary: Color(0xFF8EC5FF),
+    onSurface: Color(0xFFF2F6FF),
+    muted: Color(0xFFBFD2F2),
   ),
   DarkPalette(
-    id: 'amethyst',
-    label: 'جمشتي ووردي',
-    bg: Color(0xFF0E041D),
-    surface: Color(0xFF1A0833),
-    card: Color(0xFF270D4A),
-    outline: Color(0xFF5B2A86),
-    accent: Color(0xFFE9A8FF),
-    secondary: Color(0xFFFF8FBE),
-    onSurface: Color(0xFFF6EDFF),
-    muted: Color(0xFFC9AEE0),
+    id: 'emerald',
+    label: 'أخضر غامق',
+    bg: Color(0xFF02120C),
+    surface: Color(0xFF06231A),
+    card: Color(0xFF0A3326),
+    outline: Color(0xFF1E6B4F),
+    accent: Color(0xFF63D6A4),
+    secondary: Color(0xFF2FA37C),
+    onSurface: Color(0xFFF0FAF3),
+    muted: Color(0xFFB7DEC9),
   ),
   DarkPalette(
-    id: 'aurora',
-    label: 'شفق قطبي',
-    bg: Color(0xFF010D14),
-    surface: Color(0xFF03202B),
-    card: Color(0xFF05303F),
-    outline: Color(0xFF14707F),
-    accent: Color(0xFF4FF2C4),
-    secondary: Color(0xFF6FB7FF),
-    onSurface: Color(0xFFEAFBF5),
-    muted: Color(0xFF9CCFC4),
+    id: 'charcoal',
+    label: 'رمادي هادئ',
+    bg: Color(0xFF0B0C0E),
+    surface: Color(0xFF15171B),
+    card: Color(0xFF1E2126),
+    outline: Color(0xFF454B55),
+    accent: Color(0xFFD7DEE8),
+    secondary: Color(0xFF9AA6B5),
+    onSurface: Color(0xFFF7F9FB),
+    muted: Color(0xFFC3CAD3),
+  ),
+  DarkPalette(
+    id: 'burgundy',
+    label: 'عنابي هادئ',
+    bg: Color(0xFF16050C),
+    surface: Color(0xFF260813),
+    card: Color(0xFF360C1D),
+    outline: Color(0xFF7A2742),
+    accent: Color(0xFFF0A8BC),
+    secondary: Color(0xFFC95D7E),
+    onSurface: Color(0xFFFBF0F3),
+    muted: Color(0xFFE3BCC7),
   ),
 ];
 
-DarkPalette darkPaletteById(String? id) => darkPalettes.firstWhere(
-      (palette) => palette.id == id,
-      orElse: () => darkPalettes.first,
-    );
+DarkPalette darkPaletteById(String? id) {
+  // ترحيل ثيمات 2.15.4 التسعة إلى الخمسة الهادئة.
+  const migrated = <String, String>{
+    'petrol': 'emerald',
+    'mint': 'emerald',
+    'amethyst': 'burgundy',
+    'aurora': 'sapphire',
+  };
+  final wanted = migrated[id] ?? id;
+  return darkPalettes.firstWhere(
+    (palette) => palette.id == wanted,
+    orElse: () => darkPalettes.first,
+  );
+}
 
 /// تخصيص ثيم ليلي واحد، محفوظ لكل ثيم على حدة: لون خلفية
 /// ولون أزرار/عناوين اختياريان، زخارف ونجوم خفيفة مع
@@ -495,19 +456,15 @@ DarkPalette effectiveDarkPalette(DarkPalette palette, ThemeCustom custom) {
 /// كل ثيم ([ThemeCustom.ornaments]) كما كان.
 enum OrnamentStyle {
   stars('stars', 'نجوم هادئة'),
-  khatam('khatam', 'خاتم ثماني'),
-  arabesque('arabesque', 'أرابيسك'),
-  arches('arches', 'أقواس'),
-  sebka('sebka', 'سبكة'),
-  none('none', 'بدون زخارف');
+  none('none', 'بدون نجوم');
 
   const OrnamentStyle(this.id, this.label);
 
   final String id;
   final String label;
 
-  static OrnamentStyle fromId(String? id) => OrnamentStyle.values
-      .firstWhere((style) => style.id == id, orElse: () => OrnamentStyle.stars);
+  static OrnamentStyle fromId(String? id) =>
+      id == 'none' ? OrnamentStyle.none : OrnamentStyle.stars;
 }
 
 /// الشكل المختار حيًّا: يسمعه التطبيق والقارئ ولوحة
@@ -565,15 +522,6 @@ class _OrnamentPainter extends CustomPainter {
   final OrnamentStyle style;
   final double scale;
 
-  /// خط النقوش الهندسية: خافت هادئ مهما علت الشفافية.
-  Paint get _stroke => Paint()
-    ..style = PaintingStyle.stroke
-    ..strokeWidth = 1.1
-    ..color = color.withValues(alpha: (opacity * 0.30).clamp(0.0, 1.0));
-
-  Paint get _fill => Paint()
-    ..color = color.withValues(alpha: (opacity * 0.16).clamp(0.0, 1.0));
-
   @override
   void paint(Canvas canvas, Size size) {
     if (opacity <= 0 || size.isEmpty) return;
@@ -585,24 +533,23 @@ class _OrnamentPainter extends CustomPainter {
       canvas.scale(scale);
       size = Size(size.width / scale, size.height / scale);
     }
-    switch (style) {
-      case OrnamentStyle.stars:
-        _paintStars(canvas, size);
-      case OrnamentStyle.khatam:
-        _paintKhatam(canvas, size);
-      case OrnamentStyle.arabesque:
-        _paintArabesque(canvas, size);
-      case OrnamentStyle.arches:
-        _paintArches(canvas, size);
-      case OrnamentStyle.sebka:
-        _paintSebka(canvas, size);
-      case OrnamentStyle.none:
-        break;
-    }
+    if (style == OrnamentStyle.stars) _paintStars(canvas, size);
   }
 
   /// النجوم الأصلية: بريق رباعي ونقاط متناثرة ببذرة ثابتة.
   void _paintStars(Canvas canvas, Size size) {
+    // اللمسة الثانية الوحيدة مع النجوم: توهّج دائري ناعم
+    // واحد من لون الثيم نفسه، خافت جدًا، في الخلفية فقط.
+    final glowCenter = Offset(size.width * 0.82, size.height * 0.16);
+    final glowRadius = size.width * 0.55;
+    final glow = Paint()
+      ..shader = RadialGradient(
+        colors: [
+          color.withValues(alpha: (opacity * 0.10).clamp(0.0, 1.0)),
+          color.withValues(alpha: 0),
+        ],
+      ).createShader(Rect.fromCircle(center: glowCenter, radius: glowRadius));
+    canvas.drawCircle(glowCenter, glowRadius, glow);
     var seed = 1234567;
     double next() {
       seed = (seed * 1103515245 + 12345) & 0x7fffffff;
@@ -630,242 +577,12 @@ class _OrnamentPainter extends CustomPainter {
     }
   }
 
-  /// نجمة ثمانية (خاتم): مربعان متقاطعان بزاوية 45°.
-  Path _eightPointStar(Offset center, double radius) {
-    final path = Path();
-    for (var k = 0; k < 2; k++) {
-      final turn = k * math.pi / 4;
-      for (var i = 0; i < 4; i++) {
-        final angle = turn + i * math.pi / 2 + math.pi / 4;
-        final point =
-            center + Offset(math.cos(angle) * radius, math.sin(angle) * radius);
-        if (i == 0) {
-          path.moveTo(point.dx, point.dy);
-        } else {
-          path.lineTo(point.dx, point.dy);
-        }
-      }
-      path.close();
-    }
-    return path;
-  }
-
-  /// خاتم ثماني مكرر بصفوف متعاكسة ونقطة في قلبه.
-  void _paintKhatam(Canvas canvas, Size size) {
-    const spacing = 96.0;
-    var row = 0;
-    for (var y = spacing / 2; y < size.height + spacing; y += spacing) {
-      final offset = row.isOdd ? spacing / 2 : 0.0;
-      for (var x = -spacing / 2 + offset;
-          x < size.width + spacing;
-          x += spacing) {
-        final center = Offset(x, y);
-        canvas.drawPath(_eightPointStar(center, 27), _stroke);
-        canvas.drawCircle(center, 2.4, _fill);
-      }
-      row++;
-    }
-  }
-
-  /// أرابيسك: وردة رباعية البتلات (أربع دوائر متقاطعة)
-  /// مكررة ونقطة في قلبها.
-  void _paintArabesque(Canvas canvas, Size size) {
-    const spacing = 104.0;
-    var row = 0;
-    for (var y = spacing / 2; y < size.height + spacing; y += spacing) {
-      final offset = row.isOdd ? spacing / 2 : 0.0;
-      for (var x = -spacing / 2 + offset;
-          x < size.width + spacing;
-          x += spacing) {
-        final center = Offset(x, y);
-        for (final direction in const [
-          Offset(0, -17),
-          Offset(0, 17),
-          Offset(-17, 0),
-          Offset(17, 0),
-        ]) {
-          canvas.drawCircle(center + direction, 17, _stroke);
-        }
-        canvas.drawCircle(center, 2.6, _fill);
-      }
-      row++;
-    }
-  }
-
-  /// أقواس مدببة خفيفة بصفوف متعاكسة، كأقواس المساجد.
-  void _paintArches(Canvas canvas, Size size) {
-    const w = 68.0, h = 92.0;
-    var row = 0;
-    for (var y = -h / 2; y < size.height + h; y += h) {
-      final offset = row.isOdd ? w / 2 : 0.0;
-      for (var x = -w + offset; x < size.width + w; x += w) {
-        final left = x + 9, right = x + w - 9;
-        final top = y + 8, bottom = y + h - 8;
-        final arch = Path()
-          ..moveTo(left, bottom)
-          ..lineTo(left, top + 30)
-          ..quadraticBezierTo(left, top + 8, (left + right) / 2, top)
-          ..quadraticBezierTo(right, top + 8, right, top + 30)
-          ..lineTo(right, bottom);
-        canvas.drawPath(arch, _stroke);
-        canvas.drawCircle(Offset((left + right) / 2, top + 34), 2.2, _fill);
-      }
-      row++;
-    }
-  }
-
-  /// سبكة: مثمنات متشابكة تصلها معيّنات صغيرة بينها.
-  void _paintSebka(Canvas canvas, Size size) {
-    const spacing = 92.0;
-    Path octagon(Offset center, double radius) {
-      final path = Path();
-      for (var i = 0; i < 8; i++) {
-        final angle = i * math.pi / 4 + math.pi / 8;
-        final point =
-            center + Offset(math.cos(angle) * radius, math.sin(angle) * radius);
-        if (i == 0) {
-          path.moveTo(point.dx, point.dy);
-        } else {
-          path.lineTo(point.dx, point.dy);
-        }
-      }
-      return path..close();
-    }
-
-    var row = 0;
-    for (var y = spacing / 2; y < size.height + spacing; y += spacing) {
-      final offset = row.isOdd ? spacing / 2 : 0.0;
-      for (var x = -spacing / 2 + offset;
-          x < size.width + spacing;
-          x += spacing) {
-        final center = Offset(x, y);
-        canvas.drawPath(octagon(center, 31), _stroke);
-        canvas.drawCircle(center, 2.4, _fill);
-        // معيّن صغير في الفراغ بين كل مثمنين متجاورين.
-        final diamondCenter = center + const Offset(spacing / 2, spacing / 2);
-        final diamond = Path()
-          ..moveTo(diamondCenter.dx, diamondCenter.dy - 11)
-          ..lineTo(diamondCenter.dx + 11, diamondCenter.dy)
-          ..lineTo(diamondCenter.dx, diamondCenter.dy + 11)
-          ..lineTo(diamondCenter.dx - 11, diamondCenter.dy)
-          ..close();
-        canvas.drawPath(diamond, _stroke);
-      }
-      row++;
-    }
-  }
-
   @override
   bool shouldRepaint(_OrnamentPainter oldDelegate) =>
       oldDelegate.color != color ||
       oldDelegate.opacity != opacity ||
       oldDelegate.style != style ||
       oldDelegate.scale != scale;
-}
-
-/// لوحة اختيار شكل زخارف الخلفية: معاينة حية لكل شكل
-/// على خلفية عميقة واسمه تحته، والمختار بإطار وصح.
-/// الاختيار يُحفظ فورًا وينعكس في الخلفية لحظيًا.
-/// [onPicked] لما يحتاجه المستدعي فوق الحفظ (إظهار
-/// زخارف الثيم عند اختيار شكل في شاشة تخصيصه).
-class OrnamentStylePicker extends StatelessWidget {
-  const OrnamentStylePicker({super.key, this.onPicked});
-
-  final ValueChanged<OrnamentStyle>? onPicked;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final accent = theme.colorScheme.primary;
-    return ValueListenableBuilder<OrnamentStyle>(
-      valueListenable: ornamentStyleNotifier,
-      builder: (context, selected, _) {
-        return Wrap(
-          spacing: 10,
-          runSpacing: 10,
-          children: [
-            for (final style in OrnamentStyle.values)
-              InkWell(
-                onTap: () async {
-                  await UiPrefsStore.setOrnamentStyle(style);
-                  onPicked?.call(style);
-                },
-                borderRadius: BorderRadius.circular(16),
-                child: Container(
-                  width: 104,
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(
-                      color: style == selected
-                          ? accent
-                          : theme.dividerColor.withValues(alpha: 0.6),
-                      width: style == selected ? 2.4 : 1,
-                    ),
-                  ),
-                  child: Column(
-                    children: [
-                      ClipRRect(
-                        borderRadius: const BorderRadius.vertical(
-                            top: Radius.circular(15)),
-                        child: Container(
-                          height: 62,
-                          width: double.infinity,
-                          decoration: const BoxDecoration(
-                            gradient: LinearGradient(
-                              begin: Alignment.topRight,
-                              end: Alignment.bottomLeft,
-                              colors: [Color(0xFF0A3527), Color(0xFF02120D)],
-                            ),
-                          ),
-                          child: style == OrnamentStyle.none
-                              ? Icon(Icons.block_outlined,
-                                  color: Colors.white.withValues(alpha: 0.45),
-                                  size: 26)
-                              : OrnamentOverlay(
-                                  color: const Color(0xFFF0C75E),
-                                  opacity: 0.95,
-                                  style: style,
-                                  scale: 0.55,
-                                ),
-                        ),
-                      ),
-                      Padding(
-                        padding: const EdgeInsets.symmetric(
-                            vertical: 7, horizontal: 4),
-                        // FittedBox: الاسم لا يفيض عن البلاطة
-                        // مهما كبُر خط الواجهة.
-                        child: FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              if (style == selected) ...[
-                                Icon(Icons.check, size: 15, color: accent),
-                                const SizedBox(width: 4),
-                              ],
-                              Text(
-                                style.label,
-                                maxLines: 1,
-                                style: TextStyle(
-                                  fontSize: 13.5,
-                                  fontWeight: style == selected
-                                      ? FontWeight.bold
-                                      : FontWeight.normal,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-          ],
-        );
-      },
-    );
-  }
 }
 
 final ValueNotifier<bool> keywordsShownNotifier = ValueNotifier<bool>(true);
@@ -1254,7 +971,7 @@ class SettingsScreen extends StatelessWidget {
             ),
           const SizedBox(height: 8),
           const Center(
-            child: Text('رَتِّل-تجريبي • الإصدار 2.15.5-trial',
+            child: Text('رَتِّل-تجريبي • الإصدار 2.15.6-trial',
                 style: TextStyle(fontSize: 13)),
           ),
         ],
@@ -1419,37 +1136,6 @@ class _AppearancePageState extends State<_AppearancePage> {
                       ),
                     ),
                   ),
-              ],
-            ),
-          ),
-        ),
-        const SizedBox(height: 20),
-        const _SectionTitle('زخارف الخلفية', Icons.auto_awesome_outlined),
-        GlassCard(
-          child: Padding(
-            padding: const EdgeInsets.all(12),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'اختر شكل الزخرفة؛ تظهر هادئة في خلفية الواجهة فقط، ولا تصل لصفحة المصحف أبدًا. ليلًا مع زخارف الثيم، ونهارًا مع «المظهر الجديد».',
-                  style: TextStyle(height: 1.7),
-                ),
-                const SizedBox(height: 12),
-                OrnamentStylePicker(
-                  onPicked: (style) {
-                    // اختيار شكل يعني إرادة رؤيته: تُفتح
-                    // زخارف الثيم الليلي الحالي معه.
-                    if (style != OrnamentStyle.none) {
-                      final paletteId = darkPaletteNotifier.value.id;
-                      final custom = themeCustomFor(paletteId);
-                      if (!custom.ornaments) {
-                        UiPrefsStore.setThemeCustom(
-                            paletteId, custom.copyWith(ornaments: true));
-                      }
-                    }
-                  },
-                ),
               ],
             ),
           ),
@@ -1775,7 +1461,7 @@ class _GeneralPageState extends State<_GeneralPage> {
                 leading: Icon(Icons.science_outlined),
                 title: Text('النسخة التجريبية'),
                 subtitle: Text(
-                    'رَتِّل-تجريبي 2.15.5-trial — نافع: قالون (الجزء الأول) فقط، لتجربة التفاعلات الجديدة قبل الأساسية'),
+                    'رَتِّل-تجريبي 2.15.6-trial — نافع: قالون (الجزء الأول) فقط، لتجربة التفاعلات الجديدة قبل الأساسية'),
               ),
             ],
           ),
@@ -2247,9 +1933,9 @@ class _ThemeCustomScreenState extends State<ThemeCustomScreen> {
                 children: [
                   Positioned.fill(
                     child: AuroraBackground(
-                      accent: effective.accent,
-                      secondary: effective.secondary,
-                      intensity: 0.9 + _custom.glow * 0.8,
+                      accent: effective.outline,
+                      secondary: effective.card,
+                      intensity: 0.55 + _custom.glow * 0.6,
                     ),
                   ),
                   if (_custom.ornaments)
@@ -2319,25 +2005,14 @@ class _ThemeCustomScreenState extends State<ThemeCustomScreen> {
                   _update(_custom.copyWith(accent: c, clearAccent: c == null))),
           const SizedBox(height: 16),
           VisibleSwitchListTile(
-            title: const Text('الزخارف والنجوم'),
+            title: const Text('النجوم والتوهّج'),
             subtitle: const Text(
-                'زخارف خفيفة في خلفية الوضع الليلي فقط، لا على صفحة المصحف.'),
+                'نجوم هادئة وتوهّج خفيف في خلفية الوضع الليلي فقط، لا على صفحة المصحف.'),
             value: _custom.ornaments,
             onChanged: (v) => _update(_custom.copyWith(ornaments: v)),
           ),
           const SizedBox(height: 8),
-          const Text('شكل الزخارف',
-              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-          const SizedBox(height: 10),
-          OrnamentStylePicker(
-            onPicked: (style) {
-              if (style != OrnamentStyle.none && !_custom.ornaments) {
-                _update(_custom.copyWith(ornaments: true));
-              }
-            },
-          ),
-          const SizedBox(height: 8),
-          _slider('شفافية الزخارف', _custom.ornamentOpacity, 0, 1,
+          _slider('شفافية النجوم', _custom.ornamentOpacity, 0, 1,
               (v) => _update(_custom.copyWith(ornamentOpacity: v)),
               low: 'خفيفة', high: 'واضحة'),
           _slider('التوهج', _custom.glow, 0, 1,

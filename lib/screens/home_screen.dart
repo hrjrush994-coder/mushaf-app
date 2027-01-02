@@ -67,6 +67,16 @@ class _HomeScreenState extends State<HomeScreen> {
     await _reload();
   }
 
+  Future<void> _openReaderCopy(QaloonSizeCopy copy) async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) =>
+            ReaderScreen(initialPage: _lastPage ?? 1, sizeCopy: copy),
+      ),
+    );
+    await _reload();
+  }
+
   Future<void> _openSettings() async {
     await Navigator.of(context).push(
       PremiumRoute<void>(builder: (_) => const SettingsScreen()),
@@ -140,21 +150,19 @@ class _HomeScreenState extends State<HomeScreen> {
       floatingActionButton: _tabIndex == 0 && _lastPage != null
           ? FloatingActionButton.extended(
               onPressed: () => _openReader(_lastPage!),
+              // بلون الثيم الليلي المختار نفسه ليلًا.
               backgroundColor: theme.brightness == Brightness.dark
-                  ? Color.alphaBlend(
-                      theme.colorScheme.primary.withValues(alpha: 0.16),
-                      theme.colorScheme.surface,
-                    )
+                  ? theme.colorScheme.primary
                   : const Color(0xFF0B5C43),
               foregroundColor: theme.brightness == Brightness.dark
-                  ? theme.colorScheme.primary
+                  ? theme.colorScheme.onPrimary
                   : Colors.white,
               elevation: 4,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(20),
                 side: BorderSide(
                   color: theme.brightness == Brightness.dark
-                      ? theme.colorScheme.primary.withValues(alpha: 0.55)
+                      ? Colors.white.withValues(alpha: 0.35)
                       : const Color(0xFF0B5C43).withValues(alpha: 0.55),
                 ),
               ),
@@ -200,7 +208,16 @@ class _HomeScreenState extends State<HomeScreen> {
               index: i,
               child: ListTile(
                 leading: Icon(
-                    _marks[i] == null ? Icons.bookmark_border : Icons.bookmark),
+                  _marks[i] == null ? Icons.bookmark_border : Icons.bookmark,
+                  // كل علامة بلونها: أصفر، أزرق، بني الورد،
+                  // أحمر الإجازة المخفف.
+                  color: const <Color>[
+                    Color(0xFFF2C230),
+                    Color(0xFF3D7BFF),
+                    Color(0xFFB08968),
+                    Color(0xFFAD5858),
+                  ][i],
+                ),
                 title: Text(TrialStore.markNames[i]),
                 subtitle: Text(_marks[i] == null
                     ? 'غير محفوظة'
@@ -238,6 +255,11 @@ class _HomeScreenState extends State<HomeScreen> {
     return Drawer(
       backgroundColor: dark ? Colors.transparent : null,
       elevation: dark ? 0 : null,
+      // بلا زوايا مستديرة: استدارة الدرج مع حافة الزجاج
+      // كانت تصنع خطًا معووجًا على طرفه.
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.zero,
+      ),
       child: dark
           ? LiquidGlass(
               tint: theme.colorScheme.surface,
@@ -326,28 +348,44 @@ class _HomeScreenState extends State<HomeScreen> {
                               children: [
                                 const Divider(height: 1),
                                 const SizedBox(height: 12),
-                                StaggerIn(
-                                  key: const ValueKey('qaloon-row'),
-                                  index: 0,
-                                  child: _rawiCard(
-                                    context,
-                                    number: '١',
-                                    title: 'قالون عن نافع',
-                                    subtitle: _lastPage == null
-                                        ? 'الجزء الأول — 21 صفحة'
-                                        : 'الجزء الأول — متابعة من صفحة $_lastPage',
-                                    enabled: true,
-                                    onTap: () async {
-                                      await Navigator.of(context).push(
-                                        PremiumRoute<void>(
-                                          builder: (_) =>
-                                              const QaloonDetailScreen(),
-                                        ),
-                                      );
-                                      await _reload();
-                                    },
+                                const Align(
+                                  alignment: AlignmentDirectional.centerStart,
+                                  child: Text(
+                                    'قالون عن نافع — نسخ التكبير',
+                                    style: TextStyle(
+                                        fontSize: 16,
+                                        fontWeight: FontWeight.bold),
                                   ),
                                 ),
+                                const SizedBox(height: 4),
+                                const Align(
+                                  alignment: AlignmentDirectional.centerStart,
+                                  child: Text(
+                                    'جرّب النسخ واختار التكبير اللي يعجبك',
+                                    style: TextStyle(fontSize: 13),
+                                  ),
+                                ),
+                                const SizedBox(height: 10),
+                                for (var c = 0;
+                                    c < QaloonSizeCopy.values.length;
+                                    c++) ...[
+                                  StaggerIn(
+                                    key: ValueKey(
+                                        'qaloon-copy-${QaloonSizeCopy.values[c].name}'),
+                                    index: c,
+                                    child: _rawiCard(
+                                      context,
+                                      number: '${c + 1}',
+                                      title: QaloonSizeCopy.values[c].label,
+                                      subtitle:
+                                          QaloonSizeCopy.values[c].description,
+                                      enabled: true,
+                                      onTap: () => _openReaderCopy(
+                                          QaloonSizeCopy.values[c]),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 10),
+                                ],
                                 const SizedBox(height: 10),
                                 StaggerIn(
                                   key: const ValueKey('warsh-row'),

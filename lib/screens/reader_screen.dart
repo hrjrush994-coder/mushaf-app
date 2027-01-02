@@ -11,6 +11,8 @@
 // النص القرآني في الصور كما هو، لا يُمسّ؛ تُقاس الصورة
 // الأصلية فقط.
 
+import 'dart:ui' as ui;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -64,9 +66,13 @@ class ReaderScreen extends StatefulWidget {
     super.key,
     this.initialPage = 1,
     this.keywords = qaloonKeywords,
+    this.sizeCopy = QaloonSizeCopy.full,
   });
 
   final int initialPage;
+
+  /// نسخة التكبير المختارة من الرئيسية (أربع نسخ مسماة).
+  final QaloonSizeCopy sizeCopy;
 
   /// شريط الكلمات المفتاحية الأصلي لهذا المصحف بعناصره
   /// وألوانه (قالون: الحرف المخالف لحفص، الإدغام،
@@ -157,10 +163,26 @@ class _ReaderScreenState extends State<ReaderScreen> {
   TransformationController _zoomFor(int page) =>
       _zoomControllers.putIfAbsent(page, TransformationController.new);
 
+  /// فك ترميز الصفحة بمقاس العرض الفعلي لا بمقاس المصدر
+  /// الكامل (2480×3340): فك الصورة الضخمة وتصغيرها كل
+  /// إطار أثناء التقليب كان سبب دوب الفريم. بمقاس الشاشة
+  /// × كثافتها تبقى الحروف حادة والحركة خفيفة 120 فريم.
+  ImageProvider _pageProvider(int page) {
+    final mq = MediaQuery.of(context);
+    final cacheWidth = (mq.size.width * mq.devicePixelRatio).round();
+    return ResizeImage(
+      AssetImage(trialPageAsset(page)),
+      width: cacheWidth,
+      policy: ResizeImagePolicy.fit,
+    );
+  }
+
   void _precacheAround(int page) {
-    for (final p in [page - 1, page, page + 1]) {
+    // صفحتان قبل وبعد جاهزتان مفكوكتين قبل وصول السحب
+    // إليهما، فلا انتظار فك ترميز في منتصف الحركة.
+    for (var p = page - 2; p <= page + 2; p++) {
       if (p >= 1 && p <= trialPageCount) {
-        precacheImage(AssetImage(trialPageAsset(p)), context);
+        precacheImage(_pageProvider(p), context);
       }
     }
   }
@@ -440,7 +462,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
             ),
           ),
           radius: 28,
-          opacity: 0.55,
+          opacity: 0.82,
           rim: GlassRim.topOnly,
         );
       },
@@ -572,6 +594,10 @@ class _ReaderScreenState extends State<ReaderScreen> {
       tint: theme.colorScheme.surface,
       accent: theme.colorScheme.primary,
       secondary: theme.colorScheme.secondary,
+      // بلا تمويه خلفية في القارئ: الشريطان فوق صفحة
+      // تتقلب، وتمويههما كل إطار يقتل الفريمات. الزجاج
+      // الرخيص بنفس الحافة واللمعة أخف بكثير.
+      backdrop: false,
       // اللوحات السفلية مستديرة من الأعلى فقط وملتصقة
       // بحافة الشاشة من الأسفل.
       borderRadius: radius > 0
@@ -773,9 +799,9 @@ class _ReaderScreenState extends State<ReaderScreen> {
                   ),
                 ),
                 child: AuroraBackground(
-                  accent: palette.accent,
-                  secondary: palette.secondary,
-                  intensity: 1.0 + custom.glow * 0.9,
+                  accent: palette.outline,
+                  secondary: palette.card,
+                  intensity: 0.55 + custom.glow * 0.6,
                 ),
               ),
             ),
@@ -807,28 +833,32 @@ class _ReaderScreenState extends State<ReaderScreen> {
                     onPageChanged: _onPageChanged,
                     itemBuilder: (context, index) {
                       final page = index + 1;
-                      return InteractiveViewer(
-                        transformationController: _zoomFor(page),
-                        minScale: 1,
-                        maxScale: 4,
-                        // عند التكبير يتحرك المحتوى، وعند
-                        // الحجم الطبيعي يمر السحب لتقليب
-                        // الصفحات.
-                        panEnabled: page == _page && _currentZoom > 1.01,
-                        onInteractionUpdate: (_) {
-                          if (page == _page) {
-                            _zoomScale.value = _currentZoom.clamp(1.0, 4.0);
-                          }
-                        },
-                        onInteractionEnd: (_) => setState(() {}),
+                      final child = RepaintBoundary(
                         child: _QaloonPageImage(
                           page: page,
+                          provider: _pageProvider(page),
+                          sizeCopy: widget.sizeCopy,
                           emptyBg: emptyBg,
                           ornamentColor: ornamentColor,
                           ornamentOpacity: ornamentOpacity,
                           ornamentStyle: ornamentStyleNotifier.value,
                           keywords: showStrip ? widget.keywords : null,
                         ),
+                      );
+                      // الصفحات المجاورة صورة ساكنة خفيفة
+                      // بلا عارض تفاعلي؛ التفاعل للصفحة
+                      // الحالية وحدها.
+                      if (page != _page) return child;
+                      return InteractiveViewer(
+                        transformationController: _zoomFor(page),
+                        minScale: 1,
+                        maxScale: 4,
+                        panEnabled: _currentZoom > 1.01,
+                        onInteractionUpdate: (_) {
+                          _zoomScale.value = _currentZoom.clamp(1.0, 4.0);
+                        },
+                        onInteractionEnd: (_) => setState(() {}),
+                        child: child,
                       );
                     },
                   ),
@@ -878,11 +908,16 @@ class _ReaderScreenState extends State<ReaderScreen> {
                                   ),
                                 ),
                                 if (showRiwaya)
-                                  Text(
-                                    'قالون عن نافع — الجزء الأول',
-                                    style: TextStyle(
-                                        color: chromeFg.withValues(alpha: 0.85),
-                                        fontSize: 13),
+                                  FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    child: Text(
+                                      'قالون — الجزء الأول • ${widget.sizeCopy.label}',
+                                      maxLines: 1,
+                                      style: TextStyle(
+                                          color:
+                                              chromeFg.withValues(alpha: 0.85),
+                                          fontSize: 12.5),
+                                    ),
                                   ),
                               ],
                             ),
@@ -1022,6 +1057,8 @@ class _ReaderScreenState extends State<ReaderScreen> {
 class _QaloonPageImage extends StatelessWidget {
   const _QaloonPageImage({
     required this.page,
+    required this.provider,
+    required this.sizeCopy,
     required this.emptyBg,
     required this.ornamentColor,
     required this.ornamentOpacity,
@@ -1030,6 +1067,12 @@ class _QaloonPageImage extends StatelessWidget {
   });
 
   final int page;
+
+  /// الصورة مفكوكة بمقاس العرض (لا المصدر الضخم).
+  final ImageProvider provider;
+
+  /// نسخة التكبير المختارة.
+  final QaloonSizeCopy sizeCopy;
   final Color emptyBg;
   final Color ornamentColor;
   final double ornamentOpacity;
@@ -1047,12 +1090,13 @@ class _QaloonPageImage extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, constraints) {
         final area = constraints.biggest;
-        final display = qaloonPageDisplaySize(area);
+        final display = qaloonPageDisplaySizeFor(area, sizeCopy);
         final topBand =
             ((area.height - display.height) / 2).clamp(0.0, area.height);
         final bottomBand =
             (area.height - display.height - topBand).clamp(0.0, area.height);
         final pageLeft = (area.width - display.width) / 2;
+        final pageTop = (area.height - display.height) / 2;
         return Stack(
           fit: StackFit.expand,
           children: [
@@ -1085,15 +1129,40 @@ class _QaloonPageImage extends StatelessWidget {
                   style: ornamentStyle,
                 ),
               ),
+            // نسخة البلر وحدها: نسخة مموهة من الصفحة
+            // نفسها حولها كمرآة، ثابتة بحد إعادة رسم
+            // ومفكوكة صغيرة فلا تكلف إطارات التقليب.
+            if (sizeCopy.hasBlur)
+              Positioned.fill(
+                child: RepaintBoundary(
+                  child: Transform.scale(
+                    scale: 1.12,
+                    child: ImageFiltered(
+                      imageFilter:
+                          ui.ImageFilter.blur(sigmaX: 26, sigmaY: 26),
+                      child: Image(
+                        image: ResizeImage(
+                          AssetImage(trialPageAsset(page)),
+                          width: 430,
+                          policy: ResizeImagePolicy.fit,
+                        ),
+                        fit: BoxFit.cover,
+                        gaplessPlayback: true,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
             Center(
-              child: Image.asset(
-                trialPageAsset(page),
+              child: Image(
+                image: provider,
                 key: ValueKey<String>('qaloon-page-$page'),
                 width: display.width,
                 height: display.height,
                 // الحجم بنفس نسبة المصدر الكاملة تمامًا
-                // (الإطار كله) فلا قصّ ولا مطّ.
+                // فلا مطّ أبدًا.
                 fit: BoxFit.fill,
+                filterQuality: FilterQuality.medium,
                 gaplessPlayback: true,
                 errorBuilder: (context, error, stack) => Center(
                   child: Text('تعذّر تحميل صفحة $page',
@@ -1108,7 +1177,7 @@ class _QaloonPageImage extends StatelessWidget {
               Positioned(
                 left: pageLeft + display.width * 0.07,
                 width: display.width * 0.86,
-                top: topBand + display.height * 0.795,
+                top: pageTop + display.height * 0.795,
                 child: _KeywordsStripView(
                   items: keywords!,
                   pageWidth: display.width,

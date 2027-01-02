@@ -339,7 +339,10 @@ class _GlassEdgePainter extends CustomPainter {
       ..lineTo(size.width * 0.30, size.height + 20)
       ..lineTo(size.width * -0.04, size.height + 20)
       ..close();
-    canvas.drawPath(band, gloss);
+    // اللمعة القطرية للأسطح العائمة وحدها؛ على الدرج
+    // والأشرطة الملتصقة بأطراف الشاشة كانت تبدو خطًا
+    // أبيض معووجًا نازلًا على الطرف.
+    if (rim == GlassRim.all) canvas.drawPath(band, gloss);
 
     // ظل داخلي سفلي يعطي السطح سمكًا وعمقًا.
     final bottomShade = Paint()
@@ -458,7 +461,7 @@ class GlassCard extends StatelessWidget {
           accent: scheme.primary,
           secondary: scheme.secondary,
           radius: radius,
-          opacity: 0.62,
+          opacity: 0.80,
           shadowStrength: 0.38,
           backdrop: false,
           child: Material(
@@ -681,15 +684,15 @@ class _AuroraPainter extends CustomPainter {
     final w = size.width, h = size.height;
     final tertiary = Color.lerp(accent, secondary, 0.5)!;
     // بقع مشبعة قوية: هي ما ينكسر في الزجاج فيُرى أثره.
-    _orb(canvas, Offset(w * 0.95, h * 0.0), w * 0.80, accent, 0.28);
-    _orb(canvas, Offset(w * 0.0, h * 0.34), w * 0.85, secondary, 0.40);
-    _orb(canvas, Offset(w * 0.85, h * 0.72), w * 0.85, tertiary, 0.30);
-    _orb(canvas, Offset(w * 0.08, h * 1.02), w * 0.85, accent, 0.26);
-    _orb(canvas, Offset(w * 0.55, h * 0.48), w * 0.62, secondary, 0.16);
+    _orb(canvas, Offset(w * 0.95, h * 0.0), w * 0.80, accent, 0.16);
+    _orb(canvas, Offset(w * 0.0, h * 0.34), w * 0.85, secondary, 0.20);
+    _orb(canvas, Offset(w * 0.85, h * 0.72), w * 0.85, tertiary, 0.15);
+    _orb(canvas, Offset(w * 0.08, h * 1.02), w * 0.85, accent, 0.06);
+    _orb(canvas, Offset(w * 0.55, h * 0.48), w * 0.62, secondary, 0.08);
     // أشرطة شفق مائلة.
-    _ribbon(canvas, size, 0.20, -0.42, accent, 0.13);
-    _ribbon(canvas, size, 0.62, -0.42, secondary, 0.11);
-    _ribbon(canvas, size, 0.90, -0.42, tertiary, 0.09);
+    _ribbon(canvas, size, 0.20, -0.42, accent, 0.06);
+    _ribbon(canvas, size, 0.62, -0.42, secondary, 0.05);
+    _ribbon(canvas, size, 0.90, -0.42, tertiary, 0.04);
     // تعتيم حواف يركّز الضوء في الوسط كإضاءة مسرح.
     final vignette = Paint()
       ..shader = RadialGradient(

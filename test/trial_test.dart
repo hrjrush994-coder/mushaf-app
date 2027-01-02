@@ -15,6 +15,7 @@ import 'package:mushaf/screens/reader_screen.dart';
 import 'package:mushaf/screens/settings_screen.dart';
 import 'package:mushaf/ui/liquid_glass.dart';
 import 'package:mushaf/ui/premium.dart';
+import 'package:mushaf/ui/splash.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 Widget _wrap(Widget child) {
@@ -75,15 +76,20 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('نافع المدني'), findsOneWidget);
-    expect(find.text('قالون عن نافع'), findsNothing);
+    expect(find.textContaining('نسخ التكبير'), findsNothing);
 
     await tester.tap(find.text('نافع المدني'));
     await tester.pumpAndSettle();
 
-    expect(find.text('قالون عن نافع'), findsOneWidget);
+    expect(find.textContaining('نسخ التكبير'), findsOneWidget);
+    for (final copy in QaloonSizeCopy.values) {
+      expect(find.text(copy.label), findsOneWidget, reason: copy.label);
+    }
     expect(find.text('ورش عن نافع'), findsOneWidget);
     expect(find.text('غير متاح في النسخة التجريبية'), findsOneWidget);
 
+    await tester.ensureVisible(find.text('ورش عن نافع'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('ورش عن نافع'));
     await tester.pumpAndSettle();
     expect(find.textContaining('ورش غير متاح في التجريبي'), findsOneWidget);
@@ -130,7 +136,7 @@ void main() {
     await tester.tap(find.text('عام'));
     await tester.pumpAndSettle();
     expect(find.text('عند فتح التطبيق'), findsOneWidget);
-    expect(find.textContaining('2.15.5-trial'), findsWidgets);
+    expect(find.textContaining('2.15.6-trial'), findsWidgets);
   });
 
   testWidgets('reader: shawahid word + original bottom zoom bar',
@@ -428,16 +434,63 @@ void main() {
     expect(find.textContaining('شريط قالون الأصلي'), findsOneWidget);
   });
 
-  test('night themes: nine palettes, new sapphire/amethyst/aurora', () {
-    expect(darkPalettes.length, 9);
-    expect(darkPalettes.map((p) => p.id).toSet().length, 9);
-    for (final id in ['sapphire', 'amethyst', 'aurora']) {
-      expect(darkPaletteById(id).id, id);
+  test('night themes: five calm palettes only', () {
+    expect(darkPalettes.length, 5);
+    expect(darkPalettes.map((p) => p.label).toList(),
+        ['بني دافئ', 'أزرق وذهبي', 'أخضر غامق', 'رمادي هادئ', 'عنابي هادئ']);
+    // ترحيل الثيمات القديمة لأقرب ثيم هادئ.
+    expect(darkPaletteById('aurora').id, 'sapphire');
+    expect(darkPaletteById('amethyst').id, 'burgundy');
+    expect(darkPaletteById('petrol').id, 'emerald');
+    // تدرج كل ثيم من عائلة لونه: درجات الخلفية والسطح
+    // والبطاقة متقاربة الصبغة، والنص واضح التباين.
+    for (final palette in darkPalettes) {
+      final hues = [palette.bg, palette.surface, palette.card]
+          .map((c) => HSLColor.fromColor(c).hue)
+          .toList();
+      for (final hue in hues) {
+        var diff = (hue - hues.first).abs();
+        if (diff > 180) diff = 360 - diff;
+        expect(diff, lessThan(28), reason: palette.label);
+      }
+      expect(palette.onSurface.computeLuminance(), greaterThan(0.75),
+          reason: palette.label);
+      expect(palette.bg.computeLuminance(), lessThan(0.03),
+          reason: palette.label);
     }
-    // تخصيص كل ثيم يبقى مستقلًا.
-    final custom = effectiveDarkPalette(
-        darkPaletteById('aurora'), const ThemeCustom(glow: 0.5));
-    expect(custom.id, 'aurora');
+  });
+
+  test('qaloon size copies: four named, one blur, fill height', () {
+    expect(QaloonSizeCopy.values.length, 4);
+    expect(QaloonSizeCopy.values.where((c) => c.hasBlur).length, 1);
+    const area = Size(430, 743);
+    final full = qaloonPageDisplaySizeFor(area, QaloonSizeCopy.full);
+    expect(full.width, 430);
+    final medium = qaloonPageDisplaySizeFor(area, QaloonSizeCopy.medium);
+    expect(medium.width, greaterThan(full.width));
+    expect(medium.height, greaterThan(full.height));
+    final fill = qaloonPageDisplaySizeFor(area, QaloonSizeCopy.fillHeight);
+    expect(fill.height, 743);
+    expect(fill.width, greaterThan(430));
+    for (final copy in QaloonSizeCopy.values) {
+      final size = qaloonPageDisplaySizeFor(area, copy);
+      expect(size.width / size.height, closeTo(qaloonPageDisplayAspect, 1e-9),
+          reason: copy.label);
+    }
+  });
+
+  testWidgets('splash: logo and verse word by word, then done',
+      (tester) async {
+    var done = false;
+    await tester.pumpWidget(_wrap(RattelSplash(onDone: () => done = true)));
+    await tester.pump();
+    expect(find.byKey(const ValueKey<String>('splash-logo')), findsOneWidget);
+    for (final word in splashVerseWords) {
+      expect(find.text(word), findsOneWidget);
+    }
+    expect(done, isFalse);
+    await tester.pump(splashDuration + const Duration(milliseconds: 100));
+    expect(done, isTrue);
   });
 
   test('liquid glass filter saturates and blurs', () {
@@ -502,10 +555,10 @@ void main() {
       (tester) async {
     SharedPreferences.setMockInitialValues(<String, Object>{
       'dark_mode': true,
-      'dark_palette': 'aurora',
+      'dark_palette': 'sapphire',
     });
     darkModeNotifier.value = true;
-    darkPaletteNotifier.value = darkPaletteById('aurora');
+    darkPaletteNotifier.value = darkPaletteById('sapphire');
     addTearDown(() {
       darkModeNotifier.value = false;
       darkPaletteNotifier.value = darkPalettes.first;
@@ -584,32 +637,12 @@ void main() {
     expect(fab.foregroundColor, Colors.white);
   });
 
-  test('ornament styles: six calm options, ids round-trip', () {
-    expect(OrnamentStyle.values.length, 6);
-    expect(OrnamentStyle.values.map((s) => s.id).toSet().length, 6);
-    for (final style in OrnamentStyle.values) {
-      expect(OrnamentStyle.fromId(style.id), style);
-    }
+  test('ornaments removed: stars fixed, old styles migrate', () {
+    expect(OrnamentStyle.values, [OrnamentStyle.stars, OrnamentStyle.none]);
+    expect(OrnamentStyle.fromId('khatam'), OrnamentStyle.stars);
+    expect(OrnamentStyle.fromId('arabesque'), OrnamentStyle.stars);
+    expect(OrnamentStyle.fromId('none'), OrnamentStyle.none);
     expect(OrnamentStyle.fromId(null), OrnamentStyle.stars);
-    expect(OrnamentStyle.fromId('غير معروف'), OrnamentStyle.stars);
-  });
-
-  testWidgets('ornament picker previews, picks and persists', (tester) async {
-    await tester.pumpWidget(_wrap(const Scaffold(
-      body: SingleChildScrollView(child: OrnamentStylePicker()),
-    )));
-    await tester.pumpAndSettle();
-    for (final style in OrnamentStyle.values) {
-      expect(find.text(style.label), findsOneWidget);
-    }
-    await tester.tap(find.text('أرابيسك'));
-    await tester.pumpAndSettle();
-    expect(ornamentStyleNotifier.value, OrnamentStyle.arabesque);
-    expect(await UiPrefsStore.ornamentStyle(), OrnamentStyle.arabesque);
-    await tester.tap(find.text('بدون زخارف'));
-    await tester.pumpAndSettle();
-    expect(ornamentStyleNotifier.value, OrnamentStyle.none);
-    expect(await UiPrefsStore.ornamentStyle(), OrnamentStyle.none);
   });
 
   testWidgets('ornament overlay none paints nothing', (tester) async {

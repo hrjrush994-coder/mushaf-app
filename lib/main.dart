@@ -1,4 +1,4 @@
-// رَتِّل-تجريبي 2.15.5-trial: نسخة خفيفة لتجربة التفاعلات
+// رَتِّل-تجريبي 2.15.6-trial: نسخة خفيفة لتجربة التفاعلات
 // الجديدة — نافع (قالون، الجزء الأول) فقط. الثيمات والخلفية
 // كما في الأساسية: النجوم/البلر خلف الواجهة فقط، وصفحة
 // المصحف بيضاء دائمًا لا يمسّها ثيم.
@@ -13,6 +13,7 @@ import 'screens/home_screen.dart';
 import 'screens/reader_screen.dart';
 import 'screens/settings_screen.dart';
 import 'ui/liquid_glass.dart';
+import 'ui/splash.dart';
 
 final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
 
@@ -32,10 +33,17 @@ class MushafApp extends StatefulWidget {
 }
 
 class _MushafAppState extends State<MushafApp> {
+  bool _splashDone = false;
+
   @override
   void initState() {
     super.initState();
     UiPrefsStore.load();
+  }
+
+  void _onSplashDone() {
+    if (!mounted || _splashDone) return;
+    setState(() => _splashDone = true);
     _maybeOpenLastPosition();
   }
 
@@ -112,6 +120,11 @@ class _MushafAppState extends State<MushafApp> {
                                     ),
                                   ),
                                   scaled,
+                                  if (!_splashDone)
+                                    Positioned.fill(
+                                      child:
+                                          RattelSplash(onDone: _onSplashDone),
+                                    ),
                                 ]);
                               }
                               // الزخارف المختارة في الخلفية فقط
@@ -168,9 +181,12 @@ class _MushafAppState extends State<MushafApp> {
                                   if (dark)
                                     Positioned.fill(
                                       child: AuroraBackground(
-                                        accent: palette.accent,
-                                        secondary: palette.secondary,
-                                        intensity: 1.0 + custom.glow * 0.9,
+                                        // توهّج من عائلة لون
+                                        // الثيم نفسه فقط، لا
+                                        // لون دخيل في التدرج.
+                                        accent: palette.outline,
+                                        secondary: palette.card,
+                                        intensity: 0.55 + custom.glow * 0.6,
                                       ),
                                     ),
                                   Positioned.fill(child: ornaments),
@@ -179,13 +195,20 @@ class _MushafAppState extends State<MushafApp> {
                               return Stack(
                                 children: [
                                   // الخلفية كلها (تدرّج وتوهّج
-                                  // وزخارف) ثابتة: حدّ إعادة رسم
+                                  // ونجوم) ثابتة: حدّ إعادة رسم
                                   // يحفظ صورتها فلا تُعاد مع كل
                                   // إطار تمرير أو حركة فوقها.
                                   Positioned.fill(
                                     child: RepaintBoundary(child: background),
                                   ),
                                   scaled,
+                                  // شاشة البداية فوق الكل أول
+                                  // 3.6 ثانية ثم تبهت وتختفي.
+                                  if (!_splashDone)
+                                    Positioned.fill(
+                                      child:
+                                          RattelSplash(onDone: _onSplashDone),
+                                    ),
                                 ],
                               );
                             },
@@ -623,15 +646,13 @@ ThemeData _darkTheme(DarkPalette palette,
     // زر عائم هادئ فاخر ليلًا: سطح عميق ملوّن بلمسة من
     // لون الثيم ونص وحدّ بلونه، لا كتلة مضيئة صارخة.
     floatingActionButtonTheme: FloatingActionButtonThemeData(
-      backgroundColor: Color.alphaBlend(
-        accent.withValues(alpha: 0.16),
-        surface,
-      ),
-      foregroundColor: accent,
+      // «أكمل القراءة» بلون الثيم نفسه، لا لون موحد.
+      backgroundColor: accent,
+      foregroundColor: bg,
       elevation: 6 + custom.glow * 14,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(20),
-        side: BorderSide(color: accent.withValues(alpha: 0.55)),
+        side: BorderSide(color: Colors.white.withValues(alpha: 0.35)),
       ),
     ),
     progressIndicatorTheme: ProgressIndicatorThemeData(color: accent),

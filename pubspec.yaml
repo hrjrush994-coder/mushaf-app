@@ -1,7 +1,7 @@
 name: mushaf
 description: 'رَتِّل-تجريبي — نسخة تجريبية خفيفة، نافع (قالون، الجزء الأول) لتجربة التفاعلات الجديدة.'
 publish_to: 'none'
-version: 2.15.5+36
+version: 2.15.6+37
 
 environment:
   sdk: ^3.5.0
