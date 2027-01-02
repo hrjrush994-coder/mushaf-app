@@ -125,28 +125,103 @@ void main() {
     await tester.tap(find.text('عام'));
     await tester.pumpAndSettle();
     expect(find.text('عند فتح التطبيق'), findsOneWidget);
-    expect(find.textContaining('2.15.1-trial'), findsWidgets);
+    expect(find.textContaining('2.15.2-trial'), findsWidgets);
   });
 
-  testWidgets('reader shows page, chrome toggles on tap', (tester) async {
+  testWidgets('reader: shawahid word + original bottom zoom bar',
+      (tester) async {
     await tester.pumpWidget(_wrap(const ReaderScreen(initialPage: 3)));
     await tester.pumpAndSettle();
 
-    expect(find.text('صفحة 3 من 21'), findsOneWidget);
     expect(find.text('سورة البقرة'), findsOneWidget);
-    expect(find.byType(Image), findsWidgets);
+    // «الشواهد» مكتوبة أعلى الشاشة كما في الأساسية.
+    expect(find.text('الشواهد'), findsOneWidget);
+    // الشريط السفلي الأصلي: سهمي تقليب، ملء شاشة، تكبير،
+    // مؤشر زوم، تصغير، وقبة سهم القائمة الأوسط. لا كبسولة
+    // رقم صفحة ولا مؤشر تنقل بين الصفحات.
+    expect(find.byIcon(Icons.chevron_right), findsOneWidget);
+    expect(find.byIcon(Icons.chevron_left), findsOneWidget);
+    expect(find.byIcon(Icons.fullscreen), findsOneWidget);
+    expect(find.byIcon(Icons.zoom_in), findsOneWidget);
+    expect(find.byIcon(Icons.zoom_out), findsOneWidget);
+    expect(find.byIcon(Icons.keyboard_arrow_up), findsOneWidget);
+    expect(find.text('صفحة 3 من 21'), findsNothing);
+    final slider = tester.widget<Slider>(find.byType(Slider));
+    expect(slider.min, 1.0);
+    expect(slider.max, 4.0);
+    expect(slider.divisions, isNull);
+    expect(slider.value, 1.0);
 
     // لمس الصفحة يخفي الشريطين ثم يعيدهما.
     await tester.tapAt(const Offset(200, 300));
     await tester.pumpAndSettle();
     final bottomBar = tester.widget<AnimatedPositioned>(
-      find.byType(AnimatedPositioned).last,
+      find
+          .ancestor(
+              of: find.byType(Slider),
+              matching: find.byType(AnimatedPositioned))
+          .first,
     );
     expect(bottomBar.bottom, lessThan(0));
 
     await tester.tapAt(const Offset(200, 300));
     await tester.pumpAndSettle();
-    expect(find.text('صفحة 3 من 21'), findsOneWidget);
+    expect(find.text('الشواهد'), findsOneWidget);
+  });
+
+  testWidgets('reader flip arrows keep zoom, dome opens quick menu',
+      (tester) async {
+    await tester.pumpWidget(_wrap(const ReaderScreen(initialPage: 3)));
+    await tester.pumpAndSettle();
+
+    // التكبير بالزرار: 1 -> 1.5 كما في الأساسية (+0.5).
+    await tester.tap(find.byIcon(Icons.zoom_in));
+    await tester.pumpAndSettle();
+    expect(tester.widget<Slider>(find.byType(Slider)).value, 1.5);
+
+    // سهم التالية يقلب ويحفظ نفس الزوم على الصفحة الجديدة.
+    await tester.tap(find.byIcon(Icons.chevron_left));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey<String>('qaloon-page-4')), findsWidgets);
+    expect(tester.widget<Slider>(find.byType(Slider)).value, 1.5);
+
+    // سهم السابقة يرجع.
+    await tester.tap(find.byIcon(Icons.chevron_right));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey<String>('qaloon-page-3')), findsWidgets);
+
+    // التصغير يعيد الزوم لواحد كما في الأساسية.
+    await tester.tap(find.byIcon(Icons.zoom_out));
+    await tester.pumpAndSettle();
+    expect(tester.widget<Slider>(find.byType(Slider)).value, 1.0);
+
+    // قبة السهم الأوسط تفتح قائمة التنقل السريع.
+    await tester.tap(find.byIcon(Icons.keyboard_arrow_up));
+    await tester.pumpAndSettle();
+    expect(find.text('القائمة الرئيسية'), findsOneWidget);
+    expect(find.text('سورة أخرى'), findsOneWidget);
+    expect(find.text('الانتقال إلى صفحة'), findsOneWidget);
+  });
+
+  testWidgets('fullscreen exits only via its button', (tester) async {
+    await tester.pumpWidget(_wrap(const ReaderScreen(initialPage: 3)));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byIcon(Icons.fullscreen));
+    await tester.pumpAndSettle();
+    // زرار الخروج الدائري أسفل اليمين (وشريط الزوم مخفي
+    // بشارته نفسها في الشجرة).
+    expect(find.byIcon(Icons.fullscreen_exit), findsWidgets);
+
+    // ضغطة الصفحة لا تخرج من ملء الشاشة.
+    await tester.tapAt(const Offset(200, 300));
+    await tester.pumpAndSettle();
+    expect(find.byIcon(Icons.fullscreen_exit), findsWidgets);
+
+    await tester.tap(find.byIcon(Icons.fullscreen_exit).last);
+    await tester.pumpAndSettle();
+    expect(find.byIcon(Icons.fullscreen), findsOneWidget);
+    expect(find.text('الشواهد'), findsOneWidget);
   });
 
   testWidgets('dark mode toggle in appearance applies', (tester) async {
@@ -247,95 +322,104 @@ void main() {
     expect(find.text('الرئيسية'), findsOneWidget);
   });
 
-  test('qaloon page geometry: proportional, crop keeps all ink', () {
-    // القصّ يحتوي حبر المحتوى المقيس في الصفحات الـ21
-    // (0.0653–0.9351 × 0.0308–0.9656) بهامش آمن.
-    expect(qaloonPageCrop.left, lessThan(0.0653));
-    expect(qaloonPageCrop.right, greaterThan(0.9351));
-    expect(qaloonPageCrop.top, lessThan(0.0308));
-    expect(qaloonPageCrop.bottom, greaterThan(0.9656));
-    // بين شريطي آيفون 14 برو ماكس تقريبًا: تملأ العرض
-    // وطولها أكبر من العرض القديم ملء الشاشة (579) بلا مطّ.
-    final size = qaloonPageDisplaySize(const Size(430, 683));
+  test('qaloon page geometry: full frame, no crop, width-sized', () {
+    // الصورة كلها معروضة: الإطار الأخضر بكامله بلا قصّ.
+    expect(qaloonPageFullRect, const Rect.fromLTRB(0, 0, 1, 1));
+    expect(qaloonPageDisplayAspect, 2480 / 3340);
+    // بين شريطي آيفون 14 برو ماكس تقريبًا: بعرض الشاشة
+    // وطول تناسبي كامل الإطار، ويبقى فراغ أعلى/أسفل.
+    final size = qaloonPageDisplaySize(const Size(430, 743));
     expect(size.width, 430);
-    expect(size.height, greaterThan(610));
+    expect(size.height, closeTo(430 * 3340 / 2480, 0.01));
+    expect(size.height, lessThan(743));
     expect(size.width / size.height, closeTo(qaloonPageDisplayAspect, 1e-9));
-    // مساحة قصيرة: يقيّدها الطول وتبقى النسبة نفسها.
+    // مساحة أقصر من طول الصفحة: تُصغَّر تناسبيًا حتى
+    // يظهر الإطار كاملًا، فلا قصّ أبدًا.
     final short = qaloonPageDisplaySize(const Size(430, 500));
     expect(short.height, 500);
+    expect(short.width, lessThan(430));
     expect(short.width / short.height, closeTo(qaloonPageDisplayAspect, 1e-9));
   });
 
-  testWidgets('reader page fills width between bars, enlarged', (tester) async {
+  test('qaloon keywords are his own original three items', () {
+    // من تعريف مصحف قالون في مصدره: وردي للمخالف لحفص،
+    // أزرق للإدغام، أحمر للإمالة — لا عناصر ورش.
+    expect(qaloonKeywords.map((k) => k.label).toList(),
+        ['الحرف المخالف لحفص', 'الإدغام', 'الإمالة']);
+    expect(qaloonKeywords.map((k) => k.colorValue).toList(),
+        [0xFFFE00FE, 0xFF0000FE, 0xFFFE0000]);
+    expect(keywordsStripVisible(true), isTrue);
+    expect(keywordsStripVisible(false), isFalse);
+  });
+
+  testWidgets(
+      'page full width, decoration only in empty space, '
+      'qaloon strip toggles', (tester) async {
     tester.view.physicalSize = const Size(430 * 3, 932 * 3);
     tester.view.devicePixelRatio = 3;
     tester.view.padding = const FakeViewPadding(top: 59 * 3, bottom: 34 * 3);
     addTearDown(tester.view.reset);
+    keywordsShownNotifier.value = true;
     await tester.pumpWidget(_wrap(const ReaderScreen(initialPage: 3)));
     await tester.pumpAndSettle();
 
     final pageRect =
         tester.getRect(find.byKey(const ValueKey<String>('qaloon-page-3')));
+    // كاملة الإطار بعرض الشاشة وطولها التناسبي الكامل.
     expect(pageRect.width, closeTo(430, 1));
-    expect(pageRect.height, greaterThan(610));
-    // داخل المساحة بين الشريطين: أسفل عنوان الشريط العلوي
-    // وأعلى شريط الصفحة/التكبير السفلي.
-    expect(pageRect.top,
-        greaterThanOrEqualTo(tester.getRect(find.text('سورة البقرة')).bottom));
-    expect(pageRect.bottom,
-        lessThanOrEqualTo(tester.getRect(find.text('صفحة 3 من 21')).top));
-    // قالون بلا شريط كلمات أصلًا: لا شريط مفتوحًا أو مغلقًا.
-    expect(find.byKey(const ValueKey<String>('keywords-strip')), findsNothing);
+    expect(pageRect.height, closeTo(430 * 3340 / 2480, 1));
+    expect(pageRect.left, closeTo(0, 1));
+
+    // الزخرفة في شريطي الفراغ أعلى الصفحة وأسفلها فقط:
+    // مستطيلاهما لا يتقاطعان مع مستطيل الصفحة.
+    final topBand =
+        tester.getRect(find.byKey(const ValueKey<String>('reader-empty-top')));
+    final bottomBand = tester
+        .getRect(find.byKey(const ValueKey<String>('reader-empty-bottom')));
+    expect(topBand.height, greaterThan(20));
+    expect(bottomBand.height, greaterThan(20));
+    expect(topBand.bottom, lessThanOrEqualTo(pageRect.top + 0.5));
+    expect(bottomBand.top, greaterThanOrEqualTo(pageRect.bottom - 0.5));
+    expect(topBand.overlaps(pageRect), isFalse);
+    expect(bottomBand.overlaps(pageRect), isFalse);
+
+    // شريط قالون الأصلي ظاهر بخياره المفتوح، بعناصره
+    // الثلاثة داخل فراغ الصفحة أسفل الآيات، بلا عناصر ورش.
+    expect(
+        find.byKey(const ValueKey<String>('keywords-strip')), findsOneWidget);
+    expect(find.text('الحرف المخالف لحفص'), findsOneWidget);
+    expect(find.text('الإدغام'), findsOneWidget);
+    expect(find.text('الإمالة'), findsOneWidget);
+    expect(find.text('مد البدل'), findsNothing);
+    expect(find.text('صلة ميم الجمع'), findsNothing);
+    final stripRect =
+        tester.getRect(find.byKey(const ValueKey<String>('keywords-strip')));
+    expect(stripRect.top, greaterThan(pageRect.top + pageRect.height * 0.7));
+    expect(stripRect.bottom, lessThan(pageRect.bottom));
+
+    // إغلاق الخيار يخفي الشريط، والصفحة كاملة كما هي.
     keywordsShownNotifier.value = false;
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey<String>('keywords-strip')), findsNothing);
-    expect(
-        tester
-            .getRect(find.byKey(const ValueKey<String>('qaloon-page-3')))
-            .height,
-        closeTo(pageRect.height, 1));
-  });
+    final pageAfter =
+        tester.getRect(find.byKey(const ValueKey<String>('qaloon-page-3')));
+    expect(pageAfter.width, closeTo(pageRect.width, 1));
+    expect(pageAfter.height, closeTo(pageRect.height, 1));
 
-  testWidgets('keywords strip mechanism: on shows, off enlarges verses',
-      (tester) async {
-    // شريط افتراضي للاختبار فقط (قالون الحقيقي بلا شريط):
-    // يثبت أن الآلية تعمل لمصحف له شريط أصلي.
-    const strip = KeywordsStrip(
-      asset: 'assets/pages/qaloon-juz1/p03.webp',
-      crop: Rect.fromLTRB(0.1, 0.85, 0.9, 0.95),
-      sourceSize: qaloonPageSourceSize,
-    );
-    expect(qaloonKeywordsStrip, isNull);
-    expect(keywordsStripVisible(qaloonKeywordsStrip, true), isFalse);
-    expect(keywordsStripVisible(strip, true), isTrue);
-    expect(keywordsStripVisible(strip, false), isFalse);
-
+    // فتحه يعيده.
     keywordsShownNotifier.value = true;
-    await tester.pumpWidget(
-        _wrap(const ReaderScreen(initialPage: 3, keywordsStrip: strip)));
     await tester.pumpAndSettle();
     expect(
         find.byKey(const ValueKey<String>('keywords-strip')), findsOneWidget);
-    final withStrip = tester
-        .getRect(find.byKey(const ValueKey<String>('qaloon-page-3')))
-        .height;
-
-    keywordsShownNotifier.value = false;
-    await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey<String>('keywords-strip')), findsNothing);
-    final withoutStrip = tester
-        .getRect(find.byKey(const ValueKey<String>('qaloon-page-3')))
-        .height;
-    expect(withoutStrip, greaterThan(withStrip));
   });
 
-  testWidgets('reading settings explains qaloon has no keywords box',
+  testWidgets('reading settings explains qaloon keywords strip',
       (tester) async {
     await tester.pumpWidget(_wrap(const SettingsScreen()));
     await tester.pumpAndSettle();
     await tester.tap(find.text('المصحف والقراءة'));
     await tester.pumpAndSettle();
     expect(find.text('الكلمات المفتاحية'), findsOneWidget);
-    expect(find.textContaining('قالون الأصلي بلا صندوق'), findsOneWidget);
+    expect(find.textContaining('شريط قالون الأصلي'), findsOneWidget);
   });
 }

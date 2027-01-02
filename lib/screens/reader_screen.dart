@@ -1,8 +1,15 @@
 // قارئ النسخة التجريبية: صفحات قالون — الجزء الأول (21 صفحة
-// WebP بالتصميم النهائي) ملء الشاشة على خلفية بيضاء دائمًا،
-// تقليب بالسحب، لمس لإظهار/إخفاء الشريطين، تكبير بالقرص أو
-// النقرتين أو زراري +/−، علامات أربع، و«الشواهد» لكل صفحة.
-// النص القرآني في الصور كما هو، لا يُمسّ.
+// WebP بالتصميم النهائي) كاملة الإطار الأخضر بلا أي قصّ،
+// بعرض الشاشة وطول تناسبي، والفراغ أعلىها وأسفلها بلون
+// الخلفية المختار مع زخرفة خفيفة في الفراغ فقط لا على
+// الصفحة أبدًا. تقليب بالسحب أو بسهمي الشريط السفلي
+// الأصلي (كما في الأساسية 2.14.1: ربع للتقليب وثلاثة
+// أرباع لملء الشاشة والتكبير ومؤشر الزوم والتصغير، وقبة
+// السهم الأوسط لقائمة التنقل السريع)، لمس لإظهار/إخفاء
+// الشريطين، تكبير بالقرص أو النقرتين، علامات أربع،
+// و«الشواهد» مكتوبة أعلى الشاشة كما في الأساسية.
+// النص القرآني في الصور كما هو، لا يُمسّ؛ تُقاس الصورة
+// الأصلية فقط.
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -12,20 +19,60 @@ import '../data/trial_store.dart';
 import '../ui/premium.dart';
 import 'settings_screen.dart';
 
+/// قبة نصف دائرية لزرار سهم القائمة الأوسط: القوس لأعلى
+/// والقاعدة المسطحة لأسفل تستقر على الخط أعلى الشريط
+/// السفلي بالضبط، لا دائرة كاملة (كما في الأساسية
+/// 2.14.1 حرفيًا).
+class SemicircleDomeBorder extends ShapeBorder {
+  const SemicircleDomeBorder();
+
+  @override
+  EdgeInsetsGeometry get dimensions => EdgeInsets.zero;
+
+  Path _path(Rect rect) {
+    final radius = rect.width / 2;
+    return Path()
+      ..moveTo(rect.left, rect.bottom)
+      ..arcTo(
+        Rect.fromCircle(
+          center: Offset(rect.center.dx, rect.bottom),
+          radius: radius,
+        ),
+        3.141592653589793,
+        3.141592653589793,
+        false,
+      )
+      ..close();
+  }
+
+  @override
+  Path getInnerPath(Rect rect, {TextDirection? textDirection}) => _path(rect);
+
+  @override
+  Path getOuterPath(Rect rect, {TextDirection? textDirection}) => _path(rect);
+
+  @override
+  void paint(Canvas canvas, Rect rect, {TextDirection? textDirection}) {}
+
+  @override
+  ShapeBorder scale(double t) => this;
+}
+
 class ReaderScreen extends StatefulWidget {
   const ReaderScreen({
     super.key,
     this.initialPage = 1,
-    this.keywordsStrip = qaloonKeywordsStrip,
+    this.keywords = qaloonKeywords,
   });
 
   final int initialPage;
 
-  /// شريط الكلمات المفتاحية الأصلي لهذا المصحف، أو null إن
-  /// لم يكن لمصحفه شريط أصلًا (قالون: بلا صندوق أصلًا، فلا
-  /// يُخترع له واحد). الخيار في الإعدادات يُظهره/يخفيه حيث
-  /// يوجد، وعند إخفائه تكبر الآيات في مكانه.
-  final KeywordsStrip? keywordsStrip;
+  /// شريط الكلمات المفتاحية الأصلي لهذا المصحف بعناصره
+  /// وألوانه (قالون: الحرف المخالف لحفص، الإدغام،
+  /// الإمالة — من تعريف مصحفه في مصدره). خيار الإعدادات
+  /// يُظهره في الفراغ أسفل الآيات بين خطّين متوازيين
+  /// ويخفيه بإغلاقه.
+  final List<KeywordItem> keywords;
 
   @override
   State<ReaderScreen> createState() => _ReaderScreenState();
@@ -35,11 +82,18 @@ class _ReaderScreenState extends State<ReaderScreen> {
   late final PageController _pageController;
   late int _page;
   bool _chromeVisible = true;
+  bool _fullScreen = false;
+  bool _quickMenuOpen = false;
+  SystemUiMode? _appliedUiMode;
   final Map<int, TransformationController> _zoomControllers = {};
+
+  /// مقياس الزوم الحالي (1–4 كما في الأساسية) لمؤشر
+  /// الشريط السفلي؛ يتحرك مع القرص والزرارين والمؤشر.
+  final ValueNotifier<double> _zoomScale = ValueNotifier<double>(1.0);
   bool _precached = false;
 
   // ارتفاعا الشريطين مقيسين فعليًا بعد أول إطار: الصفحة
-  // تُعرض مكبَّرة تناسبيًا في المساحة بينهما فقط، والشريطان
+  // كاملة الإطار بعرض الشاشة في المساحة بينهما، والشريطان
   // ثابتان في مكانهما. التقدير الأولي من الحواف الآمنة حتى
   // لا تقفز الصفحة عند القياس.
   final GlobalKey _topBarKey = GlobalKey();
@@ -79,7 +133,14 @@ class _ReaderScreenState extends State<ReaderScreen> {
 
   @override
   void dispose() {
+    if (_fullScreen) {
+      SystemChrome.setEnabledSystemUIMode(
+        SystemUiMode.manual,
+        overlays: SystemUiOverlay.values,
+      );
+    }
     _pageController.dispose();
+    _zoomScale.dispose();
     for (final controller in _zoomControllers.values) {
       controller.dispose();
     }
@@ -99,9 +160,19 @@ class _ReaderScreenState extends State<ReaderScreen> {
 
   void _onPageChanged(int index) {
     final page = index + 1;
+    // أسهم التقليب والسحب يحفظان نفس الزوم على الصفحة
+    // الجديدة كما في الأساسية.
+    final zoom = _currentZoom;
     setState(() => _page = page);
     TrialStore.setLastPage(page);
     _precacheAround(page);
+    if (zoom > 1.01) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _page == page) _setZoom(zoom);
+      });
+    } else {
+      _zoomScale.value = 1.0;
+    }
   }
 
   void _goToPage(int page) {
@@ -115,7 +186,11 @@ class _ReaderScreenState extends State<ReaderScreen> {
 
   double get _currentZoom => _zoomFor(_page).value.getMaxScaleOnAxis();
 
+  /// يضبط الزوم (1–4 كما في الأساسية) حول مركز منطقة
+  /// الصفحة مع الحفاظ على موضع التحريك الحالي، فلا يقفز
+  /// المحتوى أثناء سحب مؤشر الزوم.
   void _setZoom(double scale) {
+    final target = scale.clamp(1.0, 4.0);
     final controller = _zoomFor(_page);
     final size = MediaQuery.sizeOf(context);
     final mq = MediaQuery.of(context);
@@ -123,20 +198,133 @@ class _ReaderScreenState extends State<ReaderScreen> {
     final areaHeight = size.height -
         (_chromeVisible
             ? (_topBarHeight ?? mq.padding.top + 48) +
-                (_bottomBarHeight ?? mq.padding.bottom + 108)
+                (_bottomBarHeight ?? mq.padding.bottom + 50)
             : 0);
     final center = Offset(size.width / 2, areaHeight / 2);
-    // تكبير حول مركز الشاشة.
+    final current = controller.value;
+    final currentScale = current.getMaxScaleOnAxis();
+    final translation = current.getTranslation();
+    final ratio = currentScale <= 0 ? target : target / currentScale;
+    final nextTranslation = Offset(
+      center.dx - (center.dx - translation.x) * ratio,
+      center.dy - (center.dy - translation.y) * ratio,
+    );
     controller.value = Matrix4.identity()
-      ..translateByDouble(
-          center.dx * (1 - scale), center.dy * (1 - scale), 0, 1)
-      ..scaleByDouble(scale, scale, scale, 1);
+      ..translateByDouble(nextTranslation.dx, nextTranslation.dy, 0, 1)
+      ..scaleByDouble(target, target, target, 1);
+    _zoomScale.value = target;
     setState(() {});
   }
 
   void _toggleZoom() {
     HapticFeedback.selectionClick();
-    _setZoom(_currentZoom > 1.05 ? 1.0 : 2.4);
+    _setZoom(_currentZoom > 1.05 ? 1.0 : 2.0);
+  }
+
+  // ---------- وضع ملء الشاشة (كما في الأساسية) ----------
+
+  /// دخول ملء الشاشة من زراره في الشريط السفلي فقط:
+  /// يخفي أشرطة النظام وأشرطة الواجهة معًا.
+  void _enterFullScreen() {
+    setState(() {
+      _fullScreen = true;
+      _chromeVisible = false;
+      _quickMenuOpen = false;
+    });
+    _applyUiMode();
+  }
+
+  /// الخروج من ملء الشاشة من زراره أسفل يمين الشاشة
+  /// فقط؛ ضغطة الصفحة لا تخرج منه.
+  void _exitFullScreen() {
+    if (!_fullScreen) return;
+    setState(() {
+      _fullScreen = false;
+      _chromeVisible = true;
+    });
+    _applyUiMode();
+  }
+
+  void _applyUiMode() {
+    final mode =
+        _fullScreen ? SystemUiMode.immersiveSticky : SystemUiMode.manual;
+    if (_appliedUiMode == mode) return;
+    _appliedUiMode = mode;
+    if (_fullScreen) {
+      SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
+    } else {
+      SystemChrome.setEnabledSystemUIMode(
+        SystemUiMode.manual,
+        overlays: SystemUiOverlay.values,
+      );
+    }
+  }
+
+  /// تنفيذ اختيار من قائمة التنقل السريع (قبة السهم
+  /// الأوسط): القائمة الرئيسية، سورة أخرى، الانتقال إلى
+  /// صفحة — كما في الأساسية، بما يناسب التجريبي (رواية
+  /// واحدة وجزء واحد).
+  void _quickNavAction(String value) {
+    setState(() => _quickMenuOpen = false);
+    switch (value) {
+      case 'home':
+        Navigator.of(context).popUntil((route) => route.isFirst);
+      case 'surah':
+        _showSurahDialog();
+      case 'goto':
+        _showGoToPage();
+    }
+  }
+
+  Future<void> _showSurahDialog() async {
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('اختر سورة'),
+        content: SizedBox(
+          width: double.maxFinite,
+          child: ListView(
+            shrinkWrap: true,
+            children: [
+              ListTile(
+                leading: const CircleAvatar(
+                  backgroundColor: Color(0xFF0B6B4F),
+                  foregroundColor: Colors.white,
+                  child: Text('1'),
+                ),
+                title: const Text('الفاتحة'),
+                subtitle: const Text('مكية • 7 آيات • صفحة 1'),
+                selected: _page <= 1,
+                onTap: () {
+                  Navigator.of(dialogContext).pop();
+                  _goToPage(1);
+                },
+              ),
+              ListTile(
+                leading: const CircleAvatar(
+                  backgroundColor: Color(0xFF0B6B4F),
+                  foregroundColor: Colors.white,
+                  child: Text('2'),
+                ),
+                title: const Text('البقرة'),
+                subtitle: const Text('مدنية • 286 آية • صفحة 2'),
+                selected: _page >= 2,
+                onTap: () {
+                  Navigator.of(dialogContext).pop();
+                  _goToPage(2);
+                },
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('إلغاء'),
+          ),
+        ],
+      ),
+    );
   }
 
   // لمس الصفحة: نقرة واحدة تُظهر/تخفي الشريطين فورًا (بلا
@@ -173,12 +361,20 @@ class _ReaderScreenState extends State<ReaderScreen> {
       _lastTapTime = null;
       _lastTapPos = null;
       // أعد الشريطين كما كانا قبل النقرة الأولى ثم كبّر.
-      setState(() => _chromeVisible = !_chromeVisible);
+      // في ملء الشاشة النقرتان للتكبير فقط، فلا يخرج منه
+      // إلا زراره.
+      if (!_fullScreen) {
+        setState(() => _chromeVisible = !_chromeVisible);
+      }
       _toggleZoom();
     } else {
       _lastTapTime = now;
       _lastTapPos = event.position;
-      setState(() => _chromeVisible = !_chromeVisible);
+      // ضغطة واحدة في ملء الشاشة لا تفعل شيئًا (الخروج
+      // بزراره فقط كما في الأساسية).
+      if (!_fullScreen) {
+        setState(() => _chromeVisible = !_chromeVisible);
+      }
     }
   }
 
@@ -286,14 +482,205 @@ class _ReaderScreenState extends State<ReaderScreen> {
     if (result != null) _goToPage(result);
   }
 
+  /// لوحة قائمة التنقل السريع: تنزلق فوق الشريط السفلي
+  /// بحركة ناعمة عند ضغط قبة السهم الأوسط، وتنزلق مغلقة
+  /// عند ضغطها ثانية (السهم ينقلب معها) — كما في الأساسية.
+  Widget _buildQuickMenuPanel() {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    const items = <(String, IconData, String)>[
+      ('home', Icons.home, 'القائمة الرئيسية'),
+      ('surah', Icons.menu_book, 'سورة أخرى'),
+      ('goto', Icons.pin, 'الانتقال إلى صفحة'),
+    ];
+    return AnimatedSize(
+      duration: const Duration(milliseconds: 320),
+      curve: Curves.easeInOutCubic,
+      alignment: Alignment.bottomCenter,
+      child: !_quickMenuOpen
+          ? const SizedBox(width: double.infinity, height: 0)
+          : Container(
+              width: double.infinity,
+              decoration: BoxDecoration(
+                // معتمة بلون الثيم دائمًا: البلر لا يمس القوائم.
+                color: dark
+                    ? Theme.of(context).colorScheme.surface
+                    : const Color(0xFFF5F5F0),
+                border: Border(
+                  top: BorderSide(
+                    color: dark
+                        ? Theme.of(context).colorScheme.primary
+                        : const Color(0xFF0B6B4F),
+                    width: 1.5,
+                  ),
+                ),
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  for (final (value, icon, label) in items)
+                    ListTile(
+                      dense: true,
+                      leading: Icon(
+                        icon,
+                        color: dark
+                            ? Theme.of(context).colorScheme.primary
+                            : const Color(0xFF0B6B4F),
+                      ),
+                      title: Text(label),
+                      onTap: () => _quickNavAction(value),
+                    ),
+                ],
+              ),
+            ),
+    );
+  }
+
+  /// شريط الزوم السفلي كما في الأساسية 2.14.1 حرفيًا:
+  /// ربع المسافة لزراري التقليب (سهم يمين للسابقة وسهم
+  /// شمال للتالية جنب بعض، بلا رقم صفحة) في ركن لوحدهما،
+  /// وثلاثة أرباعها لملء الشاشة + التكبير + مؤشر الزوم
+  /// المستمر (1–4 بلا تقسيمات) + التصغير (يعيد الزوم
+  /// لواحد). خلفيته فاتحة معتمة وخطه العلوي أخضر بسمك 2
+  /// نهاريًا، وبلون الثيم ليليًا. لا كبسولة رقم صفحة ولا
+  /// مؤشر تنقل بين الصفحات — الانتقال لصفحة من قبة السهم
+  /// الأوسط.
+  Widget _buildBottomControls() {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final green = Theme.of(context).colorScheme.primary;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        _buildQuickMenuPanel(),
+        Container(
+          decoration: BoxDecoration(
+            color: dark
+                ? Theme.of(context).colorScheme.surface
+                : const Color(0xFFF5F5F0),
+            border: Border(
+              top: BorderSide(
+                color: dark
+                    ? Theme.of(context).colorScheme.secondary
+                    : const Color(0xFF0B6B4F),
+                width: 2,
+              ),
+            ),
+          ),
+          padding: const EdgeInsets.symmetric(horizontal: 4),
+          child: SafeArea(
+            top: false,
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      flex: 1,
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          IconButton(
+                            icon: const Icon(Icons.chevron_right),
+                            tooltip: 'الصفحة السابقة',
+                            color: green,
+                            padding: EdgeInsets.zero,
+                            constraints: const BoxConstraints(
+                              minWidth: 40,
+                              minHeight: 40,
+                            ),
+                            onPressed: () => _goToPage(_page - 1),
+                          ),
+                          IconButton(
+                            icon: const Icon(Icons.chevron_left),
+                            tooltip: 'الصفحة التالية',
+                            color: green,
+                            padding: EdgeInsets.zero,
+                            constraints: const BoxConstraints(
+                              minWidth: 40,
+                              minHeight: 40,
+                            ),
+                            onPressed: () => _goToPage(_page + 1),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Expanded(
+                      flex: 3,
+                      child: Row(
+                        children: [
+                          IconButton(
+                            icon: Icon(
+                              _fullScreen
+                                  ? Icons.fullscreen_exit
+                                  : Icons.fullscreen,
+                            ),
+                            tooltip: _fullScreen
+                                ? 'الخروج من ملء الشاشة'
+                                : 'ملء الشاشة',
+                            color: green,
+                            onPressed: _fullScreen
+                                ? _exitFullScreen
+                                : _enterFullScreen,
+                          ),
+                          IconButton(
+                            icon: const Icon(Icons.zoom_in),
+                            tooltip: 'تكبير',
+                            color: green,
+                            onPressed: () => _setZoom(
+                                (_zoomScale.value + 0.5).clamp(1.0, 4.0)),
+                          ),
+                          Expanded(
+                            child: ValueListenableBuilder<double>(
+                              valueListenable: _zoomScale,
+                              builder: (context, scale, _) {
+                                return Slider(
+                                  value: scale.clamp(1.0, 4.0),
+                                  min: 1.0,
+                                  max: 4.0,
+                                  activeColor: green,
+                                  onChanged: _setZoom,
+                                );
+                              },
+                            ),
+                          ),
+                          IconButton(
+                            icon: const Icon(Icons.zoom_out),
+                            tooltip: 'تصغير',
+                            color: green,
+                            onPressed: () => _setZoom(1.0),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final dark = theme.brightness == Brightness.dark;
-    final chromeBg = dark
-        ? theme.colorScheme.surface.withValues(alpha: 0.96)
-        : const Color(0xFF0B6B4F);
+    final chromeBg = dark ? theme.colorScheme.surface : const Color(0xFF0B6B4F);
     final chromeFg = dark ? theme.colorScheme.primary : Colors.white;
+
+    // لون الخلفية المختار للفراغ أعلى الصفحة وأسفلها:
+    // نهاريًا رمادي التطبيق الفاتح، وليليًا لون خلفية
+    // الثيم الليلي المختار بتخصيصه. الزخرفة الخفيفة
+    // (نجوم هادئة) في الفراغ فقط، لا على الصفحة أبدًا.
+    final palette = effectiveDarkPalette(
+      darkPaletteNotifier.value,
+      themeCustomFor(darkPaletteNotifier.value.id),
+    );
+    final custom = themeCustomFor(darkPaletteNotifier.value.id);
+    final emptyBg = dark ? palette.bg : const Color(0xFFF2F3F5);
+    final ornamentColor = dark ? palette.accent : const Color(0xFF0B6B4F);
+    final ornamentOpacity =
+        dark ? (custom.ornaments ? custom.ornamentOpacity : 0.0) : 0.35;
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _measureBars();
@@ -302,22 +689,24 @@ class _ReaderScreenState extends State<ReaderScreen> {
     final topInset =
         _chromeVisible ? (_topBarHeight ?? mq.padding.top + 48) : 0.0;
     final bottomInset =
-        _chromeVisible ? (_bottomBarHeight ?? mq.padding.bottom + 108) : 0.0;
+        _chromeVisible ? (_bottomBarHeight ?? mq.padding.bottom + 50) : 0.0;
 
     return Scaffold(
-      // الصفحة بيضاء دائمًا في الثيمين.
-      backgroundColor: Colors.white,
+      // خلفية الفراغ حول الصفحة بلون الخلفية المختار؛
+      // الصفحة نفسها بيضاء كاملة الإطار كما هي في الثيمين.
+      backgroundColor: emptyBg,
       body: Stack(
         children: [
-          // الصفحة مكبَّرة تناسبيًا (الطول والعرض معًا، بلا
-          // مطّ وبلا قصّ حرف) داخل المساحة بين الشريط العلوي
-          // وشريط التكبير السفلي فقط، فتقلّ المساحة الفارغة
-          // أعلىها وأسفلها والشريطان ثابتان في مكانهما. عند
-          // إخفاء الشريطين باللمس تتسع المنطقة للشاشة كلها
-          // بحركة ناعمة. أسفل الصفحة شريط الكلمات المفتاحية
-          // الأصلي حيث يوجد لمصحفه والخيار مفتوح؛ إغلاقه
-          // يخفيه فتكبر الآيات في مكانه (قالون بلا شريط
-          // أصلًا فلا يظهر شيء والآيات مكبَّرة في الحالين).
+          // الصفحة كاملة الإطار الأخضر بلا أي قصّ، بعرض
+          // الشاشة وطول تناسبي (اختيار يوسف رقم 1)،
+          // متمركزة في المساحة بين الشريطين، والفراغ
+          // أعلىها وأسفلها بلون الخلفية المختار مع زخرفة
+          // خفيفة في الفراغ فقط. عند إخفاء الشريطين باللمس
+          // تتسع المنطقة للشاشة كلها بحركة ناعمة. شريط
+          // الكلمات المفتاحية الأصلي لقالون يظهر في الفراغ
+          // الأبيض أسفل الآيات داخل الإطار بين خطّين
+          // متوازيين فوق رقم الصفحة متى كان خياره مفتوحًا،
+          // ويختفي بإغلاقه.
           AnimatedPadding(
             duration: const Duration(milliseconds: 340),
             curve: premiumCurve,
@@ -325,54 +714,47 @@ class _ReaderScreenState extends State<ReaderScreen> {
             child: ValueListenableBuilder<bool>(
               valueListenable: keywordsShownNotifier,
               builder: (context, keywordsShown, _) {
-                final strip = widget.keywordsStrip;
-                final showStrip = keywordsStripVisible(strip, keywordsShown);
-                return Column(
-                  children: [
-                    Expanded(
-                      child: Listener(
-                        onPointerDown: _onPointerDown,
-                        onPointerUp: _onPointerUp,
-                        onPointerCancel: _onPointerCancel,
-                        child: PageView.builder(
-                          controller: _pageController,
-                          itemCount: trialPageCount,
-                          onPageChanged: _onPageChanged,
-                          itemBuilder: (context, index) {
-                            final page = index + 1;
-                            return ColoredBox(
-                              color: Colors.white,
-                              child: InteractiveViewer(
-                                transformationController: _zoomFor(page),
-                                minScale: 1,
-                                maxScale: 5,
-                                // عند التكبير يتحرك المحتوى، وعند
-                                // الحجم الطبيعي يمرّ السحب لتقليب
-                                // الصفحات.
-                                panEnabled:
-                                    page == _page && _currentZoom > 1.01,
-                                onInteractionEnd: (_) => setState(() {}),
-                                child: _QaloonPageImage(page: page),
-                              ),
-                            );
-                          },
+                final showStrip = keywordsStripVisible(keywordsShown);
+                return Listener(
+                  onPointerDown: _onPointerDown,
+                  onPointerUp: _onPointerUp,
+                  onPointerCancel: _onPointerCancel,
+                  child: PageView.builder(
+                    controller: _pageController,
+                    itemCount: trialPageCount,
+                    onPageChanged: _onPageChanged,
+                    itemBuilder: (context, index) {
+                      final page = index + 1;
+                      return InteractiveViewer(
+                        transformationController: _zoomFor(page),
+                        minScale: 1,
+                        maxScale: 4,
+                        // عند التكبير يتحرك المحتوى، وعند
+                        // الحجم الطبيعي يمر السحب لتقليب
+                        // الصفحات.
+                        panEnabled: page == _page && _currentZoom > 1.01,
+                        onInteractionUpdate: (_) {
+                          if (page == _page) {
+                            _zoomScale.value = _currentZoom.clamp(1.0, 4.0);
+                          }
+                        },
+                        onInteractionEnd: (_) => setState(() {}),
+                        child: _QaloonPageImage(
+                          page: page,
+                          emptyBg: emptyBg,
+                          ornamentColor: ornamentColor,
+                          ornamentOpacity: ornamentOpacity,
+                          keywords: showStrip ? widget.keywords : null,
                         ),
-                      ),
-                    ),
-                    AnimatedSize(
-                      duration: const Duration(milliseconds: 340),
-                      curve: premiumCurve,
-                      alignment: Alignment.topCenter,
-                      child: showStrip
-                          ? _KeywordsStripView(strip: strip!)
-                          : const SizedBox(width: double.infinity),
-                    ),
-                  ],
+                      );
+                    },
+                  ),
                 );
               },
             ),
           ),
-          // الشريط العلوي: خروج، السورة والرواية، الشواهد، العلامات.
+          // الشريط العلوي: خروج، السورة والرواية، «الشواهد»
+          // مكتوبة كما في الأساسية، العلامات.
           AnimatedPositioned(
             duration: const Duration(milliseconds: 340),
             curve: premiumCurve,
@@ -421,11 +803,18 @@ class _ReaderScreenState extends State<ReaderScreen> {
                           ),
                         ),
                       ),
-                      IconButton(
-                        tooltip: 'الشواهد',
-                        icon:
-                            Icon(Icons.auto_stories_outlined, color: chromeFg),
+                      // «الشواهد» مكتوبة أعلى الشاشة كما في
+                      // الأساسية 2.14.1، لا أيقونة وحدها.
+                      TextButton(
                         onPressed: _showShawahid,
+                        child: Text(
+                          'الشواهد',
+                          style: TextStyle(
+                            color: chromeFg,
+                            fontSize: 16,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
                       ),
                       IconButton(
                         tooltip: 'العلامات',
@@ -438,11 +827,12 @@ class _ReaderScreenState extends State<ReaderScreen> {
               ),
             ),
           ),
-          // الشريط السفلي: رقم الصفحة، مؤشر التنقل، التكبير.
+          // الشريط السفلي الأصلي: قائمة التنقل السريع فوق
+          // شريط الزوم (تقليب ربع، زوم ثلاثة أرباع).
           AnimatedPositioned(
             duration: const Duration(milliseconds: 340),
             curve: premiumCurve,
-            bottom: _chromeVisible ? 0 : -160,
+            bottom: _chromeVisible ? 0 : -220,
             left: 0,
             right: 0,
             child: AnimatedOpacity(
@@ -450,203 +840,249 @@ class _ReaderScreenState extends State<ReaderScreen> {
               opacity: _chromeVisible ? 1 : 0,
               child: Material(
                 key: _bottomBarKey,
-                color: chromeBg,
-                elevation: 4,
-                child: SafeArea(
-                  top: false,
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Row(
-                          children: [
-                            PressScale(
-                              pressedScale: 0.92,
-                              onTap: _showGoToPage,
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(
-                                    horizontal: 14, vertical: 6),
-                                decoration: BoxDecoration(
-                                  color: chromeFg.withValues(alpha: 0.16),
-                                  borderRadius: BorderRadius.circular(20),
-                                ),
-                                child: Text(
-                                  'صفحة $_page من $trialPageCount',
-                                  style: TextStyle(
-                                      color: chromeFg,
-                                      fontWeight: FontWeight.bold),
-                                ),
-                              ),
-                            ),
-                            const Spacer(),
-                            IconButton(
-                              tooltip: 'تصغير',
-                              icon: Icon(Icons.zoom_out, color: chromeFg),
-                              onPressed: () => _setZoom(
-                                  (_currentZoom - 0.4).clamp(1.0, 5.0)),
-                            ),
-                            IconButton(
-                              tooltip: 'تكبير',
-                              icon: Icon(Icons.zoom_in, color: chromeFg),
-                              onPressed: () => _setZoom(
-                                  (_currentZoom + 0.4).clamp(1.0, 5.0)),
-                            ),
-                          ],
-                        ),
-                        SliderTheme(
-                          data: SliderThemeData(
-                            activeTrackColor: chromeFg,
-                            inactiveTrackColor: chromeFg.withValues(alpha: 0.3),
-                            thumbColor: chromeFg,
-                            showValueIndicator: ShowValueIndicator.never,
-                          ),
-                          child: Directionality(
-                            // المؤشر يتحرك مع اتجاه القراءة العربي:
-                            // الصفحة الأولى يمينًا.
-                            textDirection: TextDirection.rtl,
-                            child: Slider(
-                              value: _page.toDouble(),
-                              min: 1,
-                              max: trialPageCount.toDouble(),
-                              divisions: trialPageCount - 1,
-                              onChanged: (value) => _goToPage(value.round()),
-                            ),
+                color: Colors.transparent,
+                child: _buildBottomControls(),
+              ),
+            ),
+          ),
+          // سهم القائمة الأوسط: قبة نصف دائرية قاعدتها
+          // المسطحة على الخط أعلى الشريط السفلي بالضبط
+          // (ارتفاع الشريط 48 + حافة الأمان السفلية)، كما
+          // في الأساسية.
+          AnimatedPositioned(
+            duration: const Duration(milliseconds: 340),
+            curve: premiumCurve,
+            left: 0,
+            right: 0,
+            bottom: _chromeVisible ? 47 + mq.padding.bottom : -60,
+            child: AnimatedOpacity(
+              duration: const Duration(milliseconds: 260),
+              opacity: _chromeVisible ? 1 : 0,
+              child: Center(
+                child: Material(
+                  color: dark
+                      ? theme.colorScheme.primary
+                      : const Color(0xFF0B6B4F),
+                  elevation: 3,
+                  clipBehavior: Clip.antiAlias,
+                  shape: const SemicircleDomeBorder(),
+                  child: InkWell(
+                    customBorder: const SemicircleDomeBorder(),
+                    onTap: () =>
+                        setState(() => _quickMenuOpen = !_quickMenuOpen),
+                    child: SizedBox(
+                      width: 56,
+                      height: 28,
+                      child: Align(
+                        alignment: const Alignment(0, 0.55),
+                        child: AnimatedRotation(
+                          turns: _quickMenuOpen ? 0.5 : 0,
+                          duration: const Duration(milliseconds: 320),
+                          curve: Curves.easeInOutCubic,
+                          child: const Icon(
+                            Icons.keyboard_arrow_up,
+                            color: Colors.white,
+                            size: 26,
                           ),
                         ),
-                      ],
+                      ),
                     ),
                   ),
                 ),
               ),
             ),
           ),
+          // زرار الخروج من ملء الشاشة أسفل يمين الشاشة،
+          // وهو وحده مخرج ملء الشاشة؛ ضغطة الصفحة لا
+          // تخرج منه (كما في الأساسية).
+          if (_fullScreen && !_chromeVisible)
+            Positioned(
+              bottom: 16,
+              right: 16,
+              child: SafeArea(
+                top: false,
+                child: Material(
+                  color: Colors.black45,
+                  shape: const CircleBorder(),
+                  child: IconButton(
+                    icon: const Icon(
+                      Icons.fullscreen_exit,
+                      color: Colors.white,
+                    ),
+                    tooltip: 'الخروج من ملء الشاشة',
+                    onPressed: _exitFullScreen,
+                  ),
+                ),
+              ),
+            ),
         ],
       ),
     );
   }
 }
 
-/// صورة مقصوصة عند العرض لمستطيل [crop] (كسور من أبعاد
-/// المصدر) من أصل، بحجم [displaySize] بالضبط: الصورة
-/// الكاملة تُرسم بحجمها التناسبي خلف قصّ، فلا مطّ ولا
-/// تشويه — ما خارج المستطيل لا يظهر فقط.
-class _AssetCropImage extends StatelessWidget {
-  const _AssetCropImage({
-    super.key,
-    required this.asset,
-    required this.crop,
-    required this.sourceSize,
-    required this.displaySize,
-    this.errorText,
+/// صفحة قالون كاملة الإطار الأخضر بلا أي قصّ، بعرض
+/// الشاشة وطول تناسبي، متمركزة في مساحتها بين الشريطين.
+/// الفراغ أعلىها وأسفلها بلون الخلفية المختار مع زخرفة
+/// خفيفة (نجوم هادئة) مرسومة في شريطي الفراغ فقط —
+/// مستطيلا الزخرفة لا يتقاطعان مع مستطيل الصفحة أبدًا،
+/// فلا تظهر نجمة على الصفحة. شريط الكلمات المفتاحية
+/// الأصلي لقالون (عند فتح خياره) في الفراغ الأبيض أسفل
+/// الآيات داخل الإطار، بين خطّين متوازيين فوق رقم
+/// الصفحة. الصورة الأصلية تُقاس فقط، لا يُمس حرف منها.
+class _QaloonPageImage extends StatelessWidget {
+  const _QaloonPageImage({
+    required this.page,
+    required this.emptyBg,
+    required this.ornamentColor,
+    required this.ornamentOpacity,
+    required this.keywords,
   });
 
-  final String asset;
-  final Rect crop;
-  final Size sourceSize;
-  final Size displaySize;
-  final String? errorText;
-
-  @override
-  Widget build(BuildContext context) {
-    final fullWidth = displaySize.width / crop.width;
-    final fullHeight = displaySize.height / crop.height;
-    // محاذاة OverflowBox التي تضع مستطيل القصّ على إطار العرض.
-    final alignX = crop.width >= 1
-        ? 0.0
-        : (2 * crop.left / (1 - crop.width) - 1).clamp(-1.0, 1.0);
-    final alignY = crop.height >= 1
-        ? 0.0
-        : (2 * crop.top / (1 - crop.height) - 1).clamp(-1.0, 1.0);
-    return ClipRect(
-      child: SizedBox(
-        width: displaySize.width,
-        height: displaySize.height,
-        child: OverflowBox(
-          maxWidth: fullWidth,
-          maxHeight: fullHeight,
-          alignment: Alignment(alignX, alignY),
-          child: Image.asset(
-            asset,
-            // الحجم بنفس نسبة المصدر تمامًا فلا مطّ.
-            width: fullWidth,
-            height: fullHeight,
-            fit: BoxFit.fill,
-            gaplessPlayback: true,
-            errorBuilder: errorText == null
-                ? null
-                : (context, error, stack) => Center(
-                      child: Text(errorText!,
-                          style: const TextStyle(color: Colors.black54)),
-                    ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// صفحة قالون مكبَّرة تناسبيًا لتملأ مساحتها بين الشريطين:
-/// يُقصّ عند العرض الإطار الخارجي والهوامش البيضاء فقط
-/// (انظر qaloonPageCrop) فتكبر الآيات طولًا وعرضًا معًا
-/// بلا مطّ وبلا قصّ حرف، وتقلّ الفراغات أعلى/أسفل.
-class _QaloonPageImage extends StatelessWidget {
-  const _QaloonPageImage({required this.page});
-
   final int page;
+  final Color emptyBg;
+  final Color ornamentColor;
+  final double ornamentOpacity;
+
+  /// عناصر شريط الكلمات المفتاحية، أو null عند إغلاق
+  /// خياره فيختفي الشريط.
+  final List<KeywordItem>? keywords;
 
   @override
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
-        final display = qaloonPageDisplaySize(constraints.biggest);
-        return Center(
-          child: _AssetCropImage(
-            key: ValueKey<String>('qaloon-page-$page'),
-            asset: trialPageAsset(page),
-            crop: qaloonPageCrop,
-            sourceSize: qaloonPageSourceSize,
-            displaySize: display,
-            errorText: 'تعذّر تحميل صفحة $page',
-          ),
+        final area = constraints.biggest;
+        final display = qaloonPageDisplaySize(area);
+        final topBand =
+            ((area.height - display.height) / 2).clamp(0.0, area.height);
+        final bottomBand =
+            (area.height - display.height - topBand).clamp(0.0, area.height);
+        final pageLeft = (area.width - display.width) / 2;
+        return Stack(
+          fit: StackFit.expand,
+          children: [
+            ColoredBox(color: emptyBg),
+            // زخرفة الفراغ العلوي فقط.
+            if (topBand > 0.5)
+              Positioned(
+                key: const ValueKey<String>('reader-empty-top'),
+                top: 0,
+                left: 0,
+                right: 0,
+                height: topBand,
+                child: OrnamentOverlay(
+                  color: ornamentColor,
+                  opacity: ornamentOpacity,
+                ),
+              ),
+            // زخرفة الفراغ السفلي فقط.
+            if (bottomBand > 0.5)
+              Positioned(
+                key: const ValueKey<String>('reader-empty-bottom'),
+                bottom: 0,
+                left: 0,
+                right: 0,
+                height: bottomBand,
+                child: OrnamentOverlay(
+                  color: ornamentColor,
+                  opacity: ornamentOpacity,
+                ),
+              ),
+            Center(
+              child: Image.asset(
+                trialPageAsset(page),
+                key: ValueKey<String>('qaloon-page-$page'),
+                width: display.width,
+                height: display.height,
+                // الحجم بنفس نسبة المصدر الكاملة تمامًا
+                // (الإطار كله) فلا قصّ ولا مطّ.
+                fit: BoxFit.fill,
+                gaplessPlayback: true,
+                errorBuilder: (context, error, stack) => Center(
+                  child: Text('تعذّر تحميل صفحة $page',
+                      style: const TextStyle(color: Colors.black54)),
+                ),
+              ),
+            ),
+            // شريط الكلمات المفتاحية الأصلي لقالون في
+            // الفراغ الأبيض أسفل الآيات داخل الإطار، بين
+            // خطّين متوازيين فوق رقم الصفحة.
+            if (keywords != null)
+              Positioned(
+                left: pageLeft + display.width * 0.07,
+                width: display.width * 0.86,
+                top: topBand + display.height * 0.795,
+                child: _KeywordsStripView(
+                  items: keywords!,
+                  pageWidth: display.width,
+                ),
+              ),
+          ],
         );
       },
     );
   }
 }
 
-/// شريط الكلمات المفتاحية الأصلي بين خطّين متوازيين أسفل
-/// الصفحة (كما في الأساسية)، بعرض المنطقة كله وطول تناسبي.
+/// شريط الكلمات المفتاحية بين خطّين متوازيين (بلا صندوق):
+/// كل عنصر نقطة بلونه الأصلي واسم الحكم بجانبها، بترتيب
+/// القراءة العربي من اليمين.
 class _KeywordsStripView extends StatelessWidget {
-  const _KeywordsStripView({required this.strip});
+  const _KeywordsStripView({required this.items, required this.pageWidth});
 
-  final KeywordsStrip strip;
+  final List<KeywordItem> items;
+  final double pageWidth;
 
   @override
   Widget build(BuildContext context) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final width = constraints.maxWidth;
-        final height = width / strip.aspect;
-        const line = Divider(height: 1, thickness: 1, color: Colors.black54);
-        return ColoredBox(
-          color: Colors.white,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              line,
-              _AssetCropImage(
-                key: const ValueKey<String>('keywords-strip'),
-                asset: strip.asset,
-                crop: strip.crop,
-                sourceSize: strip.sourceSize,
-                displaySize: Size(width, height),
+    final fontSize = (pageWidth * 0.038).clamp(11.0, 17.0);
+    final dotSize = (pageWidth * 0.028).clamp(9.0, 14.0);
+    const line = Divider(height: 1, thickness: 1, color: Colors.black54);
+    return ColoredBox(
+      key: const ValueKey<String>('keywords-strip'),
+      color: Colors.white,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          line,
+          Padding(
+            padding: EdgeInsets.symmetric(vertical: fontSize * 0.55),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  for (final item in items)
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Container(
+                          width: dotSize,
+                          height: dotSize,
+                          decoration: BoxDecoration(
+                            color: Color(item.colorValue),
+                            shape: BoxShape.circle,
+                          ),
+                        ),
+                        SizedBox(width: fontSize * 0.4),
+                        Text(
+                          item.label,
+                          style: TextStyle(
+                            fontSize: fontSize,
+                            color: Colors.black87,
+                          ),
+                        ),
+                      ],
+                    ),
+                  const SizedBox(width: 18),
+                ],
               ),
-              line,
-            ],
+            ),
           ),
-        );
-      },
+          line,
+        ],
+      ),
     );
   }
 }
