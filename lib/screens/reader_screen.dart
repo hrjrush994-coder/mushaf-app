@@ -121,6 +121,11 @@ class _ReaderScreenState extends State<ReaderScreen> {
     _pageController = PageController(initialPage: _page - 1);
     TrialStore.setLastPage(_page);
     UiPrefsStore.load();
+    ornamentStyleNotifier.addListener(_onOrnamentStyleChanged);
+  }
+
+  void _onOrnamentStyleChanged() {
+    if (mounted) setState(() {});
   }
 
   @override
@@ -134,6 +139,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
 
   @override
   void dispose() {
+    ornamentStyleNotifier.removeListener(_onOrnamentStyleChanged);
     if (_fullScreen) {
       SystemChrome.setEnabledSystemUIMode(
         SystemUiMode.manual,
@@ -435,6 +441,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
           ),
           radius: 28,
           opacity: 0.55,
+          rim: GlassRim.topOnly,
         );
       },
     );
@@ -458,6 +465,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
         _ShawahidSheet(page: page),
         radius: 28,
         opacity: 0.55,
+        rim: GlassRim.topOnly,
       ),
     );
   }
@@ -546,6 +554,9 @@ class _ReaderScreenState extends State<ReaderScreen> {
                       ),
                   ],
                 ),
+                // ملتصقة بجوانب الشاشة وخطها العلوي
+                // الأصلي موجود: بلا حافة مضيئة.
+                rim: GlassRim.none,
               ),
             ),
     );
@@ -554,7 +565,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
   /// يغلّف سطحًا بـ Liquid Glass في الوضع الليلي وحده؛
   /// نهاريًا يبقى كما في الأساسية حرفيًا.
   Widget _glassWrap(BuildContext context, Widget child,
-      {double radius = 0, double opacity = 0.30}) {
+      {double radius = 0, double opacity = 0.30, GlassRim rim = GlassRim.all}) {
     final theme = Theme.of(context);
     if (theme.brightness != Brightness.dark) return child;
     return LiquidGlass(
@@ -568,6 +579,9 @@ class _ReaderScreenState extends State<ReaderScreen> {
           : BorderRadius.zero,
       opacity: opacity,
       shadow: radius > 0,
+      // الحواف الملتصقة بأطراف الشاشة بلا حافة مضيئة
+      // فلا خطوط بيضاء مربعة عند الأطراف، والداخلية تبقى.
+      rim: rim,
       child: child,
     );
   }
@@ -696,6 +710,10 @@ class _ReaderScreenState extends State<ReaderScreen> {
                 ),
               ),
             ),
+            // ملتصق بأسفل الشاشة وجوانبها وخطه العلوي
+            // الأصلي موجود: بلا حافة مضيئة فلا خطوط
+            // بيضاء عند أطراف الشاشة.
+            rim: GlassRim.none,
           ),
         ),
       ],
@@ -808,6 +826,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
                           emptyBg: emptyBg,
                           ornamentColor: ornamentColor,
                           ornamentOpacity: ornamentOpacity,
+                          ornamentStyle: ornamentStyleNotifier.value,
                           keywords: showStrip ? widget.keywords : null,
                         ),
                       );
@@ -890,6 +909,9 @@ class _ReaderScreenState extends State<ReaderScreen> {
                       ],
                     ),
                   ),
+                  // ملتصق بأعلى الشاشة وجوانبها: الحافة
+                  // على جانبه الداخلي (الأسفل) وحدها.
+                  rim: GlassRim.bottomOnly,
                 ),
               ),
             ),
@@ -1003,6 +1025,7 @@ class _QaloonPageImage extends StatelessWidget {
     required this.emptyBg,
     required this.ornamentColor,
     required this.ornamentOpacity,
+    required this.ornamentStyle,
     required this.keywords,
   });
 
@@ -1010,6 +1033,10 @@ class _QaloonPageImage extends StatelessWidget {
   final Color emptyBg;
   final Color ornamentColor;
   final double ornamentOpacity;
+
+  /// شكل الزخرفة المختار من الإعدادات، في فراغي أعلى
+  /// الصفحة وأسفلها فقط — لا على الصفحة أبدًا.
+  final OrnamentStyle ornamentStyle;
 
   /// عناصر شريط الكلمات المفتاحية، أو null عند إغلاق
   /// خياره فيختفي الشريط.
@@ -1041,6 +1068,7 @@ class _QaloonPageImage extends StatelessWidget {
                 child: OrnamentOverlay(
                   color: ornamentColor,
                   opacity: ornamentOpacity,
+                  style: ornamentStyle,
                 ),
               ),
             // زخرفة الفراغ السفلي فقط.
@@ -1054,6 +1082,7 @@ class _QaloonPageImage extends StatelessWidget {
                 child: OrnamentOverlay(
                   color: ornamentColor,
                   opacity: ornamentOpacity,
+                  style: ornamentStyle,
                 ),
               ),
             Center(

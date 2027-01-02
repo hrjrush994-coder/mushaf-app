@@ -134,16 +134,32 @@ class _HomeScreenState extends State<HomeScreen> {
           _buildMutunTab(context),
         ],
       ),
+      // «أكمل القراءة» وحدها بلا رقم صفحة، بلون هادئ
+      // فاخر: زمردي عميق نهارًا، وسطح عميق بلمسة لون
+      // الثيم ونص بلونه ليلًا — لا نعناعي فاتح.
       floatingActionButton: _tabIndex == 0 && _lastPage != null
-          ? AnimatedScale(
-              scale: 1,
-              duration: const Duration(milliseconds: 360),
-              curve: premiumCurve,
-              child: FloatingActionButton.extended(
-                onPressed: () => _openReader(_lastPage!),
-                icon: const Icon(Icons.play_arrow),
-                label: Text('أكمل القراءة — صفحة $_lastPage'),
+          ? FloatingActionButton.extended(
+              onPressed: () => _openReader(_lastPage!),
+              backgroundColor: theme.brightness == Brightness.dark
+                  ? Color.alphaBlend(
+                      theme.colorScheme.primary.withValues(alpha: 0.16),
+                      theme.colorScheme.surface,
+                    )
+                  : const Color(0xFF0B5C43),
+              foregroundColor: theme.brightness == Brightness.dark
+                  ? theme.colorScheme.primary
+                  : Colors.white,
+              elevation: 4,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(20),
+                side: BorderSide(
+                  color: theme.brightness == Brightness.dark
+                      ? theme.colorScheme.primary.withValues(alpha: 0.55)
+                      : const Color(0xFF0B5C43).withValues(alpha: 0.55),
+                ),
               ),
+              icon: const Icon(Icons.play_arrow),
+              label: const Text('أكمل القراءة'),
             )
           : null,
       floatingActionButtonLocation: FloatingActionButtonLocation.startFloat,
@@ -230,6 +246,12 @@ class _HomeScreenState extends State<HomeScreen> {
               radius: 0,
               opacity: 0.34,
               shadow: false,
+              // الدرج ملتصق بأعلى الشاشة وأسفلها وجانب
+              // فتحه: الحافة المضيئة على جانبه الداخلي
+              // وحده فلا خطوط بيضاء عند أطراف الشاشة.
+              rim: Directionality.of(context) == TextDirection.rtl
+                  ? GlassRim.leftOnly
+                  : GlassRim.rightOnly,
               child: content,
             )
           : content,

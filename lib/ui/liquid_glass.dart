@@ -9,6 +9,17 @@
 // يُستعمل في الثيمات الليلية للأشرطة والقوائم والبطاقات
 // واللوحات فقط — لا يمسّ صفحة المصحف أبدًا، والزخارف
 // تبقى في الخلفية وحدها.
+//
+// أداء 2.15.5: تمويه الخلفية (BackdropFilter) أغلى ما في
+// الواجهة، وكان على كل بطاقة منزلقة بتمويه 26 وتشبيع،
+// فتقطّعت الحركة على آيفون 120Hz. الآن التمويه الحقيقي
+// (مخفّضًا إلى 16) على الأشرطة والعناصر العائمة فقط،
+// والبطاقات المنزلقة زجاج رخيص بلا تمويه: صبغة أعمق
+// قليلًا بنفس الحافة واللمعة، فالمظهر نفسه تقريبًا لأن
+// ما خلفها تدرّج وتوهّج ثابتان، والتمرير ناعم. الحواف
+// الملتصقة بأطراف الشاشة بلا حافة مضيئة (GlassRim) فلا
+// خطوط بيضاء مربعة عند أطراف الشاشة، والحافة تبقى على
+// الجوانب الداخلية التي يحبها يوسف.
 
 import 'dart:ui' as ui;
 
@@ -32,9 +43,9 @@ List<double> saturationMatrix(double s, [double brightness = 1.0]) {
 /// فلتر خلفية الزجاج: تشبيع وإضاءة أولًا ثم تمويه واسع،
 /// فيبدو ما خلف السطح ملوّنًا حيًّا منكسرًا لا مغسولًا.
 ui.ImageFilter liquidGlassFilter({
-  double blur = 26,
-  double saturation = 1.8,
-  double brightness = 1.07,
+  double blur = 16,
+  double saturation = 1.45,
+  double brightness = 1.05,
 }) {
   return ui.ImageFilter.compose(
     outer: ui.ImageFilter.blur(sigmaX: blur, sigmaY: blur),
@@ -42,11 +53,74 @@ ui.ImageFilter liquidGlassFilter({
   );
 }
 
-/// سطح Liquid Glass حقيقي: تمويه وتشبيع للخلفية، صبغة
-/// خفيفة متدرجة، حافة specular، لمعة قطرية، توهّج داخلي.
+/// أيّ حواف السطح تحمل الحافة المضيئة. الحافة الملتصقة
+/// بطرف الشاشة (أعلى الشريط العلوي، أسفل الشريط السفلي،
+/// جوانب الدرج واللوحات كاملة العرض) تُترك بلا حافة فلا
+/// تظهر خطوط بيضاء مربعة عند أطراف الشاشة، والحافة
+/// الداخلية (أسفل الشريط العلوي، جانب الدرج الداخلي،
+/// أعلى اللوحة السفلية) تبقى كما يحبها يوسف.
+class GlassRim {
+  const GlassRim({
+    this.top = true,
+    this.bottom = true,
+    this.left = true,
+    this.right = true,
+  });
+
+  final bool top;
+  final bool bottom;
+  final bool left;
+  final bool right;
+
+  /// كل الحواف: للبطاقات والعناصر العائمة داخل الشاشة.
+  static const GlassRim all = GlassRim();
+
+  /// بلا أي حافة: سطح ملتصق بأطراف الشاشة من كل جهة
+  /// (شريط القارئ السفلي خطّه العلوي الأصلي موجود أصلًا).
+  static const GlassRim none =
+      GlassRim(top: false, bottom: false, left: false, right: false);
+
+  /// الحافة السفلية وحدها: الشريط العلوي الملتصق بأعلى
+  /// الشاشة وجوانبها.
+  static const GlassRim bottomOnly =
+      GlassRim(top: false, left: false, right: false);
+
+  /// الحافة العلوية وحدها: لوحة سفلية كاملة العرض
+  /// ملتصقة بأسفل الشاشة وجوانبها، قوساها العلويان
+  /// مضيئان وجانباها بلا خط.
+  static const GlassRim topOnly =
+      GlassRim(bottom: false, left: false, right: false);
+
+  /// الجانب الأيسر وحده: درج يفتح من اليمين (عربي)
+  /// فجانبه الداخلي هو الأيسر.
+  static const GlassRim leftOnly =
+      GlassRim(top: false, bottom: false, right: false);
+
+  /// الجانب الأيمن وحده: درج يفتح من اليسار.
+  static const GlassRim rightOnly =
+      GlassRim(top: false, bottom: false, left: false);
+
+  @override
+  bool operator ==(Object other) =>
+      other is GlassRim &&
+      other.top == top &&
+      other.bottom == bottom &&
+      other.left == left &&
+      other.right == right;
+
+  @override
+  int get hashCode => Object.hash(top, bottom, left, right);
+}
+
+/// سطح Liquid Glass: صبغة خفيفة متدرجة، حافة specular،
+/// لمعة قطرية، توهّج داخلي، وتمويه وتشبيع حقيقيان
+/// للخلفية متى كان [backdrop] مفتوحًا (الأشرطة والعناصر
+/// العائمة). البطاقات المنزلقة تغلقه وتعمّق صبغتها
+/// قليلًا: نفس المظهر تقريبًا بلا كلفة التمويه كل إطار.
 /// [tint] لون السطح (من الثيم)، و[accent]/[secondary]
 /// لونا اللمعة والحافة. [opacity] صبغة السطح فوق الخلفية
-/// المموّهة — خفيفة (0.24–0.4) حتى يبان الانكسار.
+/// — خفيفة (0.24–0.4) مع التمويه حتى يبان الانكسار،
+/// وأعمق (نحو 0.62) بدونه حتى تبقى النصوص واضحة.
 class LiquidGlass extends StatelessWidget {
   const LiquidGlass({
     super.key,
@@ -56,12 +130,14 @@ class LiquidGlass extends StatelessWidget {
     this.secondary,
     this.radius = 0,
     this.borderRadius,
-    this.blur = 26,
-    this.saturation = 1.8,
+    this.blur = 16,
+    this.saturation = 1.45,
     this.opacity = 0.32,
     this.borderOpacity = 0.55,
     this.shadow = true,
     this.shadowStrength = 1,
+    this.backdrop = true,
+    this.rim = GlassRim.all,
   });
 
   final Widget child;
@@ -73,7 +149,7 @@ class LiquidGlass extends StatelessWidget {
   final double blur;
   final double saturation;
 
-  /// شفافية صبغة السطح فوق الخلفية المموّهة.
+  /// شفافية صبغة السطح فوق الخلفية.
   final double opacity;
   final double borderOpacity;
   final bool shadow;
@@ -81,83 +157,146 @@ class LiquidGlass extends StatelessWidget {
   /// قوة الظل الخارجي (البطاقات أخف من اللوحات العائمة).
   final double shadowStrength;
 
+  /// تمويه الخلفية الحقيقي. يُغلق للبطاقات المنزلقة
+  /// والعناصر شبه المعتمة أصلًا (حبة المفتاح) توفيرًا
+  /// لكلفة كل إطار؛ المظهر يبقى زجاجيًا بالصبغة والحافة.
+  final bool backdrop;
+
+  /// الحواف التي تحمل الحافة المضيئة (انظر [GlassRim]).
+  final GlassRim rim;
+
   @override
   Widget build(BuildContext context) {
     final br = borderRadius ?? BorderRadius.circular(radius);
     final second = secondary ?? accent;
+    final surface = DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: br,
+        gradient: LinearGradient(
+          begin: Alignment.topRight,
+          end: Alignment.bottomLeft,
+          colors: [
+            Color.alphaBlend(
+              Colors.white.withValues(alpha: 0.15),
+              tint.withValues(alpha: opacity * 0.72),
+            ),
+            tint.withValues(alpha: opacity),
+            Color.alphaBlend(
+              second.withValues(alpha: 0.20),
+              tint.withValues(alpha: (opacity + 0.10).clamp(0.0, 1.0)),
+            ),
+          ],
+          stops: const [0, 0.45, 1],
+        ),
+      ),
+      child: CustomPaint(
+        foregroundPainter: _GlassEdgePainter(
+          borderRadius: br,
+          accent: accent,
+          secondary: second,
+          borderOpacity: borderOpacity,
+          rim: rim,
+        ),
+        child: child,
+      ),
+    );
     return DecoratedBox(
       decoration: BoxDecoration(
         borderRadius: br,
         boxShadow: shadow
             ? [
                 BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.36 * shadowStrength),
-                  blurRadius: 26,
-                  offset: const Offset(0, 9),
+                  color: Colors.black.withValues(alpha: 0.34 * shadowStrength),
+                  blurRadius: 20,
+                  offset: const Offset(0, 8),
                 ),
-                BoxShadow(
-                  color: accent.withValues(alpha: 0.15 * shadowStrength),
-                  blurRadius: 38,
-                  offset: const Offset(0, 4),
-                ),
+                // توهّج اللون الثاني للوحات العائمة وحدها؛
+                // ظل ثانٍ على كل بطاقة منزلقة كلفة بلا فائدة.
+                if (shadowStrength >= 0.6)
+                  BoxShadow(
+                    color: accent.withValues(alpha: 0.14 * shadowStrength),
+                    blurRadius: 32,
+                    offset: const Offset(0, 4),
+                  ),
               ]
             : null,
       ),
       child: ClipRRect(
         borderRadius: br,
-        child: BackdropFilter(
-          filter: liquidGlassFilter(blur: blur, saturation: saturation),
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              borderRadius: br,
-              gradient: LinearGradient(
-                begin: Alignment.topRight,
-                end: Alignment.bottomLeft,
-                colors: [
-                  Color.alphaBlend(
-                    Colors.white.withValues(alpha: 0.15),
-                    tint.withValues(alpha: opacity * 0.72),
-                  ),
-                  tint.withValues(alpha: opacity),
-                  Color.alphaBlend(
-                    second.withValues(alpha: 0.20),
-                    tint.withValues(alpha: (opacity + 0.10).clamp(0.0, 1.0)),
-                  ),
-                ],
-                stops: const [0, 0.45, 1],
-              ),
-            ),
-            child: CustomPaint(
-              foregroundPainter: _GlassEdgePainter(
-                borderRadius: br,
-                accent: accent,
-                secondary: second,
-                borderOpacity: borderOpacity,
-              ),
-              child: child,
-            ),
-          ),
-        ),
+        child: backdrop
+            ? BackdropFilter(
+                filter: liquidGlassFilter(blur: blur, saturation: saturation),
+                child: surface,
+              )
+            : surface,
       ),
     );
   }
 }
 
-/// رسم سمك الزجاج فوق السطح: حافة مضيئة متدرجة، خط
-/// specular علوي، لمعة قطرية، توهّج داخلي من الأعلى،
-/// وظل داخلي عند الأسفل — كلها داخل حدود السطح نفسه.
+/// رسم سمك الزجاج فوق السطح: حافة مضيئة متدرجة على
+/// الحواف المختارة وحدها ([GlassRim] — فلا خط أبيض على
+/// حافة ملتصقة بطرف الشاشة)، خط specular علوي متى كانت
+/// الحافة العلوية داخلية، لمعة قطرية بتدرّج (بلا تمويه
+/// قناع غالٍ كل إطار)، توهّج داخلي من الأعلى، وظل داخلي
+/// عند الأسفل — كلها داخل حدود السطح نفسه.
 class _GlassEdgePainter extends CustomPainter {
   const _GlassEdgePainter({
     required this.borderRadius,
     required this.accent,
     required this.secondary,
     required this.borderOpacity,
+    required this.rim,
   });
 
   final BorderRadius borderRadius;
   final Color accent;
   final Color secondary;
   final double borderOpacity;
+  final GlassRim rim;
+
+  /// يرسم حافة واحدة (خطوطها المستقيمة وأقواس زواياها)
+  /// على بُعد [inset] من حدود السطح. القوس يُرسم متى
+  /// كانت إحدى حافتيه مضيئة، فيكتمل قوس اللوحة السفلية
+  /// العلوي وإن كان جانباها بلا خط.
+  void _drawRim(Canvas canvas, Size size, Paint paint, double inset) {
+    final w = size.width, h = size.height;
+    final tl = borderRadius.topLeft.x;
+    final tr = borderRadius.topRight.x;
+    final br = borderRadius.bottomRight.x;
+    final bl = borderRadius.bottomLeft.x;
+    if (rim.top) {
+      canvas.drawLine(Offset(tl, inset), Offset(w - tr, inset), paint);
+    }
+    if (rim.bottom) {
+      canvas.drawLine(Offset(bl, h - inset), Offset(w - br, h - inset), paint);
+    }
+    if (rim.left) {
+      canvas.drawLine(Offset(inset, tl), Offset(inset, h - bl), paint);
+    }
+    if (rim.right) {
+      canvas.drawLine(Offset(w - inset, tr), Offset(w - inset, h - br), paint);
+    }
+    void arc(Offset center, double radius, double start) {
+      if (radius <= inset) return;
+      canvas.drawArc(
+        Rect.fromCircle(center: center, radius: radius - inset),
+        start,
+        1.5707963267948966,
+        false,
+        paint,
+      );
+    }
+
+    if (rim.top || rim.left) arc(Offset(tl, tl), tl, 3.141592653589793);
+    if (rim.top || rim.right) {
+      arc(Offset(w - tr, tr), tr, -1.5707963267948966);
+    }
+    if (rim.bottom || rim.right) arc(Offset(w - br, h - br), br, 0);
+    if (rim.bottom || rim.left) {
+      arc(Offset(bl, h - bl), bl, 1.5707963267948966);
+    }
+  }
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -168,21 +307,32 @@ class _GlassEdgePainter extends CustomPainter {
     canvas.clipRRect(rrect);
 
     // توهّج داخلي علوي: ضوء ينحدر من الحافة العليا.
+    // يخفّ كثيرًا متى التصقت الحافة بأعلى الشاشة حتى لا
+    // يبدو شريطًا أبيض عند الطرف.
     final topGlow = Paint()
       ..shader = LinearGradient(
         begin: Alignment.topCenter,
         end: Alignment.bottomCenter,
         colors: [
-          Colors.white.withValues(alpha: 0.12),
+          Colors.white.withValues(alpha: rim.top ? 0.12 : 0.05),
           Colors.white.withValues(alpha: 0),
         ],
       ).createShader(Rect.fromLTWH(0, 0, size.width, 30));
     canvas.drawRect(Rect.fromLTWH(0, 0, size.width, 30), topGlow);
 
-    // لمعة قطرية ناعمة تعبر السطح كالانعكاس على الزجاج.
+    // لمعة قطرية ناعمة تعبر السطح كالانعكاس على الزجاج:
+    // تدرّج أفقي يخفت عند طرفي الشريط بدل تمويه قناع
+    // (MaskFilter.blur) كان يُعاد حسابه على كل بطاقة.
     final gloss = Paint()
-      ..color = Colors.white.withValues(alpha: 0.05)
-      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 14);
+      ..shader = LinearGradient(
+        colors: [
+          Colors.white.withValues(alpha: 0),
+          Colors.white.withValues(alpha: 0.055),
+          Colors.white.withValues(alpha: 0),
+        ],
+        stops: const [0, 0.5, 1],
+      ).createShader(
+          Rect.fromLTWH(size.width * -0.04, 0, size.width * 0.56, size.height));
     final band = Path()
       ..moveTo(size.width * 0.18, -20)
       ..lineTo(size.width * 0.52, -20)
@@ -204,26 +354,31 @@ class _GlassEdgePainter extends CustomPainter {
     canvas.drawRect(
         Rect.fromLTWH(0, size.height - 22, size.width, 22), bottomShade);
 
-    // خط specular على الحافة العلوية يخفت عند الطرفين.
-    final inset = (borderRadius.topLeft.x * 0.55).clamp(0.0, 28.0);
-    final spec = Paint()
-      ..shader = LinearGradient(
-        colors: [
-          Colors.white.withValues(alpha: 0),
-          Colors.white.withValues(alpha: 0.95),
-          accent.withValues(alpha: 0.75),
-          Colors.white.withValues(alpha: 0),
-        ],
-        stops: const [0, 0.38, 0.72, 1],
-      ).createShader(Rect.fromLTWH(inset, 0, size.width - inset * 2, 2));
-    canvas.drawRect(Rect.fromLTWH(inset, 0, size.width - inset * 2, 1.6), spec);
+    // خط specular على الحافة العلوية يخفت عند الطرفين —
+    // للحافة الداخلية وحدها؛ على أعلى الشاشة كان خطًا
+    // أبيض مربعًا عند الطرف.
+    if (rim.top) {
+      final inset = (borderRadius.topLeft.x * 0.55).clamp(0.0, 28.0);
+      final spec = Paint()
+        ..shader = LinearGradient(
+          colors: [
+            Colors.white.withValues(alpha: 0),
+            Colors.white.withValues(alpha: 0.95),
+            accent.withValues(alpha: 0.75),
+            Colors.white.withValues(alpha: 0),
+          ],
+          stops: const [0, 0.38, 0.72, 1],
+        ).createShader(Rect.fromLTWH(inset, 0, size.width - inset * 2, 2));
+      canvas.drawRect(
+          Rect.fromLTWH(inset, 0, size.width - inset * 2, 1.6), spec);
+    }
 
     canvas.restore();
 
-    // الحافة المضيئة المتدرجة حول السطح كله: ألمع ما تكون
-    // أعلى-يمين (جهة الضوء) وتخفت أسفل-يسار، مع لمسة من
-    // اللون الثانوي عند الزاوية المقابلة.
-    final rim = Paint()
+    // الحافة المضيئة المتدرجة على الحواف المختارة: ألمع
+    // ما تكون أعلى-يمين (جهة الضوء) وتخفت أسفل-يسار، مع
+    // لمسة من اللون الثانوي عند الزاوية المقابلة.
+    final rimPaint = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.2
       ..shader = LinearGradient(
@@ -237,14 +392,15 @@ class _GlassEdgePainter extends CustomPainter {
         ],
         stops: const [0, 0.35, 0.72, 1],
       ).createShader(rect);
-    canvas.drawRRect(rrect.deflate(0.6), rim);
+    _drawRim(canvas, size, rimPaint, 0.6);
 
-    // خط داخلي ثانٍ خافت: حافة الزجاج الداخلية.
+    // خط داخلي ثانٍ خافت: حافة الزجاج الداخلية، على
+    // الحواف نفسها وحدها.
     final inner = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = 0.7
       ..color = Colors.white.withValues(alpha: 0.14);
-    canvas.drawRRect(rrect.deflate(2.0), inner);
+    _drawRim(canvas, size, inner, 2.0);
   }
 
   @override
@@ -252,11 +408,17 @@ class _GlassEdgePainter extends CustomPainter {
       old.borderRadius != borderRadius ||
       old.accent != accent ||
       old.secondary != secondary ||
-      old.borderOpacity != borderOpacity;
+      old.borderOpacity != borderOpacity ||
+      old.rim != rim;
 }
 
-/// بطاقة زجاجية ليلًا (تمويه خلفية حقيقي) وبطاقة عادية
-/// نهارًا كما كانت. بديل مباشر عن [Card] في الشاشات.
+/// بطاقة زجاجية ليلًا وبطاقة عادية نهارًا كما كانت.
+/// بديل مباشر عن [Card] في الشاشات. ليلًا زجاج رخيص بلا
+/// تمويه خلفية (2.15.5): البطاقات تنزلق مع التمرير
+/// وتمويه كل واحدة كل إطار كان سبب التقطيع؛ صبغة أعمق
+/// قليلًا بنفس الحافة واللمعة تعطي المظهر نفسه تقريبًا
+/// فوق خلفية ثابتة، وحدّ إعادة رسم يحفظ صورتها أثناء
+/// التمرير. التمويه الحقيقي باقٍ على الأشرطة والعائم.
 class GlassCard extends StatelessWidget {
   const GlassCard({
     super.key,
@@ -290,18 +452,21 @@ class GlassCard extends StatelessWidget {
         : Color.alphaBlend(color!, scheme.surface);
     return Padding(
       padding: margin ?? const EdgeInsets.all(4),
-      child: LiquidGlass(
-        tint: tint,
-        accent: scheme.primary,
-        secondary: scheme.secondary,
-        radius: radius,
-        opacity: 0.30,
-        shadowStrength: 0.38,
-        child: Material(
-          type: MaterialType.transparency,
-          clipBehavior: Clip.antiAlias,
-          borderRadius: BorderRadius.circular(radius),
-          child: child,
+      child: RepaintBoundary(
+        child: LiquidGlass(
+          tint: tint,
+          accent: scheme.primary,
+          secondary: scheme.secondary,
+          radius: radius,
+          opacity: 0.62,
+          shadowStrength: 0.38,
+          backdrop: false,
+          child: Material(
+            type: MaterialType.transparency,
+            clipBehavior: Clip.antiAlias,
+            borderRadius: BorderRadius.circular(radius),
+            child: child,
+          ),
         ),
       ),
     );
@@ -348,6 +513,10 @@ class GlassAppBar extends StatelessWidget implements PreferredSizeWidget {
               radius: 0,
               opacity: 0.26,
               shadow: false,
+              // ملتصق بأعلى الشاشة وجوانبها: الحافة
+              // المضيئة على جانبه الداخلي (الأسفل) وحدها،
+              // فلا خطوط بيضاء مربعة عند أطراف الشاشة.
+              rim: GlassRim.bottomOnly,
               child: const SizedBox.expand(),
             )
           : null,
@@ -442,14 +611,19 @@ class AuroraBackground extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // حدّ إعادة رسم: التوهّجات ثابتة، فتُحفظ صورتها ولا
+    // تُعاد تدرّجاتها الشعاعية كاملة الشاشة مع كل إطار
+    // تمرير أو حركة فوقها.
     return IgnorePointer(
-      child: CustomPaint(
-        painter: _AuroraPainter(
-          accent: accent,
-          secondary: secondary,
-          intensity: intensity,
+      child: RepaintBoundary(
+        child: CustomPaint(
+          painter: _AuroraPainter(
+            accent: accent,
+            secondary: secondary,
+            intensity: intensity,
+          ),
+          size: Size.infinite,
         ),
-        size: Size.infinite,
       ),
     );
   }

@@ -1,4 +1,4 @@
-// رَتِّل-تجريبي 2.15.4-trial: نسخة خفيفة لتجربة التفاعلات
+// رَتِّل-تجريبي 2.15.5-trial: نسخة خفيفة لتجربة التفاعلات
 // الجديدة — نافع (قالون، الجزء الأول) فقط. الثيمات والخلفية
 // كما في الأساسية: النجوم/البلر خلف الواجهة فقط، وصفحة
 // المصحف بيضاء دائمًا لا يمسّها ثيم.
@@ -85,98 +85,111 @@ class _MushafAppState extends State<MushafApp> {
                       theme: _lightTheme(newLook),
                       darkTheme: _darkTheme(palette, custom, newLook),
                       builder: (context, child) {
-                        return ValueListenableBuilder<double>(
-                          valueListenable: fontScaleNotifier,
-                          builder: (context, fontScale, _) {
-                            final mq = MediaQuery.of(context);
-                            final scaled = MediaQuery(
-                              data: mq.copyWith(
-                                textScaler: TextScaler.linear(
-                                    mq.textScaler.scale(1) * fontScale),
-                              ),
-                              child: child!,
-                            );
-                            final showStars =
-                                newLook || (dark && custom.ornaments);
-                            if (!dark && !showStars) {
-                              return Stack(children: [
-                                Positioned.fill(
-                                  child: ColoredBox(
-                                    color: dark
-                                        ? palette.bg
-                                        : const Color(0xFFF2F3F5),
-                                  ),
+                        return ValueListenableBuilder<OrnamentStyle>(
+                          valueListenable: ornamentStyleNotifier,
+                          builder: (context, ornamentStyle, _) =>
+                              ValueListenableBuilder<double>(
+                            valueListenable: fontScaleNotifier,
+                            builder: (context, fontScale, _) {
+                              final mq = MediaQuery.of(context);
+                              final scaled = MediaQuery(
+                                data: mq.copyWith(
+                                  textScaler: TextScaler.linear(
+                                      mq.textScaler.scale(1) * fontScale),
                                 ),
-                                scaled,
-                              ]);
-                            }
-                            // النجوم في الخلفية فقط خلف المحتوى:
-                            // صفحة المصحف البيضاء تحجبها تمامًا.
-                            // البلر على طبقة النجوم وحدها.
-                            Widget ornaments = showStars
-                                ? OrnamentOverlay(
-                                    color: dark
-                                        ? Color.lerp(
-                                            palette.accent, Colors.white, 0.35)!
-                                        : const Color(0xFF0B6B4F),
-                                    opacity:
-                                        dark ? custom.ornamentOpacity : 0.35,
-                                  )
-                                : const SizedBox.expand();
-                            if (bgBlur > 0) {
-                              ornaments = Transform.scale(
-                                scale: 1.15,
-                                child: ImageFiltered(
-                                  imageFilter: ui.ImageFilter.blur(
-                                      sigmaX: bgBlur, sigmaY: bgBlur),
-                                  child: ornaments,
-                                ),
+                                child: child!,
                               );
-                            }
-                            final Widget background = Stack(
-                              children: [
-                                Positioned.fill(
-                                  child: DecoratedBox(
-                                    decoration: BoxDecoration(
-                                      gradient: LinearGradient(
-                                        begin: Alignment.topRight,
-                                        end: Alignment.bottomLeft,
-                                        colors: dark
-                                            ? [
-                                                palette.surface,
-                                                palette.bg,
-                                                palette.bg,
-                                                palette.surface,
-                                              ]
-                                            : const [
-                                                Color(0xFFF4F6F4),
-                                                Color(0xFFF7F5EE),
-                                                Color(0xFFF2F5F7),
-                                              ],
+                              final showStars =
+                                  ornamentStyle != OrnamentStyle.none &&
+                                      (newLook || (dark && custom.ornaments));
+                              if (!dark && !showStars) {
+                                return Stack(children: [
+                                  Positioned.fill(
+                                    child: ColoredBox(
+                                      color: dark
+                                          ? palette.bg
+                                          : const Color(0xFFF2F3F5),
+                                    ),
+                                  ),
+                                  scaled,
+                                ]);
+                              }
+                              // الزخارف المختارة في الخلفية فقط
+                              // خلف المحتوى: صفحة المصحف البيضاء
+                              // تحجبها تمامًا. البلر على طبقتها
+                              // وحدها.
+                              Widget ornaments = showStars
+                                  ? OrnamentOverlay(
+                                      color: dark
+                                          ? Color.lerp(palette.accent,
+                                              Colors.white, 0.35)!
+                                          : const Color(0xFF0B6B4F),
+                                      opacity:
+                                          dark ? custom.ornamentOpacity : 0.35,
+                                      style: ornamentStyle,
+                                    )
+                                  : const SizedBox.expand();
+                              if (bgBlur > 0) {
+                                ornaments = Transform.scale(
+                                  scale: 1.15,
+                                  child: ImageFiltered(
+                                    imageFilter: ui.ImageFilter.blur(
+                                        sigmaX: bgBlur, sigmaY: bgBlur),
+                                    child: ornaments,
+                                  ),
+                                );
+                              }
+                              final Widget background = Stack(
+                                children: [
+                                  Positioned.fill(
+                                    child: DecoratedBox(
+                                      decoration: BoxDecoration(
+                                        gradient: LinearGradient(
+                                          begin: Alignment.topRight,
+                                          end: Alignment.bottomLeft,
+                                          colors: dark
+                                              ? [
+                                                  palette.surface,
+                                                  palette.bg,
+                                                  palette.bg,
+                                                  palette.surface,
+                                                ]
+                                              : const [
+                                                  Color(0xFFF4F6F4),
+                                                  Color(0xFFF7F5EE),
+                                                  Color(0xFFF2F5F7),
+                                                ],
+                                        ),
                                       ),
                                     ),
                                   ),
-                                ),
-                                // توهّجات Aurora بلوني الثيم خلف
-                                // الزجاج ليلًا، في الخلفية فقط.
-                                if (dark)
-                                  Positioned.fill(
-                                    child: AuroraBackground(
-                                      accent: palette.accent,
-                                      secondary: palette.secondary,
-                                      intensity: 1.0 + custom.glow * 0.9,
+                                  // توهّجات Aurora بلوني الثيم خلف
+                                  // الزجاج ليلًا، في الخلفية فقط.
+                                  if (dark)
+                                    Positioned.fill(
+                                      child: AuroraBackground(
+                                        accent: palette.accent,
+                                        secondary: palette.secondary,
+                                        intensity: 1.0 + custom.glow * 0.9,
+                                      ),
                                     ),
+                                  Positioned.fill(child: ornaments),
+                                ],
+                              );
+                              return Stack(
+                                children: [
+                                  // الخلفية كلها (تدرّج وتوهّج
+                                  // وزخارف) ثابتة: حدّ إعادة رسم
+                                  // يحفظ صورتها فلا تُعاد مع كل
+                                  // إطار تمرير أو حركة فوقها.
+                                  Positioned.fill(
+                                    child: RepaintBoundary(child: background),
                                   ),
-                                Positioned.fill(child: ornaments),
-                              ],
-                            );
-                            return Stack(
-                              children: [
-                                Positioned.fill(child: background),
-                                scaled,
-                              ],
-                            );
-                          },
+                                  scaled,
+                                ],
+                              );
+                            },
+                          ),
                         );
                       },
                       themeMode: dark ? ThemeMode.dark : ThemeMode.light,
@@ -396,6 +409,17 @@ ThemeData _lightTheme([bool newLook = false]) {
         side: BorderSide(color: green.withValues(alpha: 0.16)),
       ),
     ),
+    // زر «أكمل القراءة» العائم: زمردي عميق هادئ بنص
+    // أبيض، لا نعناعي فاتح كما كان يخرج من لون الحاوية.
+    floatingActionButtonTheme: FloatingActionButtonThemeData(
+      backgroundColor: const Color(0xFF0B5C43),
+      foregroundColor: Colors.white,
+      elevation: 4,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(20),
+        side: BorderSide(color: green.withValues(alpha: 0.55)),
+      ),
+    ),
     switchTheme: mushafSwitchTheme(dark: false),
     // بلا فقاعة رقم فوق أي مؤشر: كانت تتداخل مع النص فوقها.
     sliderTheme: const SliderThemeData(
@@ -441,9 +465,11 @@ ThemeData _darkTheme(DarkPalette palette,
       // الأشرطة الفعلية GlassAppBar بتمويه خلفية حقيقي؛
       // هذا احتياط لأي شريط عادي: شفاف بحدّ مضيء.
       backgroundColor: surface.withValues(alpha: 0.30),
+      // حدّ سفلي داخلي خافت وحده؛ لا خطوط على حواف
+      // الشاشة نفسها (الأشرطة الفعلية GlassAppBar).
       shape: Border(
         bottom:
-            BorderSide(color: Colors.white.withValues(alpha: 0.30), width: 0.8),
+            BorderSide(color: Colors.white.withValues(alpha: 0.16), width: 0.8),
       ),
       foregroundColor: accent,
       titleTextStyle: TextStyle(
@@ -594,13 +620,18 @@ ThemeData _darkTheme(DarkPalette palette,
         side: WidgetStatePropertyAll(BorderSide(color: outline)),
       ),
     ),
+    // زر عائم هادئ فاخر ليلًا: سطح عميق ملوّن بلمسة من
+    // لون الثيم ونص وحدّ بلونه، لا كتلة مضيئة صارخة.
     floatingActionButtonTheme: FloatingActionButtonThemeData(
-      backgroundColor: accent.withValues(alpha: 0.94),
-      foregroundColor: bg,
+      backgroundColor: Color.alphaBlend(
+        accent.withValues(alpha: 0.16),
+        surface,
+      ),
+      foregroundColor: accent,
       elevation: 6 + custom.glow * 14,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(20),
-        side: BorderSide(color: Colors.white.withValues(alpha: 0.40)),
+        side: BorderSide(color: accent.withValues(alpha: 0.55)),
       ),
     ),
     progressIndicatorTheme: ProgressIndicatorThemeData(color: accent),

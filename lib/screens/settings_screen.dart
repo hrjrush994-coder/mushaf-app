@@ -7,6 +7,7 @@
 // ومصادر المصاحف والمتون وشروح المتون.
 
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -31,6 +32,12 @@ class UiPrefsStore {
   static const String newLookKey = 'new_look';
   static const String fontScaleKey = 'font_scale';
   static const String bgBlurKey = 'bg_blur';
+
+  /// شكل زخارف الخلفية المختار (انظر [OrnamentStyle]):
+  /// اختيار عام واحد يبقى كما اختاره يوسف في الثيمات
+  /// كلها والوضعين، بينما تخصيص كل ثيم يتحكم في إظهار
+  /// الزخارف وشفافيتها وحدهما.
+  static const String ornamentStyleKey = 'ornament_style';
 
   /// علامة تصفير بلر 2.14.0 مرة واحدة عند الترقية: البلر
   /// كان افتراضيًا 10 وغسل الشاشات والهيدر، فتُصفَّر القيمة
@@ -148,6 +155,17 @@ class UiPrefsStore {
     riwayaSubtitleNotifier.value = value;
   }
 
+  static Future<OrnamentStyle> ornamentStyle() async {
+    final prefs = await SharedPreferences.getInstance();
+    return OrnamentStyle.fromId(prefs.getString(ornamentStyleKey));
+  }
+
+  static Future<void> setOrnamentStyle(OrnamentStyle style) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(ornamentStyleKey, style.id);
+    ornamentStyleNotifier.value = style;
+  }
+
   /// يحمّل القيم المحفوظة في المُشعِرات الحية (عند إقلاع
   /// التطبيق وفتح الإعدادات والقارئ) حتى تنعكس فورًا بلا إعادة
   /// تشغيل. يفشل بصمت إن غابت المنصة (اختبارات بلا mock).
@@ -169,6 +187,7 @@ class UiPrefsStore {
       themeCustomNotifier.value = customs;
       keywordsShownNotifier.value = await keywordsShown();
       riwayaSubtitleNotifier.value = await riwayaSubtitleShown();
+      ornamentStyleNotifier.value = await ornamentStyle();
       newLookNotifier.value = await newLook();
       fontScaleNotifier.value = await fontScale();
       // تصفير بلر 2.14.0 مرة واحدة (انظر bgBlurResetKey).
@@ -466,38 +485,124 @@ DarkPalette effectiveDarkPalette(DarkPalette palette, ThemeCustom custom) {
   );
 }
 
-/// زخارف ونجوم خفيفة في خلفية الواجهة فقط (خلف المحتوى،
-/// فلا تظهر أبدًا فوق صفحة المصحف البيضاء)، لا تعيق اللمس.
+/// شكل زخارف الخلفية الذي يختاره يوسف من الإعدادات
+/// (2.15.5): نجوم هادئة (الأصل)، خاتم ثماني، أرابيسك،
+/// أقواس، سبكة، أو بلا زخارف. كلها هادئة فاخرة وتُرسم
+/// في الخلفية وحدها خلف المحتوى — لا تصل لصفحة المصحف
+/// أبدًا، وفي القارئ في فراغي أعلى الصفحة وأسفلها فقط.
+/// الاختيار عام محفوظ ([UiPrefsStore.ornamentStyleKey])
+/// يبقى في الثيمات كلها؛ إظهارها وشفافيتها من تخصيص
+/// كل ثيم ([ThemeCustom.ornaments]) كما كان.
+enum OrnamentStyle {
+  stars('stars', 'نجوم هادئة'),
+  khatam('khatam', 'خاتم ثماني'),
+  arabesque('arabesque', 'أرابيسك'),
+  arches('arches', 'أقواس'),
+  sebka('sebka', 'سبكة'),
+  none('none', 'بدون زخارف');
+
+  const OrnamentStyle(this.id, this.label);
+
+  final String id;
+  final String label;
+
+  static OrnamentStyle fromId(String? id) => OrnamentStyle.values
+      .firstWhere((style) => style.id == id, orElse: () => OrnamentStyle.stars);
+}
+
+/// الشكل المختار حيًّا: يسمعه التطبيق والقارئ ولوحة
+/// الاختيار فتنعكس الزخرفة فور اختيارها بلا إعادة تشغيل.
+final ValueNotifier<OrnamentStyle> ornamentStyleNotifier =
+    ValueNotifier<OrnamentStyle>(OrnamentStyle.stars);
+
+/// زخارف خفيفة في خلفية الواجهة فقط (خلف المحتوى، فلا
+/// تظهر أبدًا فوق صفحة المصحف البيضاء)، لا تعيق اللمس.
+/// حدّ إعادة رسم يحفظ صورتها فلا تُعاد رسمًا مع التمرير.
 class OrnamentOverlay extends StatelessWidget {
   const OrnamentOverlay({
     super.key,
     required this.color,
     required this.opacity,
+    this.style = OrnamentStyle.stars,
+    this.scale = 1,
   });
 
   final Color color;
   final double opacity;
+  final OrnamentStyle style;
+
+  /// مقياس النقشة: أصغر في بلاطات المعاينة حتى يظهر
+  /// شكلها كاملًا في مساحة صغيرة.
+  final double scale;
 
   @override
   Widget build(BuildContext context) {
+    if (style == OrnamentStyle.none || opacity <= 0) {
+      return const SizedBox.expand();
+    }
     return IgnorePointer(
-      child: CustomPaint(
-        painter: _OrnamentPainter(color: color, opacity: opacity),
-        size: Size.infinite,
+      child: RepaintBoundary(
+        child: CustomPaint(
+          painter: _OrnamentPainter(
+              color: color, opacity: opacity, style: style, scale: scale),
+          size: Size.infinite,
+        ),
       ),
     );
   }
 }
 
 class _OrnamentPainter extends CustomPainter {
-  const _OrnamentPainter({required this.color, required this.opacity});
+  const _OrnamentPainter({
+    required this.color,
+    required this.opacity,
+    required this.style,
+    required this.scale,
+  });
 
   final Color color;
   final double opacity;
+  final OrnamentStyle style;
+  final double scale;
+
+  /// خط النقوش الهندسية: خافت هادئ مهما علت الشفافية.
+  Paint get _stroke => Paint()
+    ..style = PaintingStyle.stroke
+    ..strokeWidth = 1.1
+    ..color = color.withValues(alpha: (opacity * 0.30).clamp(0.0, 1.0));
+
+  Paint get _fill => Paint()
+    ..color = color.withValues(alpha: (opacity * 0.16).clamp(0.0, 1.0));
 
   @override
   void paint(Canvas canvas, Size size) {
     if (opacity <= 0 || size.isEmpty) return;
+    // قصّ صارم على حدود المساحة: النقوش الهندسية تتجاوز
+    // حواف بلاطتها، وفي القارئ مساحتها فراغ أعلى الصفحة
+    // وأسفلها فقط فلا تصل الزخرفة للصفحة أبدًا.
+    canvas.clipRect(Offset.zero & size);
+    if (scale != 1) {
+      canvas.scale(scale);
+      size = Size(size.width / scale, size.height / scale);
+    }
+    switch (style) {
+      case OrnamentStyle.stars:
+        _paintStars(canvas, size);
+      case OrnamentStyle.khatam:
+        _paintKhatam(canvas, size);
+      case OrnamentStyle.arabesque:
+        _paintArabesque(canvas, size);
+      case OrnamentStyle.arches:
+        _paintArches(canvas, size);
+      case OrnamentStyle.sebka:
+        _paintSebka(canvas, size);
+      case OrnamentStyle.none:
+        break;
+    }
+  }
+
+  /// النجوم الأصلية: بريق رباعي ونقاط متناثرة ببذرة ثابتة.
+  void _paintStars(Canvas canvas, Size size) {
     var seed = 1234567;
     double next() {
       seed = (seed * 1103515245 + 12345) & 0x7fffffff;
@@ -525,9 +630,242 @@ class _OrnamentPainter extends CustomPainter {
     }
   }
 
+  /// نجمة ثمانية (خاتم): مربعان متقاطعان بزاوية 45°.
+  Path _eightPointStar(Offset center, double radius) {
+    final path = Path();
+    for (var k = 0; k < 2; k++) {
+      final turn = k * math.pi / 4;
+      for (var i = 0; i < 4; i++) {
+        final angle = turn + i * math.pi / 2 + math.pi / 4;
+        final point =
+            center + Offset(math.cos(angle) * radius, math.sin(angle) * radius);
+        if (i == 0) {
+          path.moveTo(point.dx, point.dy);
+        } else {
+          path.lineTo(point.dx, point.dy);
+        }
+      }
+      path.close();
+    }
+    return path;
+  }
+
+  /// خاتم ثماني مكرر بصفوف متعاكسة ونقطة في قلبه.
+  void _paintKhatam(Canvas canvas, Size size) {
+    const spacing = 96.0;
+    var row = 0;
+    for (var y = spacing / 2; y < size.height + spacing; y += spacing) {
+      final offset = row.isOdd ? spacing / 2 : 0.0;
+      for (var x = -spacing / 2 + offset;
+          x < size.width + spacing;
+          x += spacing) {
+        final center = Offset(x, y);
+        canvas.drawPath(_eightPointStar(center, 27), _stroke);
+        canvas.drawCircle(center, 2.4, _fill);
+      }
+      row++;
+    }
+  }
+
+  /// أرابيسك: وردة رباعية البتلات (أربع دوائر متقاطعة)
+  /// مكررة ونقطة في قلبها.
+  void _paintArabesque(Canvas canvas, Size size) {
+    const spacing = 104.0;
+    var row = 0;
+    for (var y = spacing / 2; y < size.height + spacing; y += spacing) {
+      final offset = row.isOdd ? spacing / 2 : 0.0;
+      for (var x = -spacing / 2 + offset;
+          x < size.width + spacing;
+          x += spacing) {
+        final center = Offset(x, y);
+        for (final direction in const [
+          Offset(0, -17),
+          Offset(0, 17),
+          Offset(-17, 0),
+          Offset(17, 0),
+        ]) {
+          canvas.drawCircle(center + direction, 17, _stroke);
+        }
+        canvas.drawCircle(center, 2.6, _fill);
+      }
+      row++;
+    }
+  }
+
+  /// أقواس مدببة خفيفة بصفوف متعاكسة، كأقواس المساجد.
+  void _paintArches(Canvas canvas, Size size) {
+    const w = 68.0, h = 92.0;
+    var row = 0;
+    for (var y = -h / 2; y < size.height + h; y += h) {
+      final offset = row.isOdd ? w / 2 : 0.0;
+      for (var x = -w + offset; x < size.width + w; x += w) {
+        final left = x + 9, right = x + w - 9;
+        final top = y + 8, bottom = y + h - 8;
+        final arch = Path()
+          ..moveTo(left, bottom)
+          ..lineTo(left, top + 30)
+          ..quadraticBezierTo(left, top + 8, (left + right) / 2, top)
+          ..quadraticBezierTo(right, top + 8, right, top + 30)
+          ..lineTo(right, bottom);
+        canvas.drawPath(arch, _stroke);
+        canvas.drawCircle(Offset((left + right) / 2, top + 34), 2.2, _fill);
+      }
+      row++;
+    }
+  }
+
+  /// سبكة: مثمنات متشابكة تصلها معيّنات صغيرة بينها.
+  void _paintSebka(Canvas canvas, Size size) {
+    const spacing = 92.0;
+    Path octagon(Offset center, double radius) {
+      final path = Path();
+      for (var i = 0; i < 8; i++) {
+        final angle = i * math.pi / 4 + math.pi / 8;
+        final point =
+            center + Offset(math.cos(angle) * radius, math.sin(angle) * radius);
+        if (i == 0) {
+          path.moveTo(point.dx, point.dy);
+        } else {
+          path.lineTo(point.dx, point.dy);
+        }
+      }
+      return path..close();
+    }
+
+    var row = 0;
+    for (var y = spacing / 2; y < size.height + spacing; y += spacing) {
+      final offset = row.isOdd ? spacing / 2 : 0.0;
+      for (var x = -spacing / 2 + offset;
+          x < size.width + spacing;
+          x += spacing) {
+        final center = Offset(x, y);
+        canvas.drawPath(octagon(center, 31), _stroke);
+        canvas.drawCircle(center, 2.4, _fill);
+        // معيّن صغير في الفراغ بين كل مثمنين متجاورين.
+        final diamondCenter = center + const Offset(spacing / 2, spacing / 2);
+        final diamond = Path()
+          ..moveTo(diamondCenter.dx, diamondCenter.dy - 11)
+          ..lineTo(diamondCenter.dx + 11, diamondCenter.dy)
+          ..lineTo(diamondCenter.dx, diamondCenter.dy + 11)
+          ..lineTo(diamondCenter.dx - 11, diamondCenter.dy)
+          ..close();
+        canvas.drawPath(diamond, _stroke);
+      }
+      row++;
+    }
+  }
+
   @override
   bool shouldRepaint(_OrnamentPainter oldDelegate) =>
-      oldDelegate.color != color || oldDelegate.opacity != opacity;
+      oldDelegate.color != color ||
+      oldDelegate.opacity != opacity ||
+      oldDelegate.style != style ||
+      oldDelegate.scale != scale;
+}
+
+/// لوحة اختيار شكل زخارف الخلفية: معاينة حية لكل شكل
+/// على خلفية عميقة واسمه تحته، والمختار بإطار وصح.
+/// الاختيار يُحفظ فورًا وينعكس في الخلفية لحظيًا.
+/// [onPicked] لما يحتاجه المستدعي فوق الحفظ (إظهار
+/// زخارف الثيم عند اختيار شكل في شاشة تخصيصه).
+class OrnamentStylePicker extends StatelessWidget {
+  const OrnamentStylePicker({super.key, this.onPicked});
+
+  final ValueChanged<OrnamentStyle>? onPicked;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final accent = theme.colorScheme.primary;
+    return ValueListenableBuilder<OrnamentStyle>(
+      valueListenable: ornamentStyleNotifier,
+      builder: (context, selected, _) {
+        return Wrap(
+          spacing: 10,
+          runSpacing: 10,
+          children: [
+            for (final style in OrnamentStyle.values)
+              InkWell(
+                onTap: () async {
+                  await UiPrefsStore.setOrnamentStyle(style);
+                  onPicked?.call(style);
+                },
+                borderRadius: BorderRadius.circular(16),
+                child: Container(
+                  width: 104,
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(
+                      color: style == selected
+                          ? accent
+                          : theme.dividerColor.withValues(alpha: 0.6),
+                      width: style == selected ? 2.4 : 1,
+                    ),
+                  ),
+                  child: Column(
+                    children: [
+                      ClipRRect(
+                        borderRadius: const BorderRadius.vertical(
+                            top: Radius.circular(15)),
+                        child: Container(
+                          height: 62,
+                          width: double.infinity,
+                          decoration: const BoxDecoration(
+                            gradient: LinearGradient(
+                              begin: Alignment.topRight,
+                              end: Alignment.bottomLeft,
+                              colors: [Color(0xFF0A3527), Color(0xFF02120D)],
+                            ),
+                          ),
+                          child: style == OrnamentStyle.none
+                              ? Icon(Icons.block_outlined,
+                                  color: Colors.white.withValues(alpha: 0.45),
+                                  size: 26)
+                              : OrnamentOverlay(
+                                  color: const Color(0xFFF0C75E),
+                                  opacity: 0.95,
+                                  style: style,
+                                  scale: 0.55,
+                                ),
+                        ),
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(
+                            vertical: 7, horizontal: 4),
+                        // FittedBox: الاسم لا يفيض عن البلاطة
+                        // مهما كبُر خط الواجهة.
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              if (style == selected) ...[
+                                Icon(Icons.check, size: 15, color: accent),
+                                const SizedBox(width: 4),
+                              ],
+                              Text(
+                                style.label,
+                                maxLines: 1,
+                                style: TextStyle(
+                                  fontSize: 13.5,
+                                  fontWeight: style == selected
+                                      ? FontWeight.bold
+                                      : FontWeight.normal,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+          ],
+        );
+      },
+    );
+  }
 }
 
 final ValueNotifier<bool> keywordsShownNotifier = ValueNotifier<bool>(true);
@@ -916,7 +1254,7 @@ class SettingsScreen extends StatelessWidget {
             ),
           const SizedBox(height: 8),
           const Center(
-            child: Text('رَتِّل-تجريبي • الإصدار 2.15.4-trial',
+            child: Text('رَتِّل-تجريبي • الإصدار 2.15.5-trial',
                 style: TextStyle(fontSize: 13)),
           ),
         ],
@@ -1081,6 +1419,37 @@ class _AppearancePageState extends State<_AppearancePage> {
                       ),
                     ),
                   ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 20),
+        const _SectionTitle('زخارف الخلفية', Icons.auto_awesome_outlined),
+        GlassCard(
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'اختر شكل الزخرفة؛ تظهر هادئة في خلفية الواجهة فقط، ولا تصل لصفحة المصحف أبدًا. ليلًا مع زخارف الثيم، ونهارًا مع «المظهر الجديد».',
+                  style: TextStyle(height: 1.7),
+                ),
+                const SizedBox(height: 12),
+                OrnamentStylePicker(
+                  onPicked: (style) {
+                    // اختيار شكل يعني إرادة رؤيته: تُفتح
+                    // زخارف الثيم الليلي الحالي معه.
+                    if (style != OrnamentStyle.none) {
+                      final paletteId = darkPaletteNotifier.value.id;
+                      final custom = themeCustomFor(paletteId);
+                      if (!custom.ornaments) {
+                        UiPrefsStore.setThemeCustom(
+                            paletteId, custom.copyWith(ornaments: true));
+                      }
+                    }
+                  },
+                ),
               ],
             ),
           ),
@@ -1406,7 +1775,7 @@ class _GeneralPageState extends State<_GeneralPage> {
                 leading: Icon(Icons.science_outlined),
                 title: Text('النسخة التجريبية'),
                 subtitle: Text(
-                    'رَتِّل-تجريبي 2.15.4-trial — نافع: قالون (الجزء الأول) فقط، لتجربة التفاعلات الجديدة قبل الأساسية'),
+                    'رَتِّل-تجريبي 2.15.5-trial — نافع: قالون (الجزء الأول) فقط، لتجربة التفاعلات الجديدة قبل الأساسية'),
               ),
             ],
           ),
@@ -1885,9 +2254,13 @@ class _ThemeCustomScreenState extends State<ThemeCustomScreen> {
                   ),
                   if (_custom.ornaments)
                     Positioned.fill(
-                      child: OrnamentOverlay(
-                        color: effective.accent,
-                        opacity: _custom.ornamentOpacity,
+                      child: ValueListenableBuilder<OrnamentStyle>(
+                        valueListenable: ornamentStyleNotifier,
+                        builder: (context, style, _) => OrnamentOverlay(
+                          color: effective.accent,
+                          opacity: _custom.ornamentOpacity,
+                          style: style,
+                        ),
                       ),
                     ),
                   Center(
@@ -1947,10 +2320,23 @@ class _ThemeCustomScreenState extends State<ThemeCustomScreen> {
           const SizedBox(height: 16),
           VisibleSwitchListTile(
             title: const Text('الزخارف والنجوم'),
-            subtitle: const Text('زخارف خفيفة فوق واجهة الوضع الليلي.'),
+            subtitle: const Text(
+                'زخارف خفيفة في خلفية الوضع الليلي فقط، لا على صفحة المصحف.'),
             value: _custom.ornaments,
             onChanged: (v) => _update(_custom.copyWith(ornaments: v)),
           ),
+          const SizedBox(height: 8),
+          const Text('شكل الزخارف',
+              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+          const SizedBox(height: 10),
+          OrnamentStylePicker(
+            onPicked: (style) {
+              if (style != OrnamentStyle.none && !_custom.ornaments) {
+                _update(_custom.copyWith(ornaments: true));
+              }
+            },
+          ),
+          const SizedBox(height: 8),
           _slider('شفافية الزخارف', _custom.ornamentOpacity, 0, 1,
               (v) => _update(_custom.copyWith(ornamentOpacity: v)),
               low: 'خفيفة', high: 'واضحة'),

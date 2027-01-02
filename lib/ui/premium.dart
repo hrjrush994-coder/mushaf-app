@@ -245,17 +245,22 @@ class _AnimatedPillSwitchState extends State<AnimatedPillSwitch>
                     width: cellWidth - inset * 2,
                     child: Transform.scale(
                       scaleX: stretch,
-                      child: LiquidGlass(
-                        tint: scheme.primary,
-                        accent: Colors.white,
-                        secondary: scheme.secondary,
-                        radius: 24,
-                        blur: 14,
-                        saturation: 1.5,
-                        opacity: dark ? 0.80 : 0.92,
-                        borderOpacity: 0.65,
-                        shadowStrength: 0.5,
-                        child: const SizedBox.expand(),
+                      // الحبة شبه معتمة أصلًا (0.80–0.92)
+                      // فتمويه خلفيتها لا يُرى ويُعاد كل
+                      // إطار من النابض: زجاج رخيص بلا تمويه
+                      // وحدّ إعادة رسم، والمسار وحده يموّه.
+                      child: RepaintBoundary(
+                        child: LiquidGlass(
+                          tint: scheme.primary,
+                          accent: Colors.white,
+                          secondary: scheme.secondary,
+                          radius: 24,
+                          opacity: dark ? 0.80 : 0.92,
+                          borderOpacity: 0.65,
+                          shadowStrength: 0.5,
+                          backdrop: false,
+                          child: const SizedBox.expand(),
+                        ),
                       ),
                     ),
                   ),

@@ -1,6 +1,8 @@
 // اختبارات النسخة التجريبية: نافع/قالون/ورش، المفتاح المنزلق،
 // أقسام الإعدادات، القارئ، العلامات، والشواهد.
 
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/physics.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -36,6 +38,7 @@ void main() {
     darkModeNotifier.value = false;
     newLookNotifier.value = false;
     keywordsShownNotifier.value = true;
+    ornamentStyleNotifier.value = OrnamentStyle.stars;
   });
 
   test('page assets and surah names cover juz 1', () {
@@ -127,7 +130,7 @@ void main() {
     await tester.tap(find.text('عام'));
     await tester.pumpAndSettle();
     expect(find.text('عند فتح التطبيق'), findsOneWidget);
-    expect(find.textContaining('2.15.4-trial'), findsWidgets);
+    expect(find.textContaining('2.15.5-trial'), findsWidgets);
   });
 
   testWidgets('reader: shawahid word + original bottom zoom bar',
@@ -509,12 +512,26 @@ void main() {
     });
     await tester.pumpWidget(const MushafApp());
     await tester.pumpAndSettle();
-    // تمويه خلفية حقيقي في الشريط العلوي والبطاقات
-    // ومسار الحبة والحبة نفسها — لا لون شفاف مسطّح.
-    expect(find.byType(BackdropFilter), findsAtLeastNWidgets(4));
+    // أداء 2.15.5: تمويه الخلفية الحقيقي على الشريط
+    // العلوي ومسار الحبة فقط؛ البطاقات المنزلقة وحبة
+    // المفتاح زجاج رخيص بلا تمويه (كان تمويه كل بطاقة
+    // كل إطار سبب التقطيع على 120Hz).
+    expect(find.byType(BackdropFilter), findsNWidgets(2));
     expect(find.byType(GlassAppBar), findsOneWidget);
     expect(find.byType(GlassCard), findsWidgets);
+    expect(
+      find.descendant(
+          of: find.byType(GlassCard).first,
+          matching: find.byType(BackdropFilter)),
+      findsNothing,
+    );
     expect(find.byType(AuroraBackground), findsWidgets);
+    // الشريط العلوي ملتصق بأعلى الشاشة وجوانبها: حافته
+    // المضيئة على جانبه الداخلي (الأسفل) وحده فلا خطوط
+    // بيضاء مربعة عند أطراف الشاشة.
+    final appBarGlass = tester.widget<LiquidGlass>(find.descendant(
+        of: find.byType(GlassAppBar), matching: find.byType(LiquidGlass)));
+    expect(appBarGlass.rim, GlassRim.bottomOnly);
   });
 
   testWidgets('liquid glass renders backdrop filter with specular edge',
@@ -527,5 +544,84 @@ void main() {
     )));
     expect(find.byType(BackdropFilter), findsOneWidget);
     expect(find.text('زجاج'), findsOneWidget);
+  });
+
+  testWidgets('cheap glass has no backdrop filter (scrolling cards)',
+      (tester) async {
+    await tester.pumpWidget(_wrap(const LiquidGlass(
+      tint: Color(0xFF073227),
+      accent: Color(0xFFD9A441),
+      radius: 24,
+      opacity: 0.62,
+      backdrop: false,
+      child: SizedBox(width: 200, height: 80, child: Text('زجاج')),
+    )));
+    expect(find.byType(BackdropFilter), findsNothing);
+    expect(find.text('زجاج'), findsOneWidget);
+  });
+
+  test('ProMotion enabled in Info.plist for 120Hz', () {
+    final plist = File('ios/Runner/Info.plist').readAsStringSync();
+    expect(plist, contains('CADisableMinimumFrameDurationOnPhone'));
+    expect(
+      RegExp(r'CADisableMinimumFrameDurationOnPhone</key>\s*<true/>')
+          .hasMatch(plist),
+      isTrue,
+    );
+  });
+
+  testWidgets('continue FAB: label only, calm deep emerald', (tester) async {
+    SharedPreferences.setMockInitialValues(<String, Object>{
+      'trial_last_page': 5,
+    });
+    await tester.pumpWidget(_wrap(const HomeScreen()));
+    await tester.pumpAndSettle();
+    expect(find.text('أكمل القراءة'), findsOneWidget);
+    expect(find.textContaining('أكمل القراءة —'), findsNothing);
+    final fab =
+        tester.widget<FloatingActionButton>(find.byType(FloatingActionButton));
+    expect(fab.backgroundColor, const Color(0xFF0B5C43));
+    expect(fab.foregroundColor, Colors.white);
+  });
+
+  test('ornament styles: six calm options, ids round-trip', () {
+    expect(OrnamentStyle.values.length, 6);
+    expect(OrnamentStyle.values.map((s) => s.id).toSet().length, 6);
+    for (final style in OrnamentStyle.values) {
+      expect(OrnamentStyle.fromId(style.id), style);
+    }
+    expect(OrnamentStyle.fromId(null), OrnamentStyle.stars);
+    expect(OrnamentStyle.fromId('غير معروف'), OrnamentStyle.stars);
+  });
+
+  testWidgets('ornament picker previews, picks and persists', (tester) async {
+    await tester.pumpWidget(_wrap(const Scaffold(
+      body: SingleChildScrollView(child: OrnamentStylePicker()),
+    )));
+    await tester.pumpAndSettle();
+    for (final style in OrnamentStyle.values) {
+      expect(find.text(style.label), findsOneWidget);
+    }
+    await tester.tap(find.text('أرابيسك'));
+    await tester.pumpAndSettle();
+    expect(ornamentStyleNotifier.value, OrnamentStyle.arabesque);
+    expect(await UiPrefsStore.ornamentStyle(), OrnamentStyle.arabesque);
+    await tester.tap(find.text('بدون زخارف'));
+    await tester.pumpAndSettle();
+    expect(ornamentStyleNotifier.value, OrnamentStyle.none);
+    expect(await UiPrefsStore.ornamentStyle(), OrnamentStyle.none);
+  });
+
+  testWidgets('ornament overlay none paints nothing', (tester) async {
+    await tester.pumpWidget(_wrap(const OrnamentOverlay(
+      color: Color(0xFFF0C75E),
+      opacity: 0.9,
+      style: OrnamentStyle.none,
+    )));
+    expect(
+      find.descendant(
+          of: find.byType(OrnamentOverlay), matching: find.byType(CustomPaint)),
+      findsNothing,
+    );
   });
 }
