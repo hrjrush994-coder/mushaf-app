@@ -1,4 +1,4 @@
-// رَتِّل-تجريبي 2.15.3-trial: نسخة خفيفة لتجربة التفاعلات
+// رَتِّل-تجريبي 2.15.4-trial: نسخة خفيفة لتجربة التفاعلات
 // الجديدة — نافع (قالون، الجزء الأول) فقط. الثيمات والخلفية
 // كما في الأساسية: النجوم/البلر خلف الواجهة فقط، وصفحة
 // المصحف بيضاء دائمًا لا يمسّها ثيم.
@@ -116,7 +116,8 @@ class _MushafAppState extends State<MushafApp> {
                             Widget ornaments = showStars
                                 ? OrnamentOverlay(
                                     color: dark
-                                        ? palette.accent
+                                        ? Color.lerp(
+                                            palette.accent, Colors.white, 0.35)!
                                         : const Color(0xFF0B6B4F),
                                     opacity:
                                         dark ? custom.ornamentOpacity : 0.35,
@@ -142,9 +143,10 @@ class _MushafAppState extends State<MushafApp> {
                                         end: Alignment.bottomLeft,
                                         colors: dark
                                             ? [
-                                                palette.bg,
                                                 palette.surface,
                                                 palette.bg,
+                                                palette.bg,
+                                                palette.surface,
                                               ]
                                             : const [
                                                 Color(0xFFF4F6F4),
@@ -162,7 +164,7 @@ class _MushafAppState extends State<MushafApp> {
                                     child: AuroraBackground(
                                       accent: palette.accent,
                                       secondary: palette.secondary,
-                                      intensity: 0.75 + custom.glow * 0.8,
+                                      intensity: 1.0 + custom.glow * 0.9,
                                     ),
                                   ),
                                 Positioned.fill(child: ornaments),
@@ -382,18 +384,18 @@ ThemeData _lightTheme([bool newLook = false]) {
       color: Colors.white,
       surfaceTintColor: Colors.transparent,
     ),
-    cardTheme: newLook
-        ? CardThemeData(
-            // شبه معتمة: الزجاجي الشفاف كان يغسل النص فوق
-            // التدرج؛ الخلفية تبان من حول البطاقة لا من خلالها.
-            color: Colors.white.withValues(alpha: 0.94),
-            elevation: 0,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(24),
-              side: BorderSide(color: green.withValues(alpha: 0.18)),
-            ),
-          )
-        : null,
+    cardTheme: CardThemeData(
+      // بطاقات نهارية بيضاء ناعمة بحدّ خفيف وظل هادئ؛
+      // مع «المظهر الجديد» شبه معتمة فوق التدرج.
+      color: newLook ? Colors.white.withValues(alpha: 0.94) : Colors.white,
+      elevation: newLook ? 0 : 1,
+      shadowColor: Colors.black.withValues(alpha: 0.10),
+      surfaceTintColor: Colors.transparent,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(26),
+        side: BorderSide(color: green.withValues(alpha: 0.16)),
+      ),
+    ),
     switchTheme: mushafSwitchTheme(dark: false),
     // بلا فقاعة رقم فوق أي مؤشر: كانت تتداخل مع النص فوقها.
     sliderTheme: const SliderThemeData(
@@ -436,12 +438,12 @@ ThemeData _darkTheme(DarkPalette palette,
     colorScheme: scheme,
     scaffoldBackgroundColor: Colors.transparent,
     appBarTheme: AppBarTheme(
-      // زجاجي شفاف: توهّج الخلفية يبان من خلاله، وحدّ
-      // سفلي مضيء كحافة Liquid Glass.
-      backgroundColor: surface.withValues(alpha: 0.55),
+      // الأشرطة الفعلية GlassAppBar بتمويه خلفية حقيقي؛
+      // هذا احتياط لأي شريط عادي: شفاف بحدّ مضيء.
+      backgroundColor: surface.withValues(alpha: 0.30),
       shape: Border(
         bottom:
-            BorderSide(color: Colors.white.withValues(alpha: 0.22), width: 0.8),
+            BorderSide(color: Colors.white.withValues(alpha: 0.30), width: 0.8),
       ),
       foregroundColor: accent,
       titleTextStyle: TextStyle(
@@ -460,6 +462,10 @@ ThemeData _darkTheme(DarkPalette palette,
         foregroundColor: bg,
         elevation: custom.glow * 10,
         shadowColor: accent.withValues(alpha: custom.glow * 0.7),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: BorderSide(color: Colors.white.withValues(alpha: 0.35)),
+        ),
       ),
     ),
     filledButtonTheme: FilledButtonThemeData(
@@ -468,29 +474,37 @@ ThemeData _darkTheme(DarkPalette palette,
         foregroundColor: bg,
         elevation: custom.glow * 10,
         shadowColor: accent.withValues(alpha: custom.glow * 0.7),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: BorderSide(color: Colors.white.withValues(alpha: 0.35)),
+        ),
       ),
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
       style: OutlinedButton.styleFrom(
         foregroundColor: accent,
-        side: BorderSide(color: accent),
+        backgroundColor: Colors.white.withValues(alpha: 0.05),
+        side: BorderSide(color: accent.withValues(alpha: 0.75)),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+        ),
       ),
     ),
     textButtonTheme: TextButtonThemeData(
       style: TextButton.styleFrom(foregroundColor: accent),
     ),
     cardTheme: CardThemeData(
-      // بطاقات Liquid Glass: شفافة تُظهر توهّج الخلفية،
-      // بحدّ مضيء رقيق ولمعة لون الثيم.
-      color: card.withValues(alpha: 0.58),
+      // البطاقات الفعلية GlassCard بتمويه خلفية حقيقي؛
+      // هذا احتياط: صبغة خفيفة وحدّ مضيء.
+      color: card.withValues(alpha: 0.30),
       elevation: custom.glow * 12,
       shadowColor: accent.withValues(alpha: 0.25 + custom.glow * 0.5),
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(22),
-        side: BorderSide(color: Colors.white.withValues(alpha: 0.24)),
+        borderRadius: BorderRadius.circular(26),
+        side: BorderSide(color: Colors.white.withValues(alpha: 0.30)),
       ),
     ),
-    dividerTheme: DividerThemeData(color: outline),
+    dividerTheme: DividerThemeData(color: Colors.white.withValues(alpha: 0.14)),
     bottomNavigationBarTheme: BottomNavigationBarThemeData(
       backgroundColor: surface.withValues(alpha: 0.55),
       selectedItemColor: accent,
@@ -499,7 +513,7 @@ ThemeData _darkTheme(DarkPalette palette,
     ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
-      fillColor: card.withValues(alpha: 0.55),
+      fillColor: Colors.white.withValues(alpha: 0.06),
       hintStyle: TextStyle(color: muted),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
@@ -507,7 +521,7 @@ ThemeData _darkTheme(DarkPalette palette,
       ),
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
-        borderSide: BorderSide(color: outline),
+        borderSide: BorderSide(color: Colors.white.withValues(alpha: 0.20)),
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
@@ -515,7 +529,7 @@ ThemeData _darkTheme(DarkPalette palette,
       ),
     ),
     dialogTheme: DialogThemeData(
-      backgroundColor: card.withValues(alpha: 0.82),
+      backgroundColor: card.withValues(alpha: 0.45),
       surfaceTintColor: Colors.transparent,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(26),
@@ -523,7 +537,7 @@ ThemeData _darkTheme(DarkPalette palette,
       ),
     ),
     popupMenuTheme: PopupMenuThemeData(
-      color: card.withValues(alpha: 0.85),
+      color: card.withValues(alpha: 0.55),
       surfaceTintColor: Colors.transparent,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(20),
@@ -535,20 +549,31 @@ ThemeData _darkTheme(DarkPalette palette,
       surfaceTintColor: Colors.transparent,
     ),
     drawerTheme: DrawerThemeData(
-      backgroundColor: surface.withValues(alpha: 0.72),
+      backgroundColor: surface.withValues(alpha: 0.35),
       surfaceTintColor: Colors.transparent,
     ),
     snackBarTheme: SnackBarThemeData(
-      backgroundColor: card.withValues(alpha: 0.88),
+      backgroundColor: card.withValues(alpha: 0.78),
+      behavior: SnackBarBehavior.floating,
+      elevation: 12,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(18),
-        side: BorderSide(color: Colors.white.withValues(alpha: 0.25)),
+        borderRadius: BorderRadius.circular(20),
+        side: BorderSide(color: Colors.white.withValues(alpha: 0.35)),
       ),
       contentTextStyle: TextStyle(color: onSurface),
     ),
+    chipTheme: ChipThemeData(
+      backgroundColor: Colors.white.withValues(alpha: 0.08),
+      selectedColor: accent.withValues(alpha: 0.28),
+      side: BorderSide(color: Colors.white.withValues(alpha: 0.24)),
+      labelStyle: TextStyle(color: onSurface),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(20),
+      ),
+    ),
     listTileTheme: ListTileThemeData(
       textColor: onSurface,
-      iconColor: muted,
+      iconColor: accent.withValues(alpha: 0.90),
     ),
     sliderTheme: SliderThemeData(
       activeTrackColor: accent,
@@ -570,9 +595,13 @@ ThemeData _darkTheme(DarkPalette palette,
       ),
     ),
     floatingActionButtonTheme: FloatingActionButtonThemeData(
-      backgroundColor: accent,
+      backgroundColor: accent.withValues(alpha: 0.94),
       foregroundColor: bg,
       elevation: 6 + custom.glow * 14,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(20),
+        side: BorderSide(color: Colors.white.withValues(alpha: 0.40)),
+      ),
     ),
     progressIndicatorTheme: ProgressIndicatorThemeData(color: accent),
   );

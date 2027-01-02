@@ -2,6 +2,7 @@
 // أقسام الإعدادات، القارئ، العلامات، والشواهد.
 
 import 'package:flutter/material.dart';
+import 'package:flutter/physics.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mushaf/data/shawahid_trial.dart';
@@ -126,7 +127,7 @@ void main() {
     await tester.tap(find.text('عام'));
     await tester.pumpAndSettle();
     expect(find.text('عند فتح التطبيق'), findsOneWidget);
-    expect(find.textContaining('2.15.2-trial'), findsWidgets);
+    expect(find.textContaining('2.15.4-trial'), findsWidgets);
   });
 
   testWidgets('reader: shawahid word + original bottom zoom bar',
@@ -441,6 +442,79 @@ void main() {
     expect(m.length, 20);
     expect(m[0], greaterThan(1));
     expect(saturationMatrix(1)[0], closeTo(1, 0.001));
+  });
+
+  test('pill spring settles without overshooting its cell', () {
+    // سبب نتوء 2.15.3: easeOutBack يتجاوز الهدف ~10٪
+    // فيصطدم بحافة المسار ويُقصّ. النابض الجديد تخميده
+    // شبه كامل: لا تجاوز يُذكر، ويستقر بسرعة.
+    final sim = SpringSimulation(pillSpring, 0, 1, 0);
+    var maxX = 0.0;
+    for (var t = 0.0; t <= 1.2; t += 0.004) {
+      maxX = maxX > sim.x(t) ? maxX : sim.x(t);
+    }
+    expect(maxX, lessThan(1.005));
+    expect(sim.x(0.7), closeTo(1, 0.01));
+    expect(sim.isDone(1.2), isTrue);
+  });
+
+  testWidgets('pill indicator never leaves the track while sliding',
+      (tester) async {
+    var index = 0;
+    await tester.pumpWidget(_wrap(StatefulBuilder(
+      builder: (context, setState) => Scaffold(
+        body: Center(
+          child: AnimatedPillSwitch(
+            index: index,
+            onChanged: (i) => setState(() => index = i),
+            options: const [
+              PillOption(icon: Icons.menu_book, label: 'المصاحف'),
+              PillOption(icon: Icons.library_books, label: 'المتون'),
+            ],
+          ),
+        ),
+      ),
+    )));
+    await tester.pumpAndSettle();
+    final track = tester.getRect(find.byType(AnimatedPillSwitch));
+    await tester.tap(find.text('المتون'));
+    // عيّن كل إطار أثناء الانزلاق: الحبة داخل المسار
+    // دائمًا بهامش، فلا قصّ ولا تسطيح ولا نتوء.
+    for (var frame = 0; frame < 60; frame++) {
+      await tester.pump(const Duration(milliseconds: 16));
+      final pill =
+          tester.getRect(find.byKey(const ValueKey<String>('pill-indicator')));
+      expect(pill.left, greaterThan(track.left + 4),
+          reason: 'frame $frame left');
+      expect(pill.right, lessThan(track.right - 4),
+          reason: 'frame $frame right');
+      expect(pill.top, greaterThan(track.top));
+      expect(pill.bottom, lessThan(track.bottom));
+    }
+    await tester.pumpAndSettle();
+    expect(index, 1);
+  });
+
+  testWidgets('night home: real glass app bar, cards and pill track',
+      (tester) async {
+    SharedPreferences.setMockInitialValues(<String, Object>{
+      'dark_mode': true,
+      'dark_palette': 'aurora',
+    });
+    darkModeNotifier.value = true;
+    darkPaletteNotifier.value = darkPaletteById('aurora');
+    addTearDown(() {
+      darkModeNotifier.value = false;
+      darkPaletteNotifier.value = darkPalettes.first;
+    });
+    await tester.pumpWidget(const MushafApp());
+    await tester.pumpAndSettle();
+    // تمويه خلفية حقيقي في الشريط العلوي والبطاقات
+    // ومسار الحبة والحبة نفسها — لا لون شفاف مسطّح.
+    expect(find.byType(BackdropFilter), findsAtLeastNWidgets(4));
+    expect(find.byType(GlassAppBar), findsOneWidget);
+    expect(find.byType(GlassCard), findsWidgets);
+    expect(find.byType(AuroraBackground), findsWidgets);
   });
 
   testWidgets('liquid glass renders backdrop filter with specular edge',

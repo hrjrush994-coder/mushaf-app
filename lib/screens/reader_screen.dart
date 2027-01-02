@@ -280,7 +280,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
   Future<void> _showSurahDialog() async {
     await showDialog<void>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
+      builder: (dialogContext) => GlassAlertDialog(
         title: const Text('اختر سورة'),
         content: SizedBox(
           width: double.maxFinite,
@@ -434,7 +434,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
             ),
           ),
           radius: 28,
-          opacity: 0.62,
+          opacity: 0.55,
         );
       },
     );
@@ -457,7 +457,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
         sheetContext,
         _ShawahidSheet(page: page),
         radius: 28,
-        opacity: 0.62,
+        opacity: 0.55,
       ),
     );
   }
@@ -466,7 +466,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
     final controller = TextEditingController(text: '$_page');
     final result = await showDialog<int>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
+      builder: (dialogContext) => GlassAlertDialog(
         title: const Text('الذهاب إلى صفحة'),
         content: TextField(
           controller: controller,
@@ -554,14 +554,20 @@ class _ReaderScreenState extends State<ReaderScreen> {
   /// يغلّف سطحًا بـ Liquid Glass في الوضع الليلي وحده؛
   /// نهاريًا يبقى كما في الأساسية حرفيًا.
   Widget _glassWrap(BuildContext context, Widget child,
-      {double radius = 0, double opacity = 0.52}) {
+      {double radius = 0, double opacity = 0.30}) {
     final theme = Theme.of(context);
     if (theme.brightness != Brightness.dark) return child;
     return LiquidGlass(
       tint: theme.colorScheme.surface,
       accent: theme.colorScheme.primary,
-      radius: radius,
+      secondary: theme.colorScheme.secondary,
+      // اللوحات السفلية مستديرة من الأعلى فقط وملتصقة
+      // بحافة الشاشة من الأسفل.
+      borderRadius: radius > 0
+          ? BorderRadius.vertical(top: Radius.circular(radius))
+          : BorderRadius.zero,
       opacity: opacity,
+      shadow: radius > 0,
       child: child,
     );
   }
@@ -712,7 +718,9 @@ class _ReaderScreenState extends State<ReaderScreen> {
       themeCustomFor(darkPaletteNotifier.value.id),
     );
     final custom = themeCustomFor(darkPaletteNotifier.value.id);
-    final emptyBg = dark ? palette.bg : const Color(0xFFF2F3F5);
+    // ليليًا الفراغ شفاف فوق توهّج الثيم خلفه (انظر أسفل)،
+    // ونهاريًا رمادي التطبيق الفاتح كما كان.
+    final emptyBg = dark ? Colors.transparent : const Color(0xFFF2F3F5);
     final ornamentColor = dark ? palette.accent : const Color(0xFF0B6B4F);
     final ornamentOpacity =
         dark ? (custom.ornaments ? custom.ornamentOpacity : 0.0) : 0.35;
@@ -729,9 +737,30 @@ class _ReaderScreenState extends State<ReaderScreen> {
     return Scaffold(
       // خلفية الفراغ حول الصفحة بلون الخلفية المختار؛
       // الصفحة نفسها بيضاء كاملة الإطار كما هي في الثيمين.
-      backgroundColor: emptyBg,
+      backgroundColor: dark ? palette.bg : emptyBg,
       body: Stack(
         children: [
+          // توهّج الثيم خلف كل شيء ليليًا: يظهر في الفراغ
+          // أعلى الصفحة وأسفلها وينكسر في الشريطين
+          // الزجاجيين، والصفحة البيضاء المعتمة تحجبه عنها
+          // تمامًا فلا يصل إليها أبدًا.
+          if (dark)
+            Positioned.fill(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topRight,
+                    end: Alignment.bottomLeft,
+                    colors: [palette.surface, palette.bg, palette.bg],
+                  ),
+                ),
+                child: AuroraBackground(
+                  accent: palette.accent,
+                  secondary: palette.secondary,
+                  intensity: 1.0 + custom.glow * 0.9,
+                ),
+              ),
+            ),
           // الصفحة كاملة الإطار الأخضر بلا أي قصّ، بعرض
           // الشاشة وطول تناسبي (اختيار يوسف رقم 1)،
           // متمركزة في المساحة بين الشريطين، والفراغ
@@ -1229,7 +1258,7 @@ class _ShawahidSheetState extends State<_ShawahidSheet> {
                       final open = _openSharh.contains(index);
                       return StaggerIn(
                         index: index,
-                        child: Card(
+                        child: GlassCard(
                           margin: const EdgeInsets.only(bottom: 12),
                           child: Padding(
                             padding: const EdgeInsets.all(14),

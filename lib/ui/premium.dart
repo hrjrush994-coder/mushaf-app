@@ -2,13 +2,30 @@
 // اهتزاز خفيف، دخول متدرج للعناصر، مفتاح سفلي بحبة منزلقة،
 // وانتقال منزلق بين الصفحات بلا تداخل نصوص.
 
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
+import 'package:flutter/physics.dart';
 import 'package:flutter/services.dart';
 
 import 'liquid_glass.dart';
 
-/// منحنى «نابض» ناعم: سريع في البداية ويستقر بلا قفز.
-const Curve premiumCurve = Curves.easeOutCubic;
+/// منحنى فاخر ناعم: انطلاق سريع ثم استقرار طويل هادئ
+/// بلا أي تجاوز للهدف (لا ارتداد يصطدم بحافة أبدًا).
+const Curve premiumCurve = Cubic(0.22, 1, 0.36, 1);
+
+/// نابض الحبة المنزلقة: فيزياء نابض حقيقية بتخميد شبه
+/// كامل (0.98) فتستقر بسلاسة ولا تتجاوز موضعها إلا
+/// بجزء من البكسل يمتصه هامش الحبة الداخلي. سبب «المربع/
+/// النتوء» في 2.15.3: منحنى easeOutBack يتجاوز الهدف
+/// بنحو 10٪ من المسافة، والحبة تملأ خليتها حتى حافة
+/// المسار، فكان التجاوز يدفعها خارج المسار فيقصّها
+/// إطار الزجاج المستدير فتبدو مسطّحة مربعة لحظة ثم ترتد.
+final SpringDescription pillSpring = SpringDescription.withDampingRatio(
+  mass: 1,
+  stiffness: 210,
+  ratio: 0.98,
+);
 
 /// بطاقة/زر ينكمش قليلًا عند اللمس (scale) مع اهتزاز خفيف،
 /// ثم يعود بنابض. المحتوى نفسه لا يستقبل اللمس؛ [onTap] هنا.
@@ -55,8 +72,8 @@ class _PressScaleState extends State<PressScale> {
       onLongPress: widget.onLongPress,
       child: AnimatedScale(
         scale: _pressed ? widget.pressedScale : 1.0,
-        duration: const Duration(milliseconds: 140),
-        curve: Curves.easeOutBack,
+        duration: const Duration(milliseconds: 160),
+        curve: premiumCurve,
         child: widget.child,
       ),
     );
@@ -125,10 +142,14 @@ class PillOption {
   final String label;
 }
 
-/// مفتاح سفلي بحبة (pill) تنزلق بنابض بين خيارين، والأيقونة
-/// المختارة تكبر قليلًا والنص يثقل. الخيار الأول على اليمين
-/// (اتجاه عربي).
-class AnimatedPillSwitch extends StatelessWidget {
+/// مفتاح سفلي بحبة (pill) زجاجية تنزلق بنابض فيزيائي
+/// حقيقي بين خيارين، وتمتد قليلًا مع سرعتها كالسائل
+/// (liquid stretch) ثم تستقر بلا تجاوز ولا اصطدام بحافة:
+/// الحبة أصغر من خليتها بهامش داخلي يمتص أي بقية تجاوز،
+/// والتخميد شبه كامل فلا ارتداد أصلًا. الأيقونة والنص
+/// يتلوّنان ويكبران تدريجيًا مع موضع الحبة نفسه لا بقفزة.
+/// الخيار الأول على اليمين (اتجاه عربي).
+class AnimatedPillSwitch extends StatefulWidget {
   const AnimatedPillSwitch({
     super.key,
     required this.options,
@@ -141,19 +162,50 @@ class AnimatedPillSwitch extends StatelessWidget {
   final ValueChanged<int> onChanged;
 
   @override
+  State<AnimatedPillSwitch> createState() => _AnimatedPillSwitchState();
+}
+
+class _AnimatedPillSwitchState extends State<AnimatedPillSwitch>
+    with SingleTickerProviderStateMixin {
+  /// موضع الحبة بوحدة الخلية (0 = الأول يمينًا).
+  late final AnimationController _controller = AnimationController.unbounded(
+    vsync: this,
+    value: widget.index.toDouble(),
+  );
+
+  @override
+  void didUpdateWidget(AnimatedPillSwitch old) {
+    super.didUpdateWidget(old);
+    if (widget.index != old.index) {
+      _controller.animateWith(
+        SpringSimulation(
+          pillSpring,
+          _controller.value,
+          widget.index.toDouble(),
+          _controller.velocity,
+        ),
+      );
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final dark = theme.brightness == Brightness.dark;
-    final trackColor = dark ? scheme.surface : Colors.white;
-    final pillColor = scheme.primary;
     final selectedFg = scheme.onPrimary;
     final unselectedFg = dark ? scheme.onSurfaceVariant : Colors.black54;
 
     final track = Container(
-      padding: const EdgeInsets.all(6),
+      padding: const EdgeInsets.all(5),
       decoration: BoxDecoration(
-        color: dark ? Colors.transparent : trackColor,
+        color: dark ? Colors.transparent : Colors.white,
         borderRadius: BorderRadius.circular(32),
         border: dark ? null : Border.all(color: scheme.outlineVariant),
         boxShadow: dark
@@ -168,91 +220,59 @@ class AnimatedPillSwitch extends StatelessWidget {
       ),
       child: LayoutBuilder(
         builder: (context, constraints) {
-          final cellWidth = constraints.maxWidth / options.length;
-          // في الاتجاه العربي الخيار الأول يمينًا: الحبة تبدأ
-          // من اليمين وتنزلق لليسار عند اختيار الثاني.
-          final pillRight = index * cellWidth;
-          return Stack(
-            children: [
-              AnimatedPositioned(
-                duration: const Duration(milliseconds: 480),
-                curve: Curves.easeOutBack,
-                right: pillRight,
-                top: 0,
-                bottom: 0,
-                width: cellWidth,
-                child: Container(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topRight,
-                      end: Alignment.bottomLeft,
-                      colors: [
-                        Color.alphaBlend(
-                            Colors.white.withValues(alpha: dark ? 0.35 : 0.18),
-                            pillColor),
-                        pillColor,
-                        Color.alphaBlend(
-                            scheme.secondary.withValues(alpha: 0.35),
-                            pillColor),
-                      ],
-                    ),
-                    border: Border.all(
-                      color: Colors.white.withValues(alpha: dark ? 0.55 : 0.25),
-                      width: 0.8,
-                    ),
-                    borderRadius: BorderRadius.circular(26),
-                    boxShadow: [
-                      BoxShadow(
-                        color: pillColor.withValues(alpha: 0.35),
-                        blurRadius: 12,
-                        offset: const Offset(0, 4),
+          final cellWidth = constraints.maxWidth / widget.options.length;
+          return AnimatedBuilder(
+            animation: _controller,
+            builder: (context, _) {
+              final position = _controller.value;
+              // امتداد سائل مع السرعة، يختفي عند الاستقرار
+              // فلا يمسّ الحافة أبدًا.
+              final double stretch =
+                  1 + math.min(_controller.velocity.abs() * 0.022, 0.045);
+              // هامش داخلي حول الحبة داخل خليتها: لا تلامس
+              // حافة المسار في أي لحظة من الحركة.
+              const inset = 3.0;
+              return Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  Positioned(
+                    key: const ValueKey<String>('pill-indicator'),
+                    // في الاتجاه العربي الخيار الأول يمينًا:
+                    // الحبة تبدأ من اليمين وتنزلق لليسار.
+                    right: position * cellWidth + inset,
+                    top: 2,
+                    bottom: 2,
+                    width: cellWidth - inset * 2,
+                    child: Transform.scale(
+                      scaleX: stretch,
+                      child: LiquidGlass(
+                        tint: scheme.primary,
+                        accent: Colors.white,
+                        secondary: scheme.secondary,
+                        radius: 24,
+                        blur: 14,
+                        saturation: 1.5,
+                        opacity: dark ? 0.80 : 0.92,
+                        borderOpacity: 0.65,
+                        shadowStrength: 0.5,
+                        child: const SizedBox.expand(),
                       ),
+                    ),
+                  ),
+                  Row(
+                    children: [
+                      for (var i = 0; i < widget.options.length; i++)
+                        Expanded(
+                          child: _option(context, i,
+                              position: position,
+                              selectedFg: selectedFg,
+                              unselectedFg: unselectedFg),
+                        ),
                     ],
                   ),
-                ),
-              ),
-              Row(
-                children: [
-                  for (var i = 0; i < options.length; i++)
-                    Expanded(
-                      child: PressScale(
-                        pressedScale: 0.94,
-                        onTap: () => onChanged(i),
-                        child: SizedBox(
-                          height: 52,
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              AnimatedScale(
-                                scale: i == index ? 1.18 : 1.0,
-                                duration: const Duration(milliseconds: 320),
-                                curve: Curves.easeOutBack,
-                                child: Icon(
-                                  options[i].icon,
-                                  size: 22,
-                                  color: i == index ? selectedFg : unselectedFg,
-                                ),
-                              ),
-                              const SizedBox(height: 2),
-                              AnimatedDefaultTextStyle(
-                                duration: const Duration(milliseconds: 260),
-                                style: TextStyle(
-                                  fontSize: 13,
-                                  fontWeight: i == index
-                                      ? FontWeight.bold
-                                      : FontWeight.normal,
-                                  color: i == index ? selectedFg : unselectedFg,
-                                ),
-                                child: Text(options[i].label),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
                 ],
-              ),
-            ],
+              );
+            },
           );
         },
       ),
@@ -263,11 +283,57 @@ class AnimatedPillSwitch extends StatelessWidget {
           ? LiquidGlass(
               tint: scheme.surface,
               accent: scheme.primary,
+              secondary: scheme.secondary,
               radius: 32,
-              opacity: 0.45,
+              opacity: 0.24,
+              shadowStrength: 0.65,
               child: track,
             )
           : track,
+    );
+  }
+
+  Widget _option(
+    BuildContext context,
+    int i, {
+    required double position,
+    required Color selectedFg,
+    required Color unselectedFg,
+  }) {
+    // قرب الحبة من هذا الخيار (1 = فوقه تمامًا): اللون
+    // والحجم والثقل يتبعونه إطارًا بإطار.
+    final selectedness = (1 - (position - i).abs()).clamp(0.0, 1.0).toDouble();
+    final fg = Color.lerp(unselectedFg, selectedFg, selectedness)!;
+    return Semantics(
+      button: true,
+      selected: i == widget.index,
+      label: widget.options[i].label,
+      child: PressScale(
+        pressedScale: 0.96,
+        onTap: () => widget.onChanged(i),
+        child: SizedBox(
+          height: 52,
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Transform.scale(
+                scale: 1 + 0.16 * selectedness,
+                child: Icon(widget.options[i].icon, size: 22, color: fg),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                widget.options[i].label,
+                style: TextStyle(
+                  fontSize: 13 + 0.5 * selectedness,
+                  fontWeight: FontWeight.lerp(
+                      FontWeight.w400, FontWeight.w700, selectedness),
+                  color: fg,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
@@ -363,8 +429,8 @@ class RotatingChevron extends StatelessWidget {
   Widget build(BuildContext context) {
     return AnimatedRotation(
       turns: expanded ? 0.5 : 0,
-      duration: const Duration(milliseconds: 360),
-      curve: Curves.easeOutBack,
+      duration: const Duration(milliseconds: 380),
+      curve: premiumCurve,
       child: Icon(Icons.keyboard_arrow_down, color: color),
     );
   }

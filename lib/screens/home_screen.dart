@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../data/trial_store.dart';
+import '../ui/liquid_glass.dart';
 import '../ui/premium.dart';
 import 'reader_screen.dart';
 import 'settings_screen.dart';
@@ -52,8 +53,8 @@ class _HomeScreenState extends State<HomeScreen> {
     setState(() => _tabIndex = index);
     _tabController.animateToPage(
       index,
-      duration: const Duration(milliseconds: 560),
-      curve: Curves.easeOutQuart,
+      duration: const Duration(milliseconds: 540),
+      curve: premiumCurve,
     );
   }
 
@@ -77,7 +78,7 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Scaffold(
-      appBar: AppBar(
+      appBar: GlassAppBar(
         title: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -137,7 +138,7 @@ class _HomeScreenState extends State<HomeScreen> {
           ? AnimatedScale(
               scale: 1,
               duration: const Duration(milliseconds: 360),
-              curve: Curves.easeOutBack,
+              curve: premiumCurve,
               child: FloatingActionButton.extended(
                 onPressed: () => _openReader(_lastPage!),
                 icon: const Icon(Icons.play_arrow),
@@ -161,63 +162,77 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _buildBookmarksDrawer(BuildContext context) {
-    return Drawer(
-      child: SafeArea(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            const Padding(
-              padding: EdgeInsets.fromLTRB(16, 16, 16, 8),
-              child: Text('علامات الحفظ',
-                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
-            ),
-            const Padding(
-              padding: EdgeInsets.symmetric(horizontal: 16),
-              child: Text(
-                  'أربع علامات عامة في قالون — الجزء الأول. انقر للانتقال، والمطوّل للحذف.'),
-            ),
-            const SizedBox(height: 12),
-            for (var i = 0; i < TrialStore.markNames.length; i++)
-              StaggerIn(
-                index: i,
-                child: ListTile(
-                  leading: Icon(_marks[i] == null
-                      ? Icons.bookmark_border
-                      : Icons.bookmark),
-                  title: Text(TrialStore.markNames[i]),
-                  subtitle: Text(_marks[i] == null
-                      ? 'غير محفوظة'
-                      : 'صفحة ${_marks[i]} — ${trialSurahForPage(_marks[i]!)}'),
-                  onTap: _marks[i] == null
-                      ? null
-                      : () {
-                          Navigator.of(context).pop();
-                          _openReader(_marks[i]!);
-                        },
-                  onLongPress: _marks[i] == null
-                      ? null
-                      : () async {
-                          await TrialStore.deleteMark(i);
-                          await _reload();
-                        },
-                ),
+    final theme = Theme.of(context);
+    final dark = theme.brightness == Brightness.dark;
+    final content = SafeArea(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Padding(
+            padding: EdgeInsets.fromLTRB(16, 16, 16, 8),
+            child: Text('علامات الحفظ',
+                style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+          ),
+          const Padding(
+            padding: EdgeInsets.symmetric(horizontal: 16),
+            child: Text(
+                'أربع علامات عامة في قالون — الجزء الأول. انقر للانتقال، والمطوّل للحذف.'),
+          ),
+          const SizedBox(height: 12),
+          for (var i = 0; i < TrialStore.markNames.length; i++)
+            StaggerIn(
+              index: i,
+              child: ListTile(
+                leading: Icon(
+                    _marks[i] == null ? Icons.bookmark_border : Icons.bookmark),
+                title: Text(TrialStore.markNames[i]),
+                subtitle: Text(_marks[i] == null
+                    ? 'غير محفوظة'
+                    : 'صفحة ${_marks[i]} — ${trialSurahForPage(_marks[i]!)}'),
+                onTap: _marks[i] == null
+                    ? null
+                    : () {
+                        Navigator.of(context).pop();
+                        _openReader(_marks[i]!);
+                      },
+                onLongPress: _marks[i] == null
+                    ? null
+                    : () async {
+                        await TrialStore.deleteMark(i);
+                        await _reload();
+                      },
               ),
-            const Spacer(),
-            if (_marks.isNotEmpty)
-              Padding(
-                padding: const EdgeInsets.all(16),
-                child: OutlinedButton.icon(
-                  onPressed: () async {
-                    await TrialStore.deleteAllMarks();
-                    await _reload();
-                  },
-                  icon: const Icon(Icons.delete_sweep_outlined),
-                  label: const Text('حذف كل العلامات'),
-                ),
+            ),
+          const Spacer(),
+          if (_marks.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.all(16),
+              child: OutlinedButton.icon(
+                onPressed: () async {
+                  await TrialStore.deleteAllMarks();
+                  await _reload();
+                },
+                icon: const Icon(Icons.delete_sweep_outlined),
+                label: const Text('حذف كل العلامات'),
               ),
-          ],
-        ),
+            ),
+        ],
       ),
+    );
+    return Drawer(
+      backgroundColor: dark ? Colors.transparent : null,
+      elevation: dark ? 0 : null,
+      child: dark
+          ? LiquidGlass(
+              tint: theme.colorScheme.surface,
+              accent: theme.colorScheme.primary,
+              secondary: theme.colorScheme.secondary,
+              radius: 0,
+              opacity: 0.34,
+              shadow: false,
+              child: content,
+            )
+          : content,
     );
   }
 
@@ -228,7 +243,7 @@ class _HomeScreenState extends State<HomeScreen> {
       children: [
         StaggerIn(
           index: 0,
-          child: Card(
+          child: GlassCard(
             color: theme.colorScheme.primary.withValues(alpha: 0.10),
             child: const Padding(
               padding: EdgeInsets.all(16),
@@ -250,7 +265,7 @@ class _HomeScreenState extends State<HomeScreen> {
         const SizedBox(height: 16),
         StaggerIn(
           index: 1,
-          child: Card(
+          child: GlassCard(
             margin: EdgeInsets.zero,
             clipBehavior: Clip.antiAlias,
             child: Column(
@@ -456,7 +471,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                   ),
                 ),
-                child: Card(
+                child: GlassCard(
                   margin: EdgeInsets.zero,
                   child: ListTile(
                     contentPadding: const EdgeInsets.symmetric(
@@ -480,7 +495,7 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ),
           ),
-        const Card(
+        const GlassCard(
           child: Padding(
             padding: EdgeInsets.all(16),
             child: Text(
@@ -524,13 +539,13 @@ class _QaloonDetailScreenState extends State<QaloonDetailScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('قالون عن نافع')),
+      appBar: const GlassAppBar(title: Text('قالون عن نافع')),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
         children: [
           StaggerIn(
             index: 0,
-            child: Card(
+            child: GlassCard(
               child: Padding(
                 padding: const EdgeInsets.all(20),
                 child: Column(
@@ -585,7 +600,7 @@ class _QaloonDetailScreenState extends State<QaloonDetailScreen> {
                 padding: const EdgeInsets.only(bottom: 10),
                 child: PressScale(
                   onTap: () => _open(page),
-                  child: Card(
+                  child: GlassCard(
                     margin: EdgeInsets.zero,
                     child: ListTile(
                       leading: CircleAvatar(child: Text('${index + 1}')),
@@ -620,13 +635,13 @@ class MatnDetailScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text(title)),
+      appBar: GlassAppBar(title: Text(title)),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
         children: [
           StaggerIn(
             index: 0,
-            child: Card(
+            child: GlassCard(
               child: Padding(
                 padding: const EdgeInsets.all(20),
                 child: Column(

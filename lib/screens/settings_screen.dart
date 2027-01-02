@@ -13,6 +13,7 @@ import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../data/trial_store.dart';
+import '../ui/liquid_glass.dart';
 import '../ui/premium.dart';
 
 /// تفضيلات المظهر والصفحة، محفوظة في SharedPreferences بالمفاتيح:
@@ -205,8 +206,11 @@ final ValueNotifier<DarkPalette> darkPaletteNotifier =
     ValueNotifier<DarkPalette>(darkPalettes.first);
 
 /// ثيم ليلي واحد: الستة التي اختارها يوسف 2026-12-27،
-/// وثلاثة جديدة 2027-01-02 (ياقوتي، جمشتي، شفق) صُممت
-/// لتلمع خلف Liquid Glass. لكل ثيم تخصيصه المحفوظ وحده.
+/// وثلاثة جديدة 2027-01-02 (ياقوتي، جمشتي، شفق). أُعيد
+/// ضبطها في 2.15.4 ألوانَ جواهر عميقة: خلفية شبه سوداء
+/// ملوّنة بلون الثيم، وتمييز مضيء مشبع ولون ثانٍ حيّ،
+/// حتى ينكسر توهّجها في الزجاج بوضوح. لكل ثيم تخصيصه
+/// المحفوظ وحده (المعرّفات ثابتة فلا يضيع تخصيص).
 /// يلوّن واجهة التطبيق والقوائم فقط؛ صفحات المصاحف والمتون
 /// بيضاء كما هي لا يمسّها أي ثيم.
 class DarkPalette {
@@ -239,107 +243,107 @@ const List<DarkPalette> darkPalettes = <DarkPalette>[
   DarkPalette(
     id: 'emerald',
     label: 'زمردي وذهبي',
-    bg: Color(0xFF041F18),
-    surface: Color(0xFF073227),
-    card: Color(0xFF0B4232),
-    outline: Color(0xFF1E5C48),
-    accent: Color(0xFFD9A441),
-    secondary: Color(0xFF7FD1B9),
-    onSurface: Color(0xFFF4EFE2),
-    muted: Color(0xFFA8CBBE),
+    bg: Color(0xFF02120D),
+    surface: Color(0xFF06231A),
+    card: Color(0xFF0A3527),
+    outline: Color(0xFF1E6B4F),
+    accent: Color(0xFFF0C75E),
+    secondary: Color(0xFF3FE0B0),
+    onSurface: Color(0xFFF7F1DE),
+    muted: Color(0xFFA9D6C2),
   ),
   DarkPalette(
     id: 'charcoal',
     label: 'فحمي وذهبي',
-    bg: Color(0xFF0B0B0D),
-    surface: Color(0xFF16161A),
-    card: Color(0xFF1F1F24),
-    outline: Color(0xFF3A3A42),
-    accent: Color(0xFFD9A441),
-    secondary: Color(0xFFE8C87A),
-    onSurface: Color(0xFFF5F1E8),
-    muted: Color(0xFFB8B4AA),
+    bg: Color(0xFF08080A),
+    surface: Color(0xFF121216),
+    card: Color(0xFF1B1B21),
+    outline: Color(0xFF3D3D48),
+    accent: Color(0xFFF0C75E),
+    secondary: Color(0xFFD8DEE9),
+    onSurface: Color(0xFFF7F3E8),
+    muted: Color(0xFFB9BDC9),
   ),
   DarkPalette(
     id: 'burgundy',
     label: 'عنابي وذهبي',
-    bg: Color(0xFF20060E),
-    surface: Color(0xFF320A16),
-    card: Color(0xFF421020),
-    outline: Color(0xFF6B2438),
-    accent: Color(0xFFE0B45C),
-    secondary: Color(0xFFE8A0B4),
-    onSurface: Color(0xFFF7ECEC),
-    muted: Color(0xFFD3A7B0),
+    bg: Color(0xFF16040B),
+    surface: Color(0xFF270713),
+    card: Color(0xFF380B1C),
+    outline: Color(0xFF7A2742),
+    accent: Color(0xFFF2C66D),
+    secondary: Color(0xFFFF8FAB),
+    onSurface: Color(0xFFF9ECEC),
+    muted: Color(0xFFD8A9B6),
   ),
   DarkPalette(
     id: 'petrol',
     label: 'بترولي وكريمي',
-    bg: Color(0xFF04252B),
-    surface: Color(0xFF07363F),
-    card: Color(0xFF0B4752),
-    outline: Color(0xFF1E6373),
-    accent: Color(0xFFF2E3C6),
-    secondary: Color(0xFF7FD1C9),
-    onSurface: Color(0xFFF2EDE0),
-    muted: Color(0xFFA9CFC9),
+    bg: Color(0xFF02161B),
+    surface: Color(0xFF04262E),
+    card: Color(0xFF073642),
+    outline: Color(0xFF176173),
+    accent: Color(0xFFF6E7C8),
+    secondary: Color(0xFF39D5C0),
+    onSurface: Color(0xFFF4EFE0),
+    muted: Color(0xFFA9D2CB),
   ),
   DarkPalette(
     id: 'bronze',
     label: 'بني برونزي وذهبي',
-    bg: Color(0xFF1D1208),
-    surface: Color(0xFF2C1B0E),
-    card: Color(0xFF3A2514),
-    outline: Color(0xFF5C3D22),
-    accent: Color(0xFFD9A441),
-    secondary: Color(0xFFE8C87A),
-    onSurface: Color(0xFFF5EBDD),
-    muted: Color(0xFFCBB59A),
+    bg: Color(0xFF140B04),
+    surface: Color(0xFF211307),
+    card: Color(0xFF2F1C0B),
+    outline: Color(0xFF6B4423),
+    accent: Color(0xFFF2C66D),
+    secondary: Color(0xFFFFAB6B),
+    onSurface: Color(0xFFF7ECDC),
+    muted: Color(0xFFD2B99C),
   ),
   DarkPalette(
     id: 'mint',
     label: 'أخضر أسود ونعناعي',
-    bg: Color(0xFF020D09),
-    surface: Color(0xFF051A12),
-    card: Color(0xFF08261A),
-    outline: Color(0xFF17402E),
-    accent: Color(0xFFA8E6C5),
-    secondary: Color(0xFFD9A441),
+    bg: Color(0xFF010B07),
+    surface: Color(0xFF03170F),
+    card: Color(0xFF06241A),
+    outline: Color(0xFF1B5E43),
+    accent: Color(0xFF7CF2B6),
+    secondary: Color(0xFFF0C75E),
     onSurface: Color(0xFFEAF7EF),
     muted: Color(0xFF9CC9B2),
   ),
   DarkPalette(
     id: 'sapphire',
     label: 'ياقوتي وفضي',
-    bg: Color(0xFF030B24),
-    surface: Color(0xFF071638),
-    card: Color(0xFF0C2150),
-    outline: Color(0xFF24407E),
+    bg: Color(0xFF020617),
+    surface: Color(0xFF061233),
+    card: Color(0xFF0A1E4D),
+    outline: Color(0xFF2B4C9B),
     accent: Color(0xFF8EC5FF),
-    secondary: Color(0xFFB388FF),
+    secondary: Color(0xFFC084FC),
     onSurface: Color(0xFFEDF3FF),
     muted: Color(0xFFA9BEE3),
   ),
   DarkPalette(
     id: 'amethyst',
     label: 'جمشتي ووردي',
-    bg: Color(0xFF150726),
-    surface: Color(0xFF210B3A),
-    card: Color(0xFF2E1150),
-    outline: Color(0xFF4E2A7E),
-    accent: Color(0xFFE3A6FF),
-    secondary: Color(0xFFFF9EC7),
+    bg: Color(0xFF0E041D),
+    surface: Color(0xFF1A0833),
+    card: Color(0xFF270D4A),
+    outline: Color(0xFF5B2A86),
+    accent: Color(0xFFE9A8FF),
+    secondary: Color(0xFFFF8FBE),
     onSurface: Color(0xFFF6EDFF),
     muted: Color(0xFFC9AEE0),
   ),
   DarkPalette(
     id: 'aurora',
     label: 'شفق قطبي',
-    bg: Color(0xFF02141C),
-    surface: Color(0xFF04222E),
-    card: Color(0xFF07303F),
-    outline: Color(0xFF14586B),
-    accent: Color(0xFF5FF2C8),
+    bg: Color(0xFF010D14),
+    surface: Color(0xFF03202B),
+    card: Color(0xFF05303F),
+    outline: Color(0xFF14707F),
+    accent: Color(0xFF4FF2C4),
     secondary: Color(0xFF6FB7FF),
     onSurface: Color(0xFFEAFBF5),
     muted: Color(0xFF9CCFC4),
@@ -500,11 +504,11 @@ class _OrnamentPainter extends CustomPainter {
       return seed / 0x7fffffff;
     }
 
-    for (var i = 0; i < 90; i++) {
+    for (var i = 0; i < 120; i++) {
       final x = next() * size.width;
       final y = next() * size.height;
-      final r = 1.6 + next() * 3.4;
-      final alpha = (opacity * (0.18 + next() * 0.5)).clamp(0.0, 1.0);
+      final r = 1.0 + next() * 2.6;
+      final alpha = (opacity * (0.14 + next() * 0.5)).clamp(0.0, 1.0);
       final paint = Paint()..color = color.withValues(alpha: alpha);
       if (i % 3 == 0) {
         canvas.drawCircle(Offset(x, y), r * 0.32, paint);
@@ -875,7 +879,7 @@ class SettingsScreen extends StatelessWidget {
       ),
     ];
     return Scaffold(
-      appBar: AppBar(title: const Text('الإعدادات')),
+      appBar: const GlassAppBar(title: Text('الإعدادات')),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
         children: [
@@ -887,7 +891,7 @@ class SettingsScreen extends StatelessWidget {
                 child: PressScale(
                   onTap: () => Navigator.of(context)
                       .push(PremiumRoute<void>(builder: sections[i].builder)),
-                  child: Card(
+                  child: GlassCard(
                     margin: EdgeInsets.zero,
                     child: ListTile(
                       contentPadding: const EdgeInsets.symmetric(
@@ -912,7 +916,7 @@ class SettingsScreen extends StatelessWidget {
             ),
           const SizedBox(height: 8),
           const Center(
-            child: Text('رَتِّل-تجريبي • الإصدار 2.15.2-trial',
+            child: Text('رَتِّل-تجريبي • الإصدار 2.15.4-trial',
                 style: TextStyle(fontSize: 13)),
           ),
         ],
@@ -931,7 +935,7 @@ class _SectionPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text(title)),
+      appBar: GlassAppBar(title: Text(title)),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
         children: [
@@ -998,7 +1002,7 @@ class _AppearancePageState extends State<_AppearancePage> {
     return _SectionPage(
       title: 'المظهر',
       children: [
-        Card(
+        GlassCard(
           child: Column(
             children: [
               VisibleSwitchListTile(
@@ -1053,7 +1057,7 @@ class _AppearancePageState extends State<_AppearancePage> {
         ),
         const SizedBox(height: 20),
         const _SectionTitle('الثيم الليلي', Icons.nightlight_outlined),
-        Card(
+        GlassCard(
           child: Padding(
             padding: const EdgeInsets.all(12),
             child: Wrap(
@@ -1083,7 +1087,7 @@ class _AppearancePageState extends State<_AppearancePage> {
         ),
         const SizedBox(height: 20),
         const _SectionTitle('أيقونة التطبيق', Icons.apps_outlined),
-        Card(
+        GlassCard(
           child: Padding(
             padding: const EdgeInsets.all(12),
             child: Wrap(
@@ -1134,7 +1138,7 @@ class _ReadingPageState extends State<_ReadingPage> {
     return _SectionPage(
       title: 'المصحف والقراءة',
       children: [
-        Card(
+        GlassCard(
           child: Column(
             children: [
               VisibleSwitchListTile(
@@ -1211,7 +1215,7 @@ class _MarksPageState extends State<_MarksPage> {
     return _SectionPage(
       title: 'العلامات والحفظ',
       children: [
-        Card(
+        GlassCard(
           child: Column(
             children: [
               for (var i = 0; i < TrialStore.markNames.length; i++) ...[
@@ -1239,7 +1243,7 @@ class _MarksPageState extends State<_MarksPage> {
           ),
         ),
         const SizedBox(height: 12),
-        Card(
+        GlassCard(
           child: Column(
             children: [
               ListTile(
@@ -1271,7 +1275,7 @@ class _MarksPageState extends State<_MarksPage> {
                     : () async {
                         final confirmed = await showDialog<bool>(
                           context: context,
-                          builder: (context) => AlertDialog(
+                          builder: (context) => GlassAlertDialog(
                             title: const Text('حذف كل العلامات؟'),
                             content: const Text(
                                 'ستُحذف العلامات الأربع المحفوظة في النسخة التجريبية.'),
@@ -1311,7 +1315,7 @@ class _MutunSettingsPage extends StatelessWidget {
     return _SectionPage(
       title: 'المتون والشرح',
       children: [
-        const Card(
+        const GlassCard(
           child: Padding(
             padding: EdgeInsets.all(16),
             child: Text(
@@ -1321,7 +1325,7 @@ class _MutunSettingsPage extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 12),
-        Card(
+        GlassCard(
           child: ListTile(
             leading: const Icon(Icons.info_outline),
             title: const Text('لمحة والمصادر'),
@@ -1361,7 +1365,7 @@ class _GeneralPageState extends State<_GeneralPage> {
       title: 'عام',
       children: [
         const _SectionTitle('عند فتح التطبيق', Icons.launch_outlined),
-        Card(
+        GlassCard(
           child: RadioGroup<LaunchMode>(
             groupValue: _mode,
             onChanged: (value) async {
@@ -1386,7 +1390,7 @@ class _GeneralPageState extends State<_GeneralPage> {
           ),
         ),
         const SizedBox(height: 20),
-        Card(
+        GlassCard(
           child: Column(
             children: [
               ListTile(
@@ -1402,7 +1406,7 @@ class _GeneralPageState extends State<_GeneralPage> {
                 leading: Icon(Icons.science_outlined),
                 title: Text('النسخة التجريبية'),
                 subtitle: Text(
-                    'رَتِّل-تجريبي 2.15.2-trial — نافع: قالون (الجزء الأول) فقط، لتجربة التفاعلات الجديدة قبل الأساسية'),
+                    'رَتِّل-تجريبي 2.15.4-trial — نافع: قالون (الجزء الأول) فقط، لتجربة التفاعلات الجديدة قبل الأساسية'),
               ),
             ],
           ),
@@ -1419,11 +1423,11 @@ class _AboutScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('لمحة')),
+      appBar: const GlassAppBar(title: Text('لمحة')),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: const [
-          Card(
+          GlassCard(
             child: Padding(
               padding: EdgeInsets.all(16),
               child: Text(
@@ -1463,7 +1467,7 @@ class _SourceCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Card(
+    return GlassCard(
       margin: const EdgeInsets.only(bottom: 12),
       child: Padding(
         padding: const EdgeInsets.all(16),
@@ -1506,11 +1510,23 @@ class _DarkPaletteChoice extends StatelessWidget {
         width: 96,
         padding: const EdgeInsets.all(8),
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(16),
+          color: selected
+              ? Colors.white.withValues(alpha: 0.07)
+              : Colors.white.withValues(alpha: 0.02),
           border: Border.all(
-            color: selected ? accent : Theme.of(context).dividerColor,
+            color: selected ? accent : Colors.white.withValues(alpha: 0.16),
             width: selected ? 2.5 : 1,
           ),
+          boxShadow: selected
+              ? [
+                  BoxShadow(
+                    color: accent.withValues(alpha: 0.38),
+                    blurRadius: 18,
+                    offset: const Offset(0, 5),
+                  ),
+                ]
+              : null,
         ),
         child: Column(
           children: [
@@ -1520,19 +1536,25 @@ class _DarkPaletteChoice extends StatelessWidget {
                   width: 72,
                   height: 52,
                   decoration: BoxDecoration(
-                    // معاينة Liquid Glass: توهّج لوني الثيم
-                    // خلف شريحة زجاجية بلمعة علوية.
-                    gradient: RadialGradient(
-                      center: const Alignment(0.8, -0.9),
-                      radius: 1.5,
+                    // معاينة الثيم كما يظهر فعلًا: توهّج
+                    // لونيه المشبعين فوق خلفيته العميقة،
+                    // وشريحة زجاجية تنكسر فيها الألوان.
+                    gradient: LinearGradient(
+                      begin: Alignment.topRight,
+                      end: Alignment.bottomLeft,
                       colors: [
                         Color.alphaBlend(
-                            palette.accent.withValues(alpha: 0.45), palette.bg),
+                            palette.accent.withValues(alpha: 0.55), palette.bg),
                         palette.bg,
+                        Color.alphaBlend(
+                            palette.secondary.withValues(alpha: 0.50),
+                            palette.bg),
                       ],
+                      stops: const [0, 0.52, 1],
                     ),
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: palette.outline),
+                    borderRadius: BorderRadius.circular(12),
+                    border:
+                        Border.all(color: Colors.white.withValues(alpha: 0.28)),
                   ),
                   child: Align(
                     alignment: Alignment.bottomCenter,
@@ -1544,15 +1566,22 @@ class _DarkPaletteChoice extends StatelessWidget {
                           begin: Alignment.topRight,
                           end: Alignment.bottomLeft,
                           colors: [
-                            Colors.white.withValues(alpha: 0.42),
-                            palette.card.withValues(alpha: 0.55),
-                            palette.secondary.withValues(alpha: 0.35),
+                            Colors.white.withValues(alpha: 0.55),
+                            palette.accent.withValues(alpha: 0.28),
+                            palette.secondary.withValues(alpha: 0.42),
                           ],
                         ),
                         borderRadius: BorderRadius.circular(8),
                         border: Border.all(
-                            color: Colors.white.withValues(alpha: 0.65),
-                            width: 0.8),
+                            color: Colors.white.withValues(alpha: 0.85),
+                            width: 0.9),
+                        boxShadow: [
+                          BoxShadow(
+                            color: palette.accent.withValues(alpha: 0.35),
+                            blurRadius: 8,
+                            offset: const Offset(0, 2),
+                          ),
+                        ],
                       ),
                     ),
                   ),
@@ -1820,16 +1849,20 @@ class _ThemeCustomScreenState extends State<ThemeCustomScreen> {
   Widget build(BuildContext context) {
     final effective = effectiveDarkPalette(widget.palette, _custom);
     return Scaffold(
-      appBar: AppBar(title: Text('تخصيص: ${widget.palette.label}')),
+      appBar: GlassAppBar(title: Text('تخصيص: ${widget.palette.label}')),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
           Container(
-            height: 150,
+            height: 170,
             decoration: BoxDecoration(
-              color: effective.bg,
-              borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: effective.outline),
+              gradient: LinearGradient(
+                begin: Alignment.topRight,
+                end: Alignment.bottomLeft,
+                colors: [effective.surface, effective.bg, effective.bg],
+              ),
+              borderRadius: BorderRadius.circular(22),
+              border: Border.all(color: Colors.white.withValues(alpha: 0.22)),
               boxShadow: [
                 BoxShadow(
                   color:
@@ -1839,40 +1872,61 @@ class _ThemeCustomScreenState extends State<ThemeCustomScreen> {
                 ),
               ],
             ),
-            child: Stack(
-              children: [
-                if (_custom.ornaments)
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(22),
+              child: Stack(
+                children: [
                   Positioned.fill(
-                    child: OrnamentOverlay(
-                      color: effective.accent,
-                      opacity: _custom.ornamentOpacity,
+                    child: AuroraBackground(
+                      accent: effective.accent,
+                      secondary: effective.secondary,
+                      intensity: 0.9 + _custom.glow * 0.8,
                     ),
                   ),
-                Center(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        widget.palette.label,
-                        style: TextStyle(
-                          color: effective.accent,
-                          fontSize: 22,
-                          fontWeight: FontWeight.bold,
+                  if (_custom.ornaments)
+                    Positioned.fill(
+                      child: OrnamentOverlay(
+                        color: effective.accent,
+                        opacity: _custom.ornamentOpacity,
+                      ),
+                    ),
+                  Center(
+                    child: LiquidGlass(
+                      tint: effective.surface,
+                      accent: effective.accent,
+                      secondary: effective.secondary,
+                      radius: 22,
+                      opacity: 0.28,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 26, vertical: 16),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              widget.palette.label,
+                              style: TextStyle(
+                                color: effective.accent,
+                                fontSize: 22,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+                            FilledButton(
+                              style: FilledButton.styleFrom(
+                                backgroundColor: effective.accent,
+                                foregroundColor: effective.bg,
+                              ),
+                              onPressed: () {},
+                              child: const Text('زر تجريبي'),
+                            ),
+                          ],
                         ),
                       ),
-                      const SizedBox(height: 12),
-                      FilledButton(
-                        style: FilledButton.styleFrom(
-                          backgroundColor: effective.accent,
-                          foregroundColor: effective.bg,
-                        ),
-                        onPressed: () {},
-                        child: const Text('زر تجريبي'),
-                      ),
-                    ],
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
           const SizedBox(height: 24),
