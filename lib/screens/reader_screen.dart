@@ -16,6 +16,7 @@ import 'package:flutter/services.dart';
 
 import '../data/shawahid_trial.dart';
 import '../data/trial_store.dart';
+import '../ui/liquid_glass.dart';
 import '../ui/premium.dart';
 import 'settings_screen.dart';
 
@@ -390,43 +391,50 @@ class _ReaderScreenState extends State<ReaderScreen> {
     await showModalBottomSheet<void>(
       context: context,
       showDragHandle: true,
+      backgroundColor: Colors.transparent,
       builder: (sheetContext) {
-        return SafeArea(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              ListTile(
-                title: Text('العلامات — الصفحة الحالية $_page',
-                    style: const TextStyle(fontWeight: FontWeight.bold)),
-              ),
-              for (var i = 0; i < TrialStore.markNames.length; i++)
+        return _glassWrap(
+          sheetContext,
+          SafeArea(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
                 ListTile(
-                  leading: Icon(marks[i] == _page
-                      ? Icons.bookmark
-                      : Icons.bookmark_border),
-                  title: Text(TrialStore.markNames[i]),
-                  subtitle: Text(marks[i] == null
-                      ? 'غير محفوظة — انقر لحفظها هنا'
-                      : 'صفحة ${marks[i]} — انقر للانتقال، والمطوّل للحفظ هنا'),
-                  onTap: () async {
-                    Navigator.of(sheetContext).pop();
-                    if (marks[i] == null) {
+                  title: Text('العلامات — الصفحة الحالية $_page',
+                      style: const TextStyle(fontWeight: FontWeight.bold)),
+                ),
+                for (var i = 0; i < TrialStore.markNames.length; i++)
+                  ListTile(
+                    leading: Icon(marks[i] == _page
+                        ? Icons.bookmark
+                        : Icons.bookmark_border),
+                    title: Text(TrialStore.markNames[i]),
+                    subtitle: Text(marks[i] == null
+                        ? 'غير محفوظة — انقر لحفظها هنا'
+                        : 'صفحة ${marks[i]} — انقر للانتقال، والمطوّل للحفظ هنا'),
+                    onTap: () async {
+                      Navigator.of(sheetContext).pop();
+                      if (marks[i] == null) {
+                        await TrialStore.setMark(i, _page);
+                        _snack(
+                            'حُفظت ${TrialStore.markNames[i]} عند صفحة $_page');
+                      } else {
+                        _goToPage(marks[i]!);
+                      }
+                    },
+                    onLongPress: () async {
+                      Navigator.of(sheetContext).pop();
                       await TrialStore.setMark(i, _page);
                       _snack(
                           'حُفظت ${TrialStore.markNames[i]} عند صفحة $_page');
-                    } else {
-                      _goToPage(marks[i]!);
-                    }
-                  },
-                  onLongPress: () async {
-                    Navigator.of(sheetContext).pop();
-                    await TrialStore.setMark(i, _page);
-                    _snack('حُفظت ${TrialStore.markNames[i]} عند صفحة $_page');
-                  },
-                ),
-              const SizedBox(height: 8),
-            ],
+                    },
+                  ),
+                const SizedBox(height: 8),
+              ],
+            ),
           ),
+          radius: 28,
+          opacity: 0.62,
         );
       },
     );
@@ -444,7 +452,13 @@ class _ReaderScreenState extends State<ReaderScreen> {
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
-      builder: (_) => _ShawahidSheet(page: page),
+      backgroundColor: Colors.transparent,
+      builder: (sheetContext) => _glassWrap(
+        sheetContext,
+        _ShawahidSheet(page: page),
+        radius: 28,
+        opacity: 0.62,
+      ),
     );
   }
 
@@ -501,10 +515,9 @@ class _ReaderScreenState extends State<ReaderScreen> {
           : Container(
               width: double.infinity,
               decoration: BoxDecoration(
-                // معتمة بلون الثيم دائمًا: البلر لا يمس القوائم.
-                color: dark
-                    ? Theme.of(context).colorScheme.surface
-                    : const Color(0xFFF5F5F0),
+                // ليليًا Liquid Glass شفاف يموّه ما خلفه،
+                // ونهاريًا معتمة كما في الأساسية.
+                color: dark ? Colors.transparent : const Color(0xFFF5F5F0),
                 border: Border(
                   top: BorderSide(
                     color: dark
@@ -514,24 +527,42 @@ class _ReaderScreenState extends State<ReaderScreen> {
                   ),
                 ),
               ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  for (final (value, icon, label) in items)
-                    ListTile(
-                      dense: true,
-                      leading: Icon(
-                        icon,
-                        color: dark
-                            ? Theme.of(context).colorScheme.primary
-                            : const Color(0xFF0B6B4F),
+              child: _glassWrap(
+                context,
+                Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    for (final (value, icon, label) in items)
+                      ListTile(
+                        dense: true,
+                        leading: Icon(
+                          icon,
+                          color: dark
+                              ? Theme.of(context).colorScheme.primary
+                              : const Color(0xFF0B6B4F),
+                        ),
+                        title: Text(label),
+                        onTap: () => _quickNavAction(value),
                       ),
-                      title: Text(label),
-                      onTap: () => _quickNavAction(value),
-                    ),
-                ],
+                  ],
+                ),
               ),
             ),
+    );
+  }
+
+  /// يغلّف سطحًا بـ Liquid Glass في الوضع الليلي وحده؛
+  /// نهاريًا يبقى كما في الأساسية حرفيًا.
+  Widget _glassWrap(BuildContext context, Widget child,
+      {double radius = 0, double opacity = 0.52}) {
+    final theme = Theme.of(context);
+    if (theme.brightness != Brightness.dark) return child;
+    return LiquidGlass(
+      tint: theme.colorScheme.surface,
+      accent: theme.colorScheme.primary,
+      radius: radius,
+      opacity: opacity,
+      child: child,
     );
   }
 
@@ -553,9 +584,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
         _buildQuickMenuPanel(),
         Container(
           decoration: BoxDecoration(
-            color: dark
-                ? Theme.of(context).colorScheme.surface
-                : const Color(0xFFF5F5F0),
+            color: dark ? Colors.transparent : const Color(0xFFF5F5F0),
             border: Border(
               top: BorderSide(
                 color: dark
@@ -565,95 +594,101 @@ class _ReaderScreenState extends State<ReaderScreen> {
               ),
             ),
           ),
-          padding: const EdgeInsets.symmetric(horizontal: 4),
-          child: SafeArea(
-            top: false,
-            child: Stack(
-              alignment: Alignment.center,
-              children: [
-                Row(
+          padding: EdgeInsets.zero,
+          child: _glassWrap(
+            context,
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              child: SafeArea(
+                top: false,
+                child: Stack(
+                  alignment: Alignment.center,
                   children: [
-                    Expanded(
-                      flex: 1,
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          IconButton(
-                            icon: const Icon(Icons.chevron_right),
-                            tooltip: 'الصفحة السابقة',
-                            color: green,
-                            padding: EdgeInsets.zero,
-                            constraints: const BoxConstraints(
-                              minWidth: 40,
-                              minHeight: 40,
-                            ),
-                            onPressed: () => _goToPage(_page - 1),
+                    Row(
+                      children: [
+                        Expanded(
+                          flex: 1,
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              IconButton(
+                                icon: const Icon(Icons.chevron_right),
+                                tooltip: 'الصفحة السابقة',
+                                color: green,
+                                padding: EdgeInsets.zero,
+                                constraints: const BoxConstraints(
+                                  minWidth: 40,
+                                  minHeight: 40,
+                                ),
+                                onPressed: () => _goToPage(_page - 1),
+                              ),
+                              IconButton(
+                                icon: const Icon(Icons.chevron_left),
+                                tooltip: 'الصفحة التالية',
+                                color: green,
+                                padding: EdgeInsets.zero,
+                                constraints: const BoxConstraints(
+                                  minWidth: 40,
+                                  minHeight: 40,
+                                ),
+                                onPressed: () => _goToPage(_page + 1),
+                              ),
+                            ],
                           ),
-                          IconButton(
-                            icon: const Icon(Icons.chevron_left),
-                            tooltip: 'الصفحة التالية',
-                            color: green,
-                            padding: EdgeInsets.zero,
-                            constraints: const BoxConstraints(
-                              minWidth: 40,
-                              minHeight: 40,
-                            ),
-                            onPressed: () => _goToPage(_page + 1),
+                        ),
+                        Expanded(
+                          flex: 3,
+                          child: Row(
+                            children: [
+                              IconButton(
+                                icon: Icon(
+                                  _fullScreen
+                                      ? Icons.fullscreen_exit
+                                      : Icons.fullscreen,
+                                ),
+                                tooltip: _fullScreen
+                                    ? 'الخروج من ملء الشاشة'
+                                    : 'ملء الشاشة',
+                                color: green,
+                                onPressed: _fullScreen
+                                    ? _exitFullScreen
+                                    : _enterFullScreen,
+                              ),
+                              IconButton(
+                                icon: const Icon(Icons.zoom_in),
+                                tooltip: 'تكبير',
+                                color: green,
+                                onPressed: () => _setZoom(
+                                    (_zoomScale.value + 0.5).clamp(1.0, 4.0)),
+                              ),
+                              Expanded(
+                                child: ValueListenableBuilder<double>(
+                                  valueListenable: _zoomScale,
+                                  builder: (context, scale, _) {
+                                    return Slider(
+                                      value: scale.clamp(1.0, 4.0),
+                                      min: 1.0,
+                                      max: 4.0,
+                                      activeColor: green,
+                                      onChanged: _setZoom,
+                                    );
+                                  },
+                                ),
+                              ),
+                              IconButton(
+                                icon: const Icon(Icons.zoom_out),
+                                tooltip: 'تصغير',
+                                color: green,
+                                onPressed: () => _setZoom(1.0),
+                              ),
+                            ],
                           ),
-                        ],
-                      ),
-                    ),
-                    Expanded(
-                      flex: 3,
-                      child: Row(
-                        children: [
-                          IconButton(
-                            icon: Icon(
-                              _fullScreen
-                                  ? Icons.fullscreen_exit
-                                  : Icons.fullscreen,
-                            ),
-                            tooltip: _fullScreen
-                                ? 'الخروج من ملء الشاشة'
-                                : 'ملء الشاشة',
-                            color: green,
-                            onPressed: _fullScreen
-                                ? _exitFullScreen
-                                : _enterFullScreen,
-                          ),
-                          IconButton(
-                            icon: const Icon(Icons.zoom_in),
-                            tooltip: 'تكبير',
-                            color: green,
-                            onPressed: () => _setZoom(
-                                (_zoomScale.value + 0.5).clamp(1.0, 4.0)),
-                          ),
-                          Expanded(
-                            child: ValueListenableBuilder<double>(
-                              valueListenable: _zoomScale,
-                              builder: (context, scale, _) {
-                                return Slider(
-                                  value: scale.clamp(1.0, 4.0),
-                                  min: 1.0,
-                                  max: 4.0,
-                                  activeColor: green,
-                                  onChanged: _setZoom,
-                                );
-                              },
-                            ),
-                          ),
-                          IconButton(
-                            icon: const Icon(Icons.zoom_out),
-                            tooltip: 'تصغير',
-                            color: green,
-                            onPressed: () => _setZoom(1.0),
-                          ),
-                        ],
-                      ),
+                        ),
+                      ],
                     ),
                   ],
                 ),
-              ],
+              ),
             ),
           ),
         ),
@@ -766,62 +801,65 @@ class _ReaderScreenState extends State<ReaderScreen> {
               opacity: _chromeVisible ? 1 : 0,
               child: Material(
                 key: _topBarKey,
-                color: chromeBg,
-                elevation: 4,
-                child: SafeArea(
-                  bottom: false,
-                  child: Row(
-                    children: [
-                      IconButton(
-                        tooltip: 'خروج من القارئ',
-                        icon: Icon(Icons.arrow_forward, color: chromeFg),
-                        onPressed: () => Navigator.of(context).pop(),
-                      ),
-                      Expanded(
-                        child: ValueListenableBuilder<bool>(
-                          valueListenable: riwayaSubtitleNotifier,
-                          builder: (context, showRiwaya, _) => Column(
-                            mainAxisSize: MainAxisSize.min,
-                            crossAxisAlignment: CrossAxisAlignment.center,
-                            children: [
-                              Text(
-                                'سورة ${trialSurahForPage(_page)}',
-                                style: TextStyle(
-                                  color: chromeFg,
-                                  fontSize: 19,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                              if (showRiwaya)
+                color: dark ? Colors.transparent : chromeBg,
+                elevation: dark ? 0 : 4,
+                child: _glassWrap(
+                  context,
+                  SafeArea(
+                    bottom: false,
+                    child: Row(
+                      children: [
+                        IconButton(
+                          tooltip: 'خروج من القارئ',
+                          icon: Icon(Icons.arrow_forward, color: chromeFg),
+                          onPressed: () => Navigator.of(context).pop(),
+                        ),
+                        Expanded(
+                          child: ValueListenableBuilder<bool>(
+                            valueListenable: riwayaSubtitleNotifier,
+                            builder: (context, showRiwaya, _) => Column(
+                              mainAxisSize: MainAxisSize.min,
+                              crossAxisAlignment: CrossAxisAlignment.center,
+                              children: [
                                 Text(
-                                  'قالون عن نافع — الجزء الأول',
+                                  'سورة ${trialSurahForPage(_page)}',
                                   style: TextStyle(
-                                      color: chromeFg.withValues(alpha: 0.85),
-                                      fontSize: 13),
+                                    color: chromeFg,
+                                    fontSize: 19,
+                                    fontWeight: FontWeight.bold,
+                                  ),
                                 ),
-                            ],
+                                if (showRiwaya)
+                                  Text(
+                                    'قالون عن نافع — الجزء الأول',
+                                    style: TextStyle(
+                                        color: chromeFg.withValues(alpha: 0.85),
+                                        fontSize: 13),
+                                  ),
+                              ],
+                            ),
                           ),
                         ),
-                      ),
-                      // «الشواهد» مكتوبة أعلى الشاشة كما في
-                      // الأساسية 2.14.1، لا أيقونة وحدها.
-                      TextButton(
-                        onPressed: _showShawahid,
-                        child: Text(
-                          'الشواهد',
-                          style: TextStyle(
-                            color: chromeFg,
-                            fontSize: 16,
-                            fontWeight: FontWeight.bold,
+                        // «الشواهد» مكتوبة أعلى الشاشة كما في
+                        // الأساسية 2.14.1، لا أيقونة وحدها.
+                        TextButton(
+                          onPressed: _showShawahid,
+                          child: Text(
+                            'الشواهد',
+                            style: TextStyle(
+                              color: chromeFg,
+                              fontSize: 16,
+                              fontWeight: FontWeight.bold,
+                            ),
                           ),
                         ),
-                      ),
-                      IconButton(
-                        tooltip: 'العلامات',
-                        icon: Icon(Icons.bookmarks_outlined, color: chromeFg),
-                        onPressed: _showMarksMenu,
-                      ),
-                    ],
+                        IconButton(
+                          tooltip: 'العلامات',
+                          icon: Icon(Icons.bookmarks_outlined, color: chromeFg),
+                          onPressed: _showMarksMenu,
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -1025,9 +1063,11 @@ class _QaloonPageImage extends StatelessWidget {
   }
 }
 
-/// شريط الكلمات المفتاحية بين خطّين متوازيين (بلا صندوق):
-/// كل عنصر نقطة بلونه الأصلي واسم الحكم بجانبها، بترتيب
-/// القراءة العربي من اليمين.
+/// شريط الكلمات المفتاحية بين خطّين متوازيين (بلا صندوق)
+/// كما في الأصل، لكن بمقاس أنيق صغير يناسب تذييل الصفحة:
+/// خط رفيع هادئ، نقاط صغيرة بحلقة رقيقة، ومسافات منتظمة
+/// بين العناصر، وخطّا فاصل بتدرّج زمردي يخفت عند الطرفين.
+/// ألوان النقاط هي ألوان حبر المصحف الأصلية حرفيًا.
 class _KeywordsStripView extends StatelessWidget {
   const _KeywordsStripView({required this.items, required this.pageWidth});
 
@@ -1036,51 +1076,76 @@ class _KeywordsStripView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final fontSize = (pageWidth * 0.038).clamp(11.0, 17.0);
-    final dotSize = (pageWidth * 0.028).clamp(9.0, 14.0);
-    const line = Divider(height: 1, thickness: 1, color: Colors.black54);
+    final fontSize = (pageWidth * 0.029).clamp(10.0, 13.0);
+    final dotSize = (pageWidth * 0.019).clamp(6.5, 8.5);
+    const emerald = Color(0xFF0B6B4F);
+    Widget hairline() => Container(
+          height: 0.9,
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              colors: [
+                emerald.withValues(alpha: 0),
+                emerald.withValues(alpha: 0.55),
+                const Color(0xFFC9A227).withValues(alpha: 0.65),
+                emerald.withValues(alpha: 0.55),
+                emerald.withValues(alpha: 0),
+              ],
+              stops: const [0, 0.18, 0.5, 0.82, 1],
+            ),
+          ),
+        );
     return ColoredBox(
       key: const ValueKey<String>('keywords-strip'),
       color: Colors.white,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          line,
+          hairline(),
           Padding(
-            padding: EdgeInsets.symmetric(vertical: fontSize * 0.55),
+            padding: EdgeInsets.symmetric(vertical: fontSize * 0.42),
             child: FittedBox(
               fit: BoxFit.scaleDown,
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  for (final item in items)
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Container(
-                          width: dotSize,
-                          height: dotSize,
-                          decoration: BoxDecoration(
-                            color: Color(item.colorValue),
-                            shape: BoxShape.circle,
-                          ),
+                  for (var i = 0; i < items.length; i++) ...[
+                    if (i > 0) SizedBox(width: fontSize * 1.7),
+                    Container(
+                      width: dotSize,
+                      height: dotSize,
+                      decoration: BoxDecoration(
+                        color: Color(items[i].colorValue),
+                        shape: BoxShape.circle,
+                        border: Border.all(
+                          color: Colors.black.withValues(alpha: 0.18),
+                          width: 0.6,
                         ),
-                        SizedBox(width: fontSize * 0.4),
-                        Text(
-                          item.label,
-                          style: TextStyle(
-                            fontSize: fontSize,
-                            color: Colors.black87,
+                        boxShadow: [
+                          BoxShadow(
+                            color: Color(items[i].colorValue)
+                                .withValues(alpha: 0.35),
+                            blurRadius: 3,
+                            offset: const Offset(0, 1),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
-                  const SizedBox(width: 18),
+                    SizedBox(width: fontSize * 0.45),
+                    Text(
+                      items[i].label,
+                      style: TextStyle(
+                        fontSize: fontSize,
+                        height: 1.25,
+                        fontWeight: FontWeight.w600,
+                        color: const Color(0xFF37474F),
+                      ),
+                    ),
+                  ],
                 ],
               ),
             ),
           ),
-          line,
+          hairline(),
         ],
       ),
     );

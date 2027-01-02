@@ -5,6 +5,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'liquid_glass.dart';
+
 /// منحنى «نابض» ناعم: سريع في البداية ويستقر بلا قفز.
 const Curve premiumCurve = Curves.easeOutCubic;
 
@@ -148,20 +150,21 @@ class AnimatedPillSwitch extends StatelessWidget {
     final selectedFg = scheme.onPrimary;
     final unselectedFg = dark ? scheme.onSurfaceVariant : Colors.black54;
 
-    return Container(
-      margin: const EdgeInsets.fromLTRB(20, 8, 20, 16),
+    final track = Container(
       padding: const EdgeInsets.all(6),
       decoration: BoxDecoration(
-        color: trackColor,
+        color: dark ? Colors.transparent : trackColor,
         borderRadius: BorderRadius.circular(32),
-        border: Border.all(color: scheme.outlineVariant),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: dark ? 0.35 : 0.10),
-            blurRadius: 18,
-            offset: const Offset(0, 6),
-          ),
-        ],
+        border: dark ? null : Border.all(color: scheme.outlineVariant),
+        boxShadow: dark
+            ? null
+            : [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.10),
+                  blurRadius: 18,
+                  offset: const Offset(0, 6),
+                ),
+              ],
       ),
       child: LayoutBuilder(
         builder: (context, constraints) {
@@ -180,7 +183,23 @@ class AnimatedPillSwitch extends StatelessWidget {
                 width: cellWidth,
                 child: Container(
                   decoration: BoxDecoration(
-                    color: pillColor,
+                    gradient: LinearGradient(
+                      begin: Alignment.topRight,
+                      end: Alignment.bottomLeft,
+                      colors: [
+                        Color.alphaBlend(
+                            Colors.white.withValues(alpha: dark ? 0.35 : 0.18),
+                            pillColor),
+                        pillColor,
+                        Color.alphaBlend(
+                            scheme.secondary.withValues(alpha: 0.35),
+                            pillColor),
+                      ],
+                    ),
+                    border: Border.all(
+                      color: Colors.white.withValues(alpha: dark ? 0.55 : 0.25),
+                      width: 0.8,
+                    ),
                     borderRadius: BorderRadius.circular(26),
                     boxShadow: [
                       BoxShadow(
@@ -237,6 +256,18 @@ class AnimatedPillSwitch extends StatelessWidget {
           );
         },
       ),
+    );
+    return Container(
+      margin: const EdgeInsets.fromLTRB(20, 8, 20, 16),
+      child: dark
+          ? LiquidGlass(
+              tint: scheme.surface,
+              accent: scheme.primary,
+              radius: 32,
+              opacity: 0.45,
+              child: track,
+            )
+          : track,
     );
   }
 }

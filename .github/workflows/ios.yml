@@ -1,7 +1,7 @@
 name: Build iOS IPA trial (unsigned)
 
 # فرع التجريبي فقط: يبني رَتِّل-تجريبي (com.yousef.mushaf.trial)
-# ويرفع IPA غير موقّعة كأرتيفاكت وكأصل في إصدار trial-2.15.2.
+# ويرفع IPA غير موقّعة كأرتيفاكت وكأصل في إصدار trial-2.15.3.
 # لا يُدمج هذا الفرع في main.
 
 on:
@@ -66,11 +66,11 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if gh release view trial-2.15.2 >/dev/null 2>&1; then
-            gh release upload trial-2.15.2 MushafTrial.ipa --clobber
+          if gh release view trial-2.15.3 >/dev/null 2>&1; then
+            gh release upload trial-2.15.3 MushafTrial.ipa --clobber
           else
-            gh release create trial-2.15.2 MushafTrial.ipa \
-              --title "رَتِّل-تجريبي 2.15.2-trial" \
-              --notes "نسخة تجريبية خفيفة غير موقّعة: نافع — قالون (الجزء الأول، 21 صفحة)، وورش غير متاح. إصلاحات 2.15.2: الإطار الأخضر كامل بلا قصّ والصفحة بعرض الشاشة والفراغ أعلىها وأسفلها بلون الخلفية المختار مع زخرفة خفيفة في الفراغ فقط، الشريط السفلي الأصلي كما في الأساسية (سهمي تقليب ومؤشر زوم وملء شاشة وقبة القائمة)، «الشواهد» مكتوبة أعلى الشاشة، وشريط الكلمات المفتاحية الأصلي لقالون يظهر ويختفي بخيار الإعدادات. Bundle ID: com.yousef.mushaf.trial — تُثبّت بجانب الأساسية."
+            gh release create trial-2.15.3 MushafTrial.ipa \
+              --title "رَتِّل-تجريبي 2.15.3-trial" \
+              --notes "نسخة تجريبية خفيفة غير موقّعة: نافع — قالون (الجزء الأول، 21 صفحة)، وورش غير متاح. تعديلات 2.15.3: شريط الكلمات المفتاحية لقالون بمقاس أنيق صغير بين خطين متدرجين وبألوانه الأصلية الثلاثة، وثيمات ليلية Liquid Glass (زجاج شفاف يموّه ويشبّع الخلفية مع لمعة حافة) للأشرطة والقوائم والبطاقات والمفتاح السفلي، وخلفية Aurora بتوهج لوني الثيم، وثلاثة ثيمات جديدة (ياقوتي وفضي، جمشتي ووردي، شفق قطبي) مع بقاء تخصيص كل ثيم. الإطار كامل بلا قصّ والشريط السفلي الأصلي و«الشواهد» كما هي، والزخارف في الخلفية فقط لا على الصفحة. Bundle ID: com.yousef.mushaf.trial — تُثبّت بجانب الأساسية."
           fi
-          gh release view trial-2.15.2 --json assets --jq '.assets[] | .name + " " + (.size|tostring)'
+          gh release view trial-2.15.3 --json assets --jq '.assets[] | .name + " " + (.size|tostring)'

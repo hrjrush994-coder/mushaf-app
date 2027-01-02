@@ -10,6 +10,7 @@ import 'package:mushaf/main.dart';
 import 'package:mushaf/screens/home_screen.dart';
 import 'package:mushaf/screens/reader_screen.dart';
 import 'package:mushaf/screens/settings_screen.dart';
+import 'package:mushaf/ui/liquid_glass.dart';
 import 'package:mushaf/ui/premium.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -421,5 +422,36 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('الكلمات المفتاحية'), findsOneWidget);
     expect(find.textContaining('شريط قالون الأصلي'), findsOneWidget);
+  });
+
+  test('night themes: nine palettes, new sapphire/amethyst/aurora', () {
+    expect(darkPalettes.length, 9);
+    expect(darkPalettes.map((p) => p.id).toSet().length, 9);
+    for (final id in ['sapphire', 'amethyst', 'aurora']) {
+      expect(darkPaletteById(id).id, id);
+    }
+    // تخصيص كل ثيم يبقى مستقلًا.
+    final custom = effectiveDarkPalette(
+        darkPaletteById('aurora'), const ThemeCustom(glow: 0.5));
+    expect(custom.id, 'aurora');
+  });
+
+  test('liquid glass filter saturates and blurs', () {
+    final m = saturationMatrix(1.45);
+    expect(m.length, 20);
+    expect(m[0], greaterThan(1));
+    expect(saturationMatrix(1)[0], closeTo(1, 0.001));
+  });
+
+  testWidgets('liquid glass renders backdrop filter with specular edge',
+      (tester) async {
+    await tester.pumpWidget(_wrap(const LiquidGlass(
+      tint: Color(0xFF073227),
+      accent: Color(0xFFD9A441),
+      radius: 24,
+      child: SizedBox(width: 200, height: 80, child: Text('زجاج')),
+    )));
+    expect(find.byType(BackdropFilter), findsOneWidget);
+    expect(find.text('زجاج'), findsOneWidget);
   });
 }

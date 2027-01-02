@@ -204,7 +204,9 @@ final ValueNotifier<double> bgBlurNotifier =
 final ValueNotifier<DarkPalette> darkPaletteNotifier =
     ValueNotifier<DarkPalette>(darkPalettes.first);
 
-/// ثيم ليلي واحد من الستة التي اختارها يوسف 2026-12-27.
+/// ثيم ليلي واحد: الستة التي اختارها يوسف 2026-12-27،
+/// وثلاثة جديدة 2027-01-02 (ياقوتي، جمشتي، شفق) صُممت
+/// لتلمع خلف Liquid Glass. لكل ثيم تخصيصه المحفوظ وحده.
 /// يلوّن واجهة التطبيق والقوائم فقط؛ صفحات المصاحف والمتون
 /// بيضاء كما هي لا يمسّها أي ثيم.
 class DarkPalette {
@@ -305,6 +307,42 @@ const List<DarkPalette> darkPalettes = <DarkPalette>[
     secondary: Color(0xFFD9A441),
     onSurface: Color(0xFFEAF7EF),
     muted: Color(0xFF9CC9B2),
+  ),
+  DarkPalette(
+    id: 'sapphire',
+    label: 'ياقوتي وفضي',
+    bg: Color(0xFF030B24),
+    surface: Color(0xFF071638),
+    card: Color(0xFF0C2150),
+    outline: Color(0xFF24407E),
+    accent: Color(0xFF8EC5FF),
+    secondary: Color(0xFFB388FF),
+    onSurface: Color(0xFFEDF3FF),
+    muted: Color(0xFFA9BEE3),
+  ),
+  DarkPalette(
+    id: 'amethyst',
+    label: 'جمشتي ووردي',
+    bg: Color(0xFF150726),
+    surface: Color(0xFF210B3A),
+    card: Color(0xFF2E1150),
+    outline: Color(0xFF4E2A7E),
+    accent: Color(0xFFE3A6FF),
+    secondary: Color(0xFFFF9EC7),
+    onSurface: Color(0xFFF6EDFF),
+    muted: Color(0xFFC9AEE0),
+  ),
+  DarkPalette(
+    id: 'aurora',
+    label: 'شفق قطبي',
+    bg: Color(0xFF02141C),
+    surface: Color(0xFF04222E),
+    card: Color(0xFF07303F),
+    outline: Color(0xFF14586B),
+    accent: Color(0xFF5FF2C8),
+    secondary: Color(0xFF6FB7FF),
+    onSurface: Color(0xFFEAFBF5),
+    muted: Color(0xFF9CCFC4),
   ),
 ];
 
@@ -1482,7 +1520,17 @@ class _DarkPaletteChoice extends StatelessWidget {
                   width: 72,
                   height: 52,
                   decoration: BoxDecoration(
-                    color: palette.bg,
+                    // معاينة Liquid Glass: توهّج لوني الثيم
+                    // خلف شريحة زجاجية بلمعة علوية.
+                    gradient: RadialGradient(
+                      center: const Alignment(0.8, -0.9),
+                      radius: 1.5,
+                      colors: [
+                        Color.alphaBlend(
+                            palette.accent.withValues(alpha: 0.45), palette.bg),
+                        palette.bg,
+                      ],
+                    ),
                     borderRadius: BorderRadius.circular(10),
                     border: Border.all(color: palette.outline),
                   ),
@@ -1492,9 +1540,19 @@ class _DarkPaletteChoice extends StatelessWidget {
                       margin: const EdgeInsets.all(6),
                       height: 16,
                       decoration: BoxDecoration(
-                        color: palette.card,
-                        borderRadius: BorderRadius.circular(5),
-                        border: Border.all(color: palette.accent, width: 1.5),
+                        gradient: LinearGradient(
+                          begin: Alignment.topRight,
+                          end: Alignment.bottomLeft,
+                          colors: [
+                            Colors.white.withValues(alpha: 0.42),
+                            palette.card.withValues(alpha: 0.55),
+                            palette.secondary.withValues(alpha: 0.35),
+                          ],
+                        ),
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(
+                            color: Colors.white.withValues(alpha: 0.65),
+                            width: 0.8),
                       ),
                     ),
                   ),

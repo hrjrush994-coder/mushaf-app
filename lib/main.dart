@@ -1,4 +1,4 @@
-// رَتِّل-تجريبي 2.15.2-trial: نسخة خفيفة لتجربة التفاعلات
+// رَتِّل-تجريبي 2.15.3-trial: نسخة خفيفة لتجربة التفاعلات
 // الجديدة — نافع (قالون، الجزء الأول) فقط. الثيمات والخلفية
 // كما في الأساسية: النجوم/البلر خلف الواجهة فقط، وصفحة
 // المصحف بيضاء دائمًا لا يمسّها ثيم.
@@ -12,6 +12,7 @@ import 'data/trial_store.dart';
 import 'screens/home_screen.dart';
 import 'screens/reader_screen.dart';
 import 'screens/settings_screen.dart';
+import 'ui/liquid_glass.dart';
 
 final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
 
@@ -97,7 +98,7 @@ class _MushafAppState extends State<MushafApp> {
                             );
                             final showStars =
                                 newLook || (dark && custom.ornaments);
-                            if (!showStars) {
+                            if (!dark && !showStars) {
                               return Stack(children: [
                                 Positioned.fill(
                                   child: ColoredBox(
@@ -112,12 +113,15 @@ class _MushafAppState extends State<MushafApp> {
                             // النجوم في الخلفية فقط خلف المحتوى:
                             // صفحة المصحف البيضاء تحجبها تمامًا.
                             // البلر على طبقة النجوم وحدها.
-                            Widget ornaments = OrnamentOverlay(
-                              color: dark
-                                  ? palette.accent
-                                  : const Color(0xFF0B6B4F),
-                              opacity: dark ? custom.ornamentOpacity : 0.35,
-                            );
+                            Widget ornaments = showStars
+                                ? OrnamentOverlay(
+                                    color: dark
+                                        ? palette.accent
+                                        : const Color(0xFF0B6B4F),
+                                    opacity:
+                                        dark ? custom.ornamentOpacity : 0.35,
+                                  )
+                                : const SizedBox.expand();
                             if (bgBlur > 0) {
                               ornaments = Transform.scale(
                                 scale: 1.15,
@@ -151,6 +155,16 @@ class _MushafAppState extends State<MushafApp> {
                                     ),
                                   ),
                                 ),
+                                // توهّجات Aurora بلوني الثيم خلف
+                                // الزجاج ليلًا، في الخلفية فقط.
+                                if (dark)
+                                  Positioned.fill(
+                                    child: AuroraBackground(
+                                      accent: palette.accent,
+                                      secondary: palette.secondary,
+                                      intensity: 0.75 + custom.glow * 0.8,
+                                    ),
+                                  ),
                                 Positioned.fill(child: ornaments),
                               ],
                             );
@@ -422,7 +436,13 @@ ThemeData _darkTheme(DarkPalette palette,
     colorScheme: scheme,
     scaffoldBackgroundColor: Colors.transparent,
     appBarTheme: AppBarTheme(
-      backgroundColor: surface,
+      // زجاجي شفاف: توهّج الخلفية يبان من خلاله، وحدّ
+      // سفلي مضيء كحافة Liquid Glass.
+      backgroundColor: surface.withValues(alpha: 0.55),
+      shape: Border(
+        bottom:
+            BorderSide(color: Colors.white.withValues(alpha: 0.22), width: 0.8),
+      ),
       foregroundColor: accent,
       titleTextStyle: TextStyle(
         color: accent,
@@ -460,25 +480,26 @@ ThemeData _darkTheme(DarkPalette palette,
       style: TextButton.styleFrom(foregroundColor: accent),
     ),
     cardTheme: CardThemeData(
-      color: newLook ? card.withValues(alpha: 0.92) : card,
+      // بطاقات Liquid Glass: شفافة تُظهر توهّج الخلفية،
+      // بحدّ مضيء رقيق ولمعة لون الثيم.
+      color: card.withValues(alpha: 0.58),
       elevation: custom.glow * 12,
-      shadowColor: accent.withValues(alpha: custom.glow * 0.65),
+      shadowColor: accent.withValues(alpha: 0.25 + custom.glow * 0.5),
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(newLook ? 24 : 16),
-        side: BorderSide(
-            color: newLook ? accent.withValues(alpha: 0.35) : outline),
+        borderRadius: BorderRadius.circular(22),
+        side: BorderSide(color: Colors.white.withValues(alpha: 0.24)),
       ),
     ),
     dividerTheme: DividerThemeData(color: outline),
     bottomNavigationBarTheme: BottomNavigationBarThemeData(
-      backgroundColor: surface,
+      backgroundColor: surface.withValues(alpha: 0.55),
       selectedItemColor: accent,
       unselectedItemColor: muted,
       elevation: 0,
     ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
-      fillColor: card,
+      fillColor: card.withValues(alpha: 0.55),
       hintStyle: TextStyle(color: muted),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
@@ -494,19 +515,35 @@ ThemeData _darkTheme(DarkPalette palette,
       ),
     ),
     dialogTheme: DialogThemeData(
-      backgroundColor: card,
+      backgroundColor: card.withValues(alpha: 0.82),
       surfaceTintColor: Colors.transparent,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(26),
+        side: BorderSide(color: Colors.white.withValues(alpha: 0.28)),
+      ),
     ),
     popupMenuTheme: PopupMenuThemeData(
-      color: card,
+      color: card.withValues(alpha: 0.85),
+      surfaceTintColor: Colors.transparent,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(20),
+        side: BorderSide(color: Colors.white.withValues(alpha: 0.25)),
+      ),
+    ),
+    bottomSheetTheme: const BottomSheetThemeData(
+      backgroundColor: Colors.transparent,
       surfaceTintColor: Colors.transparent,
     ),
-    bottomSheetTheme: BottomSheetThemeData(
-      backgroundColor: surface,
+    drawerTheme: DrawerThemeData(
+      backgroundColor: surface.withValues(alpha: 0.72),
       surfaceTintColor: Colors.transparent,
     ),
     snackBarTheme: SnackBarThemeData(
-      backgroundColor: card,
+      backgroundColor: card.withValues(alpha: 0.88),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(18),
+        side: BorderSide(color: Colors.white.withValues(alpha: 0.25)),
+      ),
       contentTextStyle: TextStyle(color: onSurface),
     ),
     listTileTheme: ListTileThemeData(
