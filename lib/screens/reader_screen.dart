@@ -13,9 +13,19 @@ import '../ui/premium.dart';
 import 'settings_screen.dart';
 
 class ReaderScreen extends StatefulWidget {
-  const ReaderScreen({super.key, this.initialPage = 1});
+  const ReaderScreen({
+    super.key,
+    this.initialPage = 1,
+    this.keywordsStrip = qaloonKeywordsStrip,
+  });
 
   final int initialPage;
+
+  /// شريط الكلمات المفتاحية الأصلي لهذا المصحف، أو null إن
+  /// لم يكن لمصحفه شريط أصلًا (قالون: بلا صندوق أصلًا، فلا
+  /// يُخترع له واحد). الخيار في الإعدادات يُظهره/يخفيه حيث
+  /// يوجد، وعند إخفائه تكبر الآيات في مكانه.
+  final KeywordsStrip? keywordsStrip;
 
   @override
   State<ReaderScreen> createState() => _ReaderScreenState();
@@ -27,6 +37,27 @@ class _ReaderScreenState extends State<ReaderScreen> {
   bool _chromeVisible = true;
   final Map<int, TransformationController> _zoomControllers = {};
   bool _precached = false;
+
+  // ارتفاعا الشريطين مقيسين فعليًا بعد أول إطار: الصفحة
+  // تُعرض مكبَّرة تناسبيًا في المساحة بينهما فقط، والشريطان
+  // ثابتان في مكانهما. التقدير الأولي من الحواف الآمنة حتى
+  // لا تقفز الصفحة عند القياس.
+  final GlobalKey _topBarKey = GlobalKey();
+  final GlobalKey _bottomBarKey = GlobalKey();
+  double? _topBarHeight;
+  double? _bottomBarHeight;
+
+  void _measureBars() {
+    final top = _topBarKey.currentContext?.size?.height;
+    final bottom = _bottomBarKey.currentContext?.size?.height;
+    if (top == null || bottom == null) return;
+    if (top != _topBarHeight || bottom != _bottomBarHeight) {
+      setState(() {
+        _topBarHeight = top;
+        _bottomBarHeight = bottom;
+      });
+    }
+  }
 
   @override
   void initState() {
@@ -87,7 +118,14 @@ class _ReaderScreenState extends State<ReaderScreen> {
   void _setZoom(double scale) {
     final controller = _zoomFor(_page);
     final size = MediaQuery.sizeOf(context);
-    final center = Offset(size.width / 2, size.height / 2);
+    final mq = MediaQuery.of(context);
+    // مركز منطقة الصفحة بين الشريطين (إحداثيات عارض الصفحة).
+    final areaHeight = size.height -
+        (_chromeVisible
+            ? (_topBarHeight ?? mq.padding.top + 48) +
+                (_bottomBarHeight ?? mq.padding.bottom + 108)
+            : 0);
+    final center = Offset(size.width / 2, areaHeight / 2);
     // تكبير حول مركز الشاشة.
     controller.value = Matrix4.identity()
       ..translateByDouble(
@@ -257,47 +295,81 @@ class _ReaderScreenState extends State<ReaderScreen> {
         : const Color(0xFF0B6B4F);
     final chromeFg = dark ? theme.colorScheme.primary : Colors.white;
 
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _measureBars();
+    });
+    final mq = MediaQuery.of(context);
+    final topInset =
+        _chromeVisible ? (_topBarHeight ?? mq.padding.top + 48) : 0.0;
+    final bottomInset =
+        _chromeVisible ? (_bottomBarHeight ?? mq.padding.bottom + 108) : 0.0;
+
     return Scaffold(
       // الصفحة بيضاء دائمًا في الثيمين.
       backgroundColor: Colors.white,
       body: Stack(
         children: [
-          Positioned.fill(
-            child: Listener(
-              onPointerDown: _onPointerDown,
-              onPointerUp: _onPointerUp,
-              onPointerCancel: _onPointerCancel,
-              child: PageView.builder(
-                controller: _pageController,
-                itemCount: trialPageCount,
-                onPageChanged: _onPageChanged,
-                itemBuilder: (context, index) {
-                  final page = index + 1;
-                  return ColoredBox(
-                    color: Colors.white,
-                    child: InteractiveViewer(
-                      transformationController: _zoomFor(page),
-                      minScale: 1,
-                      maxScale: 5,
-                      // عند التكبير يتحرك المحتوى، وعند الحجم
-                      // الطبيعي يمرّ السحب لتقليب الصفحات.
-                      panEnabled: page == _page && _currentZoom > 1.01,
-                      onInteractionEnd: (_) => setState(() {}),
-                      child: Image.asset(
-                        trialPageAsset(page),
-                        fit: BoxFit.contain,
-                        width: double.infinity,
-                        height: double.infinity,
-                        gaplessPlayback: true,
-                        errorBuilder: (context, error, stack) => Center(
-                          child: Text('تعذّر تحميل صفحة $page',
-                              style: const TextStyle(color: Colors.black54)),
+          // الصفحة مكبَّرة تناسبيًا (الطول والعرض معًا، بلا
+          // مطّ وبلا قصّ حرف) داخل المساحة بين الشريط العلوي
+          // وشريط التكبير السفلي فقط، فتقلّ المساحة الفارغة
+          // أعلىها وأسفلها والشريطان ثابتان في مكانهما. عند
+          // إخفاء الشريطين باللمس تتسع المنطقة للشاشة كلها
+          // بحركة ناعمة. أسفل الصفحة شريط الكلمات المفتاحية
+          // الأصلي حيث يوجد لمصحفه والخيار مفتوح؛ إغلاقه
+          // يخفيه فتكبر الآيات في مكانه (قالون بلا شريط
+          // أصلًا فلا يظهر شيء والآيات مكبَّرة في الحالين).
+          AnimatedPadding(
+            duration: const Duration(milliseconds: 340),
+            curve: premiumCurve,
+            padding: EdgeInsets.only(top: topInset, bottom: bottomInset),
+            child: ValueListenableBuilder<bool>(
+              valueListenable: keywordsShownNotifier,
+              builder: (context, keywordsShown, _) {
+                final strip = widget.keywordsStrip;
+                final showStrip = keywordsStripVisible(strip, keywordsShown);
+                return Column(
+                  children: [
+                    Expanded(
+                      child: Listener(
+                        onPointerDown: _onPointerDown,
+                        onPointerUp: _onPointerUp,
+                        onPointerCancel: _onPointerCancel,
+                        child: PageView.builder(
+                          controller: _pageController,
+                          itemCount: trialPageCount,
+                          onPageChanged: _onPageChanged,
+                          itemBuilder: (context, index) {
+                            final page = index + 1;
+                            return ColoredBox(
+                              color: Colors.white,
+                              child: InteractiveViewer(
+                                transformationController: _zoomFor(page),
+                                minScale: 1,
+                                maxScale: 5,
+                                // عند التكبير يتحرك المحتوى، وعند
+                                // الحجم الطبيعي يمرّ السحب لتقليب
+                                // الصفحات.
+                                panEnabled:
+                                    page == _page && _currentZoom > 1.01,
+                                onInteractionEnd: (_) => setState(() {}),
+                                child: _QaloonPageImage(page: page),
+                              ),
+                            );
+                          },
                         ),
                       ),
                     ),
-                  );
-                },
-              ),
+                    AnimatedSize(
+                      duration: const Duration(milliseconds: 340),
+                      curve: premiumCurve,
+                      alignment: Alignment.topCenter,
+                      child: showStrip
+                          ? _KeywordsStripView(strip: strip!)
+                          : const SizedBox(width: double.infinity),
+                    ),
+                  ],
+                );
+              },
             ),
           ),
           // الشريط العلوي: خروج، السورة والرواية، الشواهد، العلامات.
@@ -311,6 +383,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
               duration: const Duration(milliseconds: 260),
               opacity: _chromeVisible ? 1 : 0,
               child: Material(
+                key: _topBarKey,
                 color: chromeBg,
                 elevation: 4,
                 child: SafeArea(
@@ -376,6 +449,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
               duration: const Duration(milliseconds: 260),
               opacity: _chromeVisible ? 1 : 0,
               child: Material(
+                key: _bottomBarKey,
                 color: chromeBg,
                 elevation: 4,
                 child: SafeArea(
@@ -449,6 +523,130 @@ class _ReaderScreenState extends State<ReaderScreen> {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// صورة مقصوصة عند العرض لمستطيل [crop] (كسور من أبعاد
+/// المصدر) من أصل، بحجم [displaySize] بالضبط: الصورة
+/// الكاملة تُرسم بحجمها التناسبي خلف قصّ، فلا مطّ ولا
+/// تشويه — ما خارج المستطيل لا يظهر فقط.
+class _AssetCropImage extends StatelessWidget {
+  const _AssetCropImage({
+    super.key,
+    required this.asset,
+    required this.crop,
+    required this.sourceSize,
+    required this.displaySize,
+    this.errorText,
+  });
+
+  final String asset;
+  final Rect crop;
+  final Size sourceSize;
+  final Size displaySize;
+  final String? errorText;
+
+  @override
+  Widget build(BuildContext context) {
+    final fullWidth = displaySize.width / crop.width;
+    final fullHeight = displaySize.height / crop.height;
+    // محاذاة OverflowBox التي تضع مستطيل القصّ على إطار العرض.
+    final alignX = crop.width >= 1
+        ? 0.0
+        : (2 * crop.left / (1 - crop.width) - 1).clamp(-1.0, 1.0);
+    final alignY = crop.height >= 1
+        ? 0.0
+        : (2 * crop.top / (1 - crop.height) - 1).clamp(-1.0, 1.0);
+    return ClipRect(
+      child: SizedBox(
+        width: displaySize.width,
+        height: displaySize.height,
+        child: OverflowBox(
+          maxWidth: fullWidth,
+          maxHeight: fullHeight,
+          alignment: Alignment(alignX, alignY),
+          child: Image.asset(
+            asset,
+            // الحجم بنفس نسبة المصدر تمامًا فلا مطّ.
+            width: fullWidth,
+            height: fullHeight,
+            fit: BoxFit.fill,
+            gaplessPlayback: true,
+            errorBuilder: errorText == null
+                ? null
+                : (context, error, stack) => Center(
+                      child: Text(errorText!,
+                          style: const TextStyle(color: Colors.black54)),
+                    ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// صفحة قالون مكبَّرة تناسبيًا لتملأ مساحتها بين الشريطين:
+/// يُقصّ عند العرض الإطار الخارجي والهوامش البيضاء فقط
+/// (انظر qaloonPageCrop) فتكبر الآيات طولًا وعرضًا معًا
+/// بلا مطّ وبلا قصّ حرف، وتقلّ الفراغات أعلى/أسفل.
+class _QaloonPageImage extends StatelessWidget {
+  const _QaloonPageImage({required this.page});
+
+  final int page;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final display = qaloonPageDisplaySize(constraints.biggest);
+        return Center(
+          child: _AssetCropImage(
+            key: ValueKey<String>('qaloon-page-$page'),
+            asset: trialPageAsset(page),
+            crop: qaloonPageCrop,
+            sourceSize: qaloonPageSourceSize,
+            displaySize: display,
+            errorText: 'تعذّر تحميل صفحة $page',
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// شريط الكلمات المفتاحية الأصلي بين خطّين متوازيين أسفل
+/// الصفحة (كما في الأساسية)، بعرض المنطقة كله وطول تناسبي.
+class _KeywordsStripView extends StatelessWidget {
+  const _KeywordsStripView({required this.strip});
+
+  final KeywordsStrip strip;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final width = constraints.maxWidth;
+        final height = width / strip.aspect;
+        const line = Divider(height: 1, thickness: 1, color: Colors.black54);
+        return ColoredBox(
+          color: Colors.white,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              line,
+              _AssetCropImage(
+                key: const ValueKey<String>('keywords-strip'),
+                asset: strip.asset,
+                crop: strip.crop,
+                sourceSize: strip.sourceSize,
+                displaySize: Size(width, height),
+              ),
+              line,
+            ],
+          ),
+        );
+      },
     );
   }
 }

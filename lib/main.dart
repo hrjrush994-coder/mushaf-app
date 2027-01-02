@@ -1,4 +1,4 @@
-// رَتِّل-تجريبي 2.15.0-trial: نسخة خفيفة لتجربة التفاعلات
+// رَتِّل-تجريبي 2.15.1-trial: نسخة خفيفة لتجربة التفاعلات
 // الجديدة — نافع (قالون، الجزء الأول) فقط. الثيمات والخلفية
 // كما في الأساسية: النجوم/البلر خلف الواجهة فقط، وصفحة
 // المصحف بيضاء دائمًا لا يمسّها ثيم.
@@ -228,19 +228,36 @@ double mushafIncomingOpacity(double animationValue) =>
     const Interval(0.4, 0.65, curve: Curves.easeOut)
         .transform(animationValue.clamp(0.0, 1.0));
 
-/// شفافية الشاشة الخارجة/المغطاة: تختفي تمامًا عند 0.4،
-/// قبل أن تبدأ الداخلة الظهور — فلا تظهر شاشتان معًا أبدًا
-/// (لا في الدخول ولا في الرجوع، لأن المنحنيين متكاملان
-/// على القيمة نفسها في الاتجاهين).
+/// شفافية الشاشة المغطاة أثناء الدخول فوقها: تختفي تمامًا
+/// عند 0.4، قبل أن تبدأ الداخلة الظهور — فلا تظهر شاشتان
+/// معًا أبدًا في الدخول.
 double mushafOutgoingOpacity(double secondaryValue) =>
     1 -
     const Interval(0.0, 0.4, curve: Curves.easeIn)
         .transform(secondaryValue.clamp(0.0, 1.0));
 
-/// انتقال تنقّل بلا تداخل: الشاشات شفافة الخلفية (النجوم
-/// والتدرج خلف المتصفح كله)، فالانتقال الافتراضي المنزلق
-/// كان يُظهر نصّي الشاشتين فوق بعضهما. هنا تختفي الخارجة
-/// أولًا ثم تدخل الجديدة بصعود خفيف، والخلفية ثابتة خلفهما.
+/// شفافية الشاشة الراجعة أثناء خروج ما فوقها: تظهر من أول
+/// إطار بالمقدار المكمل لبهتان الخارجة. قبل هذا الإصلاح
+/// كانت تبقى مخفية حتى آخر 40٪ من
+/// الرجوع ومحجوبة بخلفية الخارجة المعتمة، فتقف الشاشة على
+/// خلفية فارغة جزءًا من الثانية ثم تقفز السابقة فجأة —
+/// وهو تعثّر خروج الإعدادات في 2.15.0.
+double mushafReturningOpacity(double secondaryValue) =>
+    Curves.easeOutCubic.transform((1 - secondaryValue).clamp(0.0, 1.0));
+
+/// شفافية الشاشة الخارجة نفسها أثناء الرجوع: تبهت على مدى
+/// الرجوع كله (لا منطقة موت في أوله أو آخره).
+double mushafExitingOpacity(double animationValue) =>
+    1 - Curves.easeOutCubic.transform((1 - animationValue).clamp(0.0, 1.0));
+
+/// انتقال تنقّل بلا تداخل في الدخول وناعم في الخروج:
+/// الشاشات شفافة الخلفية (النجوم والتدرج خلف المتصفح
+/// كله)، فالانتقال الافتراضي المنزلق كان يُظهر نصّي
+/// الشاشتين فوق بعضهما. الدخول كما كان: تختفي المغطاة
+/// أولًا ثم تدخل الجديدة بصعود خفيف فوق خلفية معتمة.
+/// الخروج عكسه بنفس النعومة: الخارجة (بخلفيتها) تبهت
+/// وتهبط قليلًا على مدى الرجوع كله والسابقة تظهر تحتها
+/// تدريجيًا في الوقت نفسه، فلا وقفة فارغة ولا قفزة أخيرة.
 class MushafPageTransitionsBuilder extends PageTransitionsBuilder {
   const MushafPageTransitionsBuilder();
 
@@ -255,37 +272,57 @@ class MushafPageTransitionsBuilder extends PageTransitionsBuilder {
     return AnimatedBuilder(
       animation: Listenable.merge(<Listenable>[animation, secondaryAnimation]),
       builder: (context, child) {
-        final opacity = mushafIncomingOpacity(animation.value) *
-            mushafOutgoingOpacity(secondaryAnimation.value);
-        final rise = const Interval(0.4, 0.85, curve: Curves.easeOut)
-            .transform(animation.value.clamp(0.0, 1.0));
+        final exiting = animation.status == AnimationStatus.reverse;
+        final returning = secondaryAnimation.status == AnimationStatus.reverse;
+        final double opacity;
+        final double rise;
+        if (exiting) {
+          opacity = mushafExitingOpacity(animation.value);
+          rise = opacity;
+        } else if (returning) {
+          opacity = mushafReturningOpacity(secondaryAnimation.value);
+          rise = 1;
+        } else {
+          opacity = mushafIncomingOpacity(animation.value) *
+              mushafOutgoingOpacity(secondaryAnimation.value);
+          rise = const Interval(0.4, 0.85, curve: Curves.easeOut)
+              .transform(animation.value.clamp(0.0, 1.0));
+        }
         final settled = animation.status == AnimationStatus.completed &&
             secondaryAnimation.status == AnimationStatus.dismissed;
         final content = IgnorePointer(
           ignoring: opacity < 0.99,
-          child: Opacity(
-            opacity: opacity,
-            child: Transform.translate(
-              offset: Offset(0, 14 * (1 - rise)),
-              child: child,
-            ),
+          child: Transform.translate(
+            offset: Offset(0, 14 * (1 - rise)),
+            child: child,
           ),
         );
         if (settled) return content;
         // خلفية معتمة خلف الشاشة أثناء الانتقال وحده: لا
-        // يُرى من خلالها أيّ نص من الشاشة الأخرى أبدًا،
-        // وتختفي عند الاستقرار فتعود النجوم/التدرج.
+        // يُرى من خلالها أيّ نص من الشاشة الأخرى في الدخول،
+        // وتختفي عند الاستقرار فتعود النجوم/التدرج. في
+        // الخروج/الرجوع تبهت الخلفية مع المحتوى (الشفافية
+        // على المكدس كله) فتظهر السابقة تدريجيًا لا فجأة؛
+        // وفي الدخول تبقى الخلفية معتمة والشفافية على
+        // المحتوى وحده كما كان (الدخول ناعم أصلًا).
         final dark = Theme.of(context).brightness == Brightness.dark;
+        final background = Positioned.fill(
+          child: ColoredBox(
+            color: dark
+                ? Theme.of(context).colorScheme.surface
+                : const Color(0xFFF4F6F4),
+          ),
+        );
+        if (exiting || returning) {
+          return Opacity(
+            opacity: opacity,
+            child: Stack(children: [background, content]),
+          );
+        }
         return Stack(
           children: [
-            Positioned.fill(
-              child: ColoredBox(
-                color: dark
-                    ? Theme.of(context).colorScheme.surface
-                    : const Color(0xFFF4F6F4),
-              ),
-            ),
-            content,
+            background,
+            Opacity(opacity: opacity, child: content),
           ],
         );
       },

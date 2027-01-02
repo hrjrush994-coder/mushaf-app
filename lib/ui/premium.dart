@@ -241,46 +241,81 @@ class AnimatedPillSwitch extends StatelessWidget {
   }
 }
 
+/// تقدّم الخروج (0 = مستقر، 1 = خرج تمامًا): يتحرك من أول
+/// إطار (easeOut كالدخول) ويستقر بنعومة، والشاشة الراجعة
+/// تظهر بالمقدار المكمل نفسه فلا وقفة فارغة. سبب تعثّر
+/// خروج الإعدادات في 2.15.0: المحتوى يختفي سريعًا فوق
+/// خلفية معتمة تحجب الشاشة السابقة حتى نهاية الرجوع،
+/// والسابقة نفسها مخفية حتى آخر 40٪، فتقف الشاشة على
+/// خلفية فارغة جزءًا من الثانية ثم تقفز السابقة فجأة.
+double premiumExitProgress(double animationValue) =>
+    Curves.easeOutCubic.transform((1 - animationValue).clamp(0.0, 1.0));
+
 /// انتقال صفحة منزلق فاخر (لأقسام الإعدادات وتفاصيل الرواية):
 /// انزلاق خفيف من جهة القراءة + ظهور تدريجي، وخلفية معتمة
-/// أثناء الانتقال وحده فلا تتداخل نصوص الشاشتين أبدًا
+/// أثناء الدخول وحده فلا تتداخل نصوص الشاشتين أبدًا
 /// (درس 2.14.1)، ثم تختفي عند الاستقرار فتعود خلفية النجوم.
+/// الخروج بنفس مدة الدخول ونعومته: الخلفية والمحتوى يبهتان
+/// معًا فوق الشاشة السابقة وهي تظهر تدريجيًا في الوقت نفسه
+/// (انظر MushafPageTransitionsBuilder)، فلا خلفية فارغة ولا
+/// قفزة في النهاية.
 class PremiumRoute<T> extends PageRouteBuilder<T> {
   PremiumRoute({required WidgetBuilder builder})
       : super(
           pageBuilder: (context, animation, secondaryAnimation) =>
               builder(context),
           transitionDuration: const Duration(milliseconds: 440),
-          reverseTransitionDuration: const Duration(milliseconds: 340),
+          reverseTransitionDuration: const Duration(milliseconds: 440),
           transitionsBuilder: (context, animation, secondaryAnimation, child) {
-            final curved = CurvedAnimation(
-              parent: animation,
-              curve: premiumCurve,
-              reverseCurve: Curves.easeInCubic,
-            );
-            final slide = Tween<Offset>(
-              // اتجاه عربي: الصفحة الجديدة تدخل من اليسار.
-              begin: const Offset(-0.14, 0),
-              end: Offset.zero,
-            ).animate(curved);
-            final settled = animation.status == AnimationStatus.completed;
-            final content = FadeTransition(
-              opacity: curved,
-              child: SlideTransition(position: slide, child: child),
-            );
-            if (settled) return content;
-            final dark = Theme.of(context).brightness == Brightness.dark;
-            return Stack(
-              children: [
-                Positioned.fill(
+            // AnimatedBuilder ضروري: transitionsBuilder لا
+            // يُستدعى كل إطار، فبدونه تُحسب شفافية الخروج
+            // مرة واحدة عند قيمتها الأولى وتبقى ثابتة.
+            return AnimatedBuilder(
+              animation: animation,
+              child: child,
+              builder: (context, child) {
+                final dark = Theme.of(context).brightness == Brightness.dark;
+                final background = Positioned.fill(
                   child: ColoredBox(
                     color: dark
                         ? Theme.of(context).colorScheme.surface
                         : const Color(0xFFF4F6F4),
                   ),
-                ),
-                content,
-              ],
+                );
+                if (animation.status == AnimationStatus.reverse) {
+                  // الخروج: بهتان وانزلاق للخلفية والمحتوى معًا
+                  // من أول إطار، والشاشة السابقة تظهر تحتهما
+                  // تدريجيًا — حركة متصلة من أول إطار لآخره.
+                  final exit = premiumExitProgress(animation.value);
+                  return Opacity(
+                    opacity: 1 - exit,
+                    child: Transform.translate(
+                      // اتجاه عربي: تخرج عائدةً لجهة اليسار.
+                      offset: Offset(
+                          -0.14 * MediaQuery.sizeOf(context).width * exit, 0),
+                      child: Stack(children: [background, child!]),
+                    ),
+                  );
+                }
+                final curved = CurvedAnimation(
+                  parent: animation,
+                  curve: premiumCurve,
+                  reverseCurve: Curves.easeInCubic,
+                );
+                final slide = Tween<Offset>(
+                  // اتجاه عربي: الصفحة الجديدة تدخل من اليسار.
+                  begin: const Offset(-0.14, 0),
+                  end: Offset.zero,
+                ).animate(curved);
+                final content = FadeTransition(
+                  opacity: curved,
+                  child: SlideTransition(position: slide, child: child),
+                );
+                if (animation.status == AnimationStatus.completed) {
+                  return content;
+                }
+                return Stack(children: [background, content]);
+              },
             );
           },
         );

@@ -874,7 +874,7 @@ class SettingsScreen extends StatelessWidget {
             ),
           const SizedBox(height: 8),
           const Center(
-            child: Text('رَتِّل-تجريبي • الإصدار 2.15.0-trial',
+            child: Text('رَتِّل-تجريبي • الإصدار 2.15.1-trial',
                 style: TextStyle(fontSize: 13)),
           ),
         ],
@@ -1113,7 +1113,7 @@ class _ReadingPageState extends State<_ReadingPage> {
               VisibleSwitchListTile(
                 title: const Text('الكلمات المفتاحية'),
                 subtitle: const Text(
-                    'في التجريبي الصفحة بالتصميم النهائي كما هي؛ الخيار محفوظ للأساسية'),
+                    'يُظهر الشريط الأصلي حيث يوجد في المصحف، وإغلاقه يخفيه فتكبر الآيات. قالون الأصلي بلا صندوق كلمات مفتاحية، فلا شريط في هذه النسخة والآيات مكبَّرة في الحالين'),
                 value: _keywordsShown,
                 onChanged: (value) async {
                   setState(() => _keywordsShown = value);
@@ -1364,7 +1364,7 @@ class _GeneralPageState extends State<_GeneralPage> {
                 leading: Icon(Icons.science_outlined),
                 title: Text('النسخة التجريبية'),
                 subtitle: Text(
-                    'رَتِّل-تجريبي 2.15.0-trial — نافع: قالون (الجزء الأول) فقط، لتجربة التفاعلات الجديدة قبل الأساسية'),
+                    'رَتِّل-تجريبي 2.15.1-trial — نافع: قالون (الجزء الأول) فقط، لتجربة التفاعلات الجديدة قبل الأساسية'),
               ),
             ],
           ),
